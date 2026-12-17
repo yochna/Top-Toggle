@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Camera, Video, MessageSquare, ArrowRight, Droplets, Zap, ShieldCheck, Clock, Sparkles } from "lucide-react";
-import { SITE_CONFIG } from "@/config/site";
+import { Camera, ArrowRight, Droplets, Zap, ShieldCheck, Clock, Sparkles } from "lucide-react";
 
 interface ExampleCard {
   title: string;
@@ -45,13 +44,8 @@ const EXAMPLE_CASES: ExampleCard[] = [
 
 export function SnapEstimateCTA() {
   const [selectedCase, setSelectedCase] = useState<number>(0);
-  const cleanNumber = SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "");
 
   const activeCase = EXAMPLE_CASES[selectedCase];
-  const customWaUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(activeCase.samplePrompt)}`;
-  const genericWaUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-    "Hi Tap & Toggle! I am sending a photo/video of the issue in my flat. Please identify the problem and share a free upfront estimate!"
-  )}`;
 
   return (
     <section className="py-16 bg-gradient-to-b from-brand-grey-50 via-white to-brand-teal-50/40 border-b border-brand-teal-900/10 relative overflow-hidden">
@@ -65,7 +59,7 @@ export function SnapEstimateCTA() {
         <div className="text-center max-w-2xl mx-auto mb-12">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold uppercase tracking-wider mb-3 shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-            <span>2-Minute WhatsApp Diagnosis</span>
+            <span>Quick Photo Diagnosis</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-brand-grey-900 tracking-tight leading-tight">
             Not Sure What’s Broken? <br className="hidden sm:inline" />
@@ -74,7 +68,7 @@ export function SnapEstimateCTA() {
             </span>
           </h2>
           <p className="mt-3 text-sm sm:text-base text-brand-grey-600 leading-relaxed max-w-xl mx-auto">
-            Don&apos;t worry about technical plumbing or electrical jargon. Just click a quick picture of your issue and message us on WhatsApp for a <strong>free, upfront quote in 2 minutes</strong>.
+            Don&apos;t worry about technical plumbing or electrical jargon. Attach a quick picture of the issue in the booking form for a <strong>free, upfront quote</strong>.
           </p>
         </div>
 
@@ -151,7 +145,7 @@ export function SnapEstimateCTA() {
               </div>
             </div>
 
-            {/* Right Column: 1-Tap WhatsApp Action */}
+            {/* Right Column: Booking Action */}
             <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between bg-gradient-to-br from-brand-teal-900 via-brand-teal-950 to-brand-grey-950 text-white space-y-6">
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
@@ -159,7 +153,7 @@ export function SnapEstimateCTA() {
                     <Camera className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-base text-white">Instant WhatsApp Quote</h3>
+                    <h3 className="font-bold text-base text-white">Photo-Based Estimate</h3>
                     <div className="flex items-center gap-1.5 text-xs text-emerald-300">
                       <Clock className="w-3 h-3" />
                       <span>Typical response: &lt; 2 mins</span>
@@ -168,35 +162,21 @@ export function SnapEstimateCTA() {
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-white/10 border border-white/10 text-xs text-brand-teal-100 leading-relaxed">
-                  <p className="font-semibold text-white mb-1">💬 Pre-filled Message:</p>
+                  <p className="font-semibold text-white mb-1">💬 What to tell us:</p>
                   <p className="italic text-[11px] text-brand-teal-200 line-clamp-3">
                     &ldquo;{activeCase.samplePrompt}&rdquo;
                   </p>
                 </div>
               </div>
 
-              {/* CTAs */}
-              <div className="space-y-2.5">
-                <a
-                  href={customWaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-emerald-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
-                >
-                  <MessageSquare className="w-4 h-4 fill-white text-emerald-600" />
-                  <span>Send Photo on WhatsApp (1-Tap)</span>
-                </a>
-
-                <a
-                  href={genericWaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 px-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
-                >
-                  <Video className="w-3.5 h-3.5 text-brand-amber-300" />
-                  <span>Send Custom Video / Photo</span>
-                </a>
-              </div>
+              {/* CTA */}
+              <a
+                href="#booking-form"
+                className="w-full py-3.5 px-4 rounded-2xl bg-brand-amber-500 hover:bg-brand-amber-600 text-brand-grey-950 font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2"
+              >
+                <span>Add photo &amp; book a visit</span>
+                <ArrowRight className="w-4 h-4" />
+              </a>
             </div>
 
           </div>

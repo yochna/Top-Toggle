@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Hero } from "@/components/landing/Hero";
 import { TrustBadges } from "@/components/landing/TrustBadges";
 import { ServicesSection } from "@/components/landing/ServicesSection";
@@ -8,7 +8,7 @@ import { FAQSection } from "@/components/landing/FAQSection";
 
 /**
  * Short landing page: what we fix -> prices -> book -> questions.
- * One primary CTA ("Book a visit") is used throughout. WhatsApp is backup only.
+ * One primary CTA ("Book a visit") is used throughout.
  */
 export default function HomePage() {
   return (

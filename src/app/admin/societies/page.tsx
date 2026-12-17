@@ -10,8 +10,6 @@ import {
   Search,
   Users,
   Wrench,
-  Phone,
-  MessageSquare,
   FileText,
   Sparkles,
   MapPin,
@@ -27,7 +25,6 @@ import {
   toggleSocietyStatusAction,
   AdminSocietyView,
 } from "@/app/actions/adminSocieties";
-import { SITE_CONFIG } from "@/config/site";
 
 export default function AdminSocietiesPage() {
   const [societies, setSocieties] = useState<AdminSocietyView[]>([]);
@@ -47,8 +44,6 @@ export default function AdminSocietiesPage() {
   const [newContactRole, setNewContactRole] = useState("Managing Committee Member");
   const [newNotes, setNewNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const cleanOperatorPhone = SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "");
 
   const loadSocieties = async () => {
     setLoading(true);
@@ -272,16 +267,6 @@ export default function AdminSocietiesPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredSocieties.map((soc) => {
-            const cleanPhone = soc.contact_phone?.replace(/[^0-9]/g, "") || "";
-            const targetPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-            const waOutreachUrl = targetPhone
-              ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(
-                  `Hello ${soc.contact_person || "Managing Committee"}! 👋 This is Tap & Toggle Operations (NIBM). We are reaching out regarding gate clearance and resident repair facilitation for ${soc.name}.`
-                )}`
-              : `https://wa.me/${cleanOperatorPhone}?text=${encodeURIComponent(
-                  `Hi Tap & Toggle Operations, regarding ${soc.name} RWA partnership.`
-                )}`;
-
             return (
               <div
                 key={soc.id}
@@ -378,16 +363,6 @@ export default function AdminSocietiesPage() {
                     </button>
                   </div>
 
-                  {/* 1-Click WhatsApp Outreach */}
-                  <a
-                    href={waOutreachUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition-transform hover:scale-105"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5 fill-white text-emerald-600" />
-                    <span>WhatsApp RWA</span>
-                  </a>
                 </div>
               </div>
             );

@@ -6,9 +6,7 @@ import {
   QrCode,
   DollarSign,
   CheckCircle2,
-  Phone,
   ShieldCheck,
-  Send,
   MessageSquare,
   Copy,
   Check,
@@ -17,6 +15,7 @@ import {
 } from "lucide-react";
 import { SITE_CONFIG } from "@/config/site";
 import { recordPaymentAction } from "@/app/actions/paymentActions";
+import { sendAdminSmsAction } from "@/app/actions/sendMessage";
 import { PaymentMethod } from "@/types/database";
 
 export interface DoorstepPaymentModalProps {
@@ -62,6 +61,8 @@ export function DoorstepPaymentModal({
   const [isProcessing, setIsProcessing] = useState(false);
   const [successInvoice, setSuccessInvoice] = useState<string | null>(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [smsSending, setSmsSending] = useState(false);
+  const [smsNotice, setSmsNotice] = useState<string | null>(null);
 
   const totalBill = Number(labor) + Number(parts) + Number(handling);
   const upiId = SITE_CONFIG.payments.upiId;
@@ -78,30 +79,32 @@ export function DoorstepPaymentModal({
     upiUri
   )}`;
 
-  // WhatsApp Payment Request message
-  const waPaymentText = `🧾 *TAP & TOGGLE — SERVICE INVOICE*
+  // SMS payment request message
+  const smsPaymentText = `🧾 TAP & TOGGLE — SERVICE INVOICE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-📍 *Address:* ${societyName} — Flat ${flatNo}
-🔧 *Service:* ${service.toUpperCase()}
-🎫 *Ticket ID:* #${jobId.slice(0, 8)}
+Address: ${societyName} — Flat ${flatNo}
+Service: ${service.toUpperCase()}
+Ticket ID: #${jobId.slice(0, 8)}
 
-💰 *BILL BREAKDOWN:*
+BILL BREAKDOWN:
 • Labor Charges: ₹${labor}
 • Parts (at actual cost): ₹${parts}
 • Procurement Handling: ₹${handling}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-💎 *TOTAL PAYABLE: ₹${totalBill}*
+TOTAL PAYABLE: ₹${totalBill}
 
-📲 *Pay via UPI ID:* ${upiId}
+Pay via UPI ID: ${upiId}
 Or pay doorstep directly via Google Pay / PhonePe / Paytm / BHIM.
 
-🛡️ *Your 7-day workmanship warranty is activated upon settlement.*`;
+Your 7-day workmanship warranty is activated upon settlement.`;
 
-  let cleanCustPhone = customerPhone.replace(/[^0-9]/g, "");
-  if (cleanCustPhone.length === 10) cleanCustPhone = "91" + cleanCustPhone;
-  const waPaymentLink = `https://wa.me/${cleanCustPhone}?text=${encodeURIComponent(
-    waPaymentText
-  )}`;
+  const handleSendBillSms = async () => {
+    setSmsSending(true);
+    setSmsNotice(null);
+    const res = await sendAdminSmsAction(customerPhone, smsPaymentText);
+    setSmsNotice(res.success ? "Bill sent by SMS." : res.error || "Couldn't send SMS.");
+    setSmsSending(false);
+  };
 
   const handleCopyUpi = () => {
     navigator.clipboard.writeText(upiId);
@@ -299,16 +302,21 @@ Or pay doorstep directly via Google Pay / PhonePe / Paytm / BHIM.
               </div>
             </div>
 
-            {/* 1-Click WhatsApp Payment Request */}
-            <a
-              href={waPaymentLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full py-2.5 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition flex items-center justify-center gap-2"
+            {/* SMS Payment Request */}
+            {smsNotice && (
+              <p className="rounded-xl bg-brand-grey-800 border border-brand-grey-700 px-3 py-2 text-[11px] font-semibold text-brand-grey-200">
+                {smsNotice}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={handleSendBillSms}
+              disabled={smsSending}
+              className="w-full py-2.5 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <MessageSquare className="w-4 h-4 text-emerald-400" />
-              <span>Send WhatsApp Bill to Resident (+91 {customerPhone})</span>
-            </a>
+              <span>{smsSending ? "Sending SMS..." : "Send bill by SMS"}</span>
+            </button>
 
             {/* Operator Settlement Confirmation */}
             <div className="pt-2 border-t border-brand-grey-800 space-y-3">

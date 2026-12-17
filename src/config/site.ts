@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Tap & Toggle - Central Site Configuration
  */
 
@@ -12,7 +12,6 @@ export const SITE_CONFIG = {
   tagline: "Your building's plumber & electrician - one tap away.",
   description:
     "NIBM's own, gate-cleared plumbers & electricians. Free upfront estimate, one accountable bill, and a 7-day workmanship warranty.",
-  WHATSAPP_NUMBER: "+919669636700",
   serviceArea: "NIBM, Nyati, Sus & Phase 1-2, Pune",
   platformModel: {
     role: "Professional Service Facilitation Platform",
@@ -29,7 +28,7 @@ export const SITE_CONFIG = {
   ],
   dpdpConsent: {
     version: "v2.0-2026",
-    text: "I understand that Tap & Toggle is a professional service facilitation platform connecting me with independent, vetted trade technicians who perform the on-site work. I agree to the Terms of Service & Privacy Policy, and consent to service communication under the DPDP Act 2023.",
+    text: "I understand that Tap & Toggle is a professional service facilitation platform connecting me with independent, vetted trade technicians who perform the on-site work. I agree to the Terms of Service & Privacy Policy, and consent to service communication (SMS/call) under the DPDP Act 2023.",
   },
   payments: {
     upiId: "tapandtoggle@icici",

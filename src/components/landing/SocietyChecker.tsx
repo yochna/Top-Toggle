@@ -9,13 +9,11 @@ import {
   ArrowRight,
   Sparkles,
   Vote,
-  MessageSquare,
   Users,
   Send,
   Check,
   ChevronDown,
 } from "lucide-react";
-import { SITE_CONFIG } from "@/config/site";
 import { submitSocietyPartnerAction } from "@/app/actions/submitSocietyPartner";
 
 const ACTIVE_SOCIETIES = [
@@ -41,8 +39,7 @@ export function SocietyChecker() {
   const [residentPhone, setResidentPhone] = useState("");
   const [residentRole, setResidentRole] = useState("Flat Resident / Owner");
   const [voteSubmitted, setVoteSubmitted] = useState(false);
-
-  const cleanNumber = SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "");
+  const [voteError, setVoteError] = useState<string | null>(null);
 
   const filtered = ACTIVE_SOCIETIES.filter((s) =>
     s.name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -51,33 +48,24 @@ export function SocietyChecker() {
   const handleVoteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!societyNameInput.trim() || !residentPhone.trim()) return;
-    setVoteSubmitted(true);
+    setVoteError(null);
 
     // Persist nomination in database
     const formData = new FormData();
     formData.append("society_name", societyNameInput.trim());
-    formData.append("area", areaInput);
+    formData.append("locality", areaInput);
     formData.append("contact_name", residentName.trim() || "Resident");
     formData.append("contact_role", residentRole);
     formData.append("phone", residentPhone.trim());
     formData.append("interest", "Resident Society Nomination & Gate Clearance Vote");
 
-    try {
-      await submitSocietyPartnerAction(null, formData);
-    } catch (err) {
-      console.warn("Nomination saved locally:", err);
+    const result = await submitSocietyPartnerAction(null, formData);
+    if (!result.success) {
+      setVoteError(result.error || "Couldn't save your nomination right now. Please try again.");
+      return;
     }
+    setVoteSubmitted(true);
   };
-
-  const nominationWhatsAppUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-    `Hi Tap & Toggle! 👋 I would like to request / vote to launch pre-cleared plumbers & electricians in my society:
-🏢 *Society:* ${societyNameInput || searchTerm || "My Society"}
-📍 *Area:* ${areaInput}
-👤 *Nominated by:* ${residentName || "Resident"} (${residentRole})
-📞 *Contact:* ${residentPhone}
-
-Please contact our RWA committee / let me know when gate onboarding starts!`
-  )}`;
 
   return (
     <section className="py-16 bg-brand-teal-950 text-white relative overflow-hidden">
@@ -261,6 +249,12 @@ Please contact our RWA committee / let me know when gate onboarding starts!`
                     We prioritize onboarding gated societies with the highest resident demand in South Pune. Submit your nomination below!
                   </p>
 
+                  {voteError && (
+                    <p className="mb-4 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">
+                      {voteError}
+                    </p>
+                  )}
+
                   <form onSubmit={handleVoteSubmit} className="space-y-3.5">
                     <div>
                       <label className="block text-xs font-bold text-brand-grey-700 mb-1">
@@ -330,7 +324,7 @@ Please contact our RWA committee / let me know when gate onboarding starts!`
 
                       <div>
                         <label className="block text-xs font-bold text-brand-grey-700 mb-1">
-                          WhatsApp Number *
+                          Mobile Number *
                         </label>
                         <input
                           type="tel"
@@ -343,7 +337,7 @@ Please contact our RWA committee / let me know when gate onboarding starts!`
                       </div>
                     </div>
 
-                    <div className="pt-2 flex flex-col gap-2">
+                    <div className="pt-2">
                       <button
                         type="submit"
                         className="w-full py-3 px-4 rounded-xl bg-brand-teal-800 hover:bg-brand-teal-900 text-white font-bold text-xs sm:text-sm shadow transition-colors flex items-center justify-center gap-2 cursor-pointer"
@@ -351,16 +345,6 @@ Please contact our RWA committee / let me know when gate onboarding starts!`
                         <Vote className="w-4 h-4" />
                         <span>Submit Society Nomination</span>
                       </button>
-
-                      <a
-                        href={nominationWhatsAppUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5"
-                      >
-                        <MessageSquare className="w-4 h-4 fill-white text-emerald-600" />
-                        <span>Submit &amp; Chat on WhatsApp Directly</span>
-                      </a>
                     </div>
                   </form>
                 </div>
@@ -376,22 +360,13 @@ Please contact our RWA committee / let me know when gate onboarding starts!`
                     Thank you, {residentName || "neighbor"}! Your vote for <strong>{societyNameInput}</strong> has been logged. Our dispatch team will reach out to your RWA to set up pre-approved gate access.
                   </p>
 
-                  <div className="pt-2 flex flex-col gap-2">
-                    <a
-                      href={nominationWhatsAppUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2"
-                    >
-                      <MessageSquare className="w-4 h-4 fill-white text-emerald-600" />
-                      <span>Send Nomination on WhatsApp (+91 96696 36700)</span>
-                    </a>
-
+                  <div className="pt-2">
                     <button
                       type="button"
                       onClick={() => {
                         setIsVoteModalOpen(false);
                         setVoteSubmitted(false);
+                        setVoteError(null);
                       }}
                       className="w-full py-2.5 px-4 rounded-xl bg-brand-grey-100 hover:bg-brand-grey-200 text-brand-grey-700 font-semibold text-xs transition"
                     >

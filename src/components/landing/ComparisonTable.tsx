@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Check, X, AlertTriangle, ShieldCheck, Sparkles, MessageSquare, ArrowRight } from "lucide-react";
+import { Check, X, AlertTriangle, ShieldCheck, Sparkles, ArrowRight } from "lucide-react";
 import { SITE_CONFIG } from "@/config/site";
 
 interface ComparisonRow {
@@ -68,7 +68,7 @@ const COMPARISON_DATA: ComparisonRow[] = [
     category: "Accountability",
     tapAndToggle: {
       text: "7-Day Free Revisit Warranty",
-      sub: "Accountable platform certificate with single WhatsApp ticket",
+      sub: "Accountable platform certificate with a single support ticket",
       positive: true,
     },
     urbanCompany: {
@@ -86,8 +86,8 @@ const COMPARISON_DATA: ComparisonRow[] = [
     feature: "Communication Speed",
     category: "Convenience",
     tapAndToggle: {
-      text: "2-Min Human WhatsApp Desk",
-      sub: "Direct operator chat with live tracking link",
+      text: "2-Min Human Support Desk",
+      sub: "Direct operator follow-up with live tracking link",
       positive: true,
     },
     urbanCompany: {
@@ -123,8 +123,6 @@ const COMPARISON_DATA: ComparisonRow[] = [
 ];
 
 export function ComparisonTable() {
-  const cleanNumber = SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "");
-
   return (
     <section className="py-16 bg-white border-b border-brand-grey-200">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -247,29 +245,17 @@ export function ComparisonTable() {
               Ready for accountable, gate-cleared repairs in your society?
             </h4>
             <p className="text-xs text-brand-teal-200">
-              Get an upfront estimate in 2 minutes on WhatsApp before any technician visit.
+              Get an upfront estimate quickly through the booking form before any technician visit.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <a
-              href={`https://wa.me/${cleanNumber}?text=${encodeURIComponent("Hi Tap & Toggle! I would like to get a free estimate for a repair in my flat.")}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2"
-            >
-              <MessageSquare className="w-4 h-4 fill-white text-emerald-600" />
-              <span>WhatsApp Us (1-Tap)</span>
-            </a>
-
-            <a
-              href="#booking-form"
-              className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-brand-amber-500 hover:bg-brand-amber-600 text-brand-grey-950 font-bold text-xs shadow transition-colors flex items-center justify-center gap-1.5"
-            >
-              <span>Book a Pro</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </a>
-          </div>
+          <a
+            href="#booking-form"
+            className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-brand-amber-500 hover:bg-brand-amber-600 text-brand-grey-950 font-bold text-xs shadow transition-colors flex items-center justify-center gap-1.5"
+          >
+            <span>Book a Pro</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </a>
         </div>
 
       </div>

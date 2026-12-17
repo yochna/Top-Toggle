@@ -1,6 +1,5 @@
 import React from "react";
-import { SITE_CONFIG } from "@/config/site";
-import { Droplets, Zap, ShieldCheck, ArrowRight, MessageCircle, MapPin } from "lucide-react";
+import { Droplets, Zap, ShieldCheck, ArrowRight, MapPin } from "lucide-react";
 
 export function Hero() {
   return (
@@ -31,26 +30,14 @@ export function Hero() {
             </p>
           </div>
 
-          {/* One primary CTA; WhatsApp stays as a quiet backup */}
-          <div className="flex flex-col items-center gap-3 pt-2">
+          {/* One primary CTA */}
+          <div className="pt-2">
             <a
               href="#booking-form"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-brand-teal-700 hover:bg-brand-teal-800 text-white font-semibold text-base shadow-md hover:shadow-lg transition-all focus:ring-2 focus:ring-brand-teal-500 focus:ring-offset-2 active:scale-[0.99]"
             >
               <span>Book a visit</span>
               <ArrowRight className="w-4 h-4" />
-            </a>
-
-            <a
-              href={`https://wa.me/${SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-                "Hi Tap & Toggle, I'd like to book a visit."
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-grey-500 hover:text-brand-teal-700 underline underline-offset-2 transition-colors"
-            >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>Prefer WhatsApp? Message us instead</span>
             </a>
           </div>
 

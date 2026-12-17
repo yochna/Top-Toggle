@@ -1,9 +1,8 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useRef } from "react";
 import { submitLeadAction, SubmitLeadState } from "@/app/actions/submitLead";
 import { SITE_CONFIG } from "@/config/site";
-import { generateCustomerConfirmationWhatsAppUrl } from "@/lib/whatsapp";
 import {
   Droplets,
   Zap,
@@ -13,7 +12,6 @@ import {
   ShieldCheck,
   AlertTriangle,
   ExternalLink,
-  MessageSquare,
   Camera,
   X,
   Plus,
@@ -186,16 +184,13 @@ export function BookingForm() {
     } catch (err) {
       setServerState({
         success: false,
-        error: "Couldn't save your request right now. Please check your internet and try again, or message us on WhatsApp.",
+        error: "Couldn't save your request right now. Please check your internet and try again.",
       });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const whatsappFallbackUrl = `https://wa.me/${SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-    `Hi Tap & Toggle, I need help booking a ${service} service. Name: ${name || "-"}, Phone: ${phone || "-"}, Society: ${societyName}, Flat: ${flatNo || "-"}, Issue: ${description || "-"}`
-  )}`;
 
   return (
     <section id="booking-form" className="py-16 bg-white">
@@ -210,7 +205,7 @@ export function BookingForm() {
             Request a Free Visit &amp; Estimate
           </h2>
           <p className="text-sm sm:text-base text-brand-grey-600 mt-2">
-            Tell us what needs attention. We&apos;ll message you on WhatsApp with a free estimate before dispatching a vetted pro.
+            Tell us what needs attention. We'll confirm by message/call with a free estimate before dispatching a vetted pro.
           </p>
 
           {/* Service Platform Transparency Notice */}
@@ -222,7 +217,7 @@ export function BookingForm() {
           </div>
         </div>
 
-        {/* Success Confirmation Card with 1-Tap WhatsApp Action */}
+        {/* Success Confirmation Card */}
         {serverState?.success ? (
           <div className="p-6 sm:p-10 rounded-3xl bg-brand-teal-50/90 border-2 border-brand-teal-400 text-center space-y-6 shadow-lg animate-in fade-in zoom-in-95 duration-300">
             <div className="w-16 h-16 rounded-2xl bg-brand-teal-700 text-white flex items-center justify-center mx-auto shadow-md">
@@ -259,28 +254,8 @@ export function BookingForm() {
               </div>
             )}
 
-            {/* 1-Tap WhatsApp and Tracker CTAs */}
+            {/* Tracker CTAs */}
             <div className="pt-2 flex flex-col items-center justify-center gap-3">
-              {serverState.jobId && submittedData && (
-                <a
-                  href={generateCustomerConfirmationWhatsAppUrl({
-                    jobId: serverState.jobId,
-                    customerName: submittedData.name,
-                    customerPhone: submittedData.phone,
-                    societyName: submittedData.societyName,
-                    flatNo: submittedData.flatNo,
-                    service: submittedData.service,
-                    description: submittedData.description,
-                    isEmergency: submittedData.isEmergency,
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full sm:w-auto px-7 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm sm:text-base shadow-xl shadow-emerald-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] inline-flex items-center justify-center gap-2.5"
-                >
-                  <MessageSquare className="w-5 h-5 fill-white text-emerald-600" />
-                  <span>Send Ticket Details on WhatsApp (1-Tap)</span>
-                </a>
-              )}
 
               <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto pt-1">
                 {serverState.jobId && (
@@ -315,9 +290,9 @@ export function BookingForm() {
                   <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                   <span>{serverState.error}</span>
                 </div>
-                <a href={whatsappFallbackUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-rose-700 font-semibold underline ml-8">
-                  <MessageSquare className="w-3.5 h-3.5" /> Book via WhatsApp instead
-                </a>
+                <span className="inline-flex items-center text-rose-700 font-semibold ml-8">
+                  Please try again in a moment.
+                </span>
               </div>
             )}
 
@@ -373,7 +348,7 @@ export function BookingForm() {
 
               <div>
                 <label htmlFor="lead-phone" className="block text-xs font-bold text-brand-grey-800 mb-1.5">
-                  Mobile Number (WhatsApp) *
+                  Mobile Number *
                 </label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-brand-grey-400">

@@ -70,7 +70,7 @@ export default function PrivacyPage() {
           </p>
           <ul className="space-y-2 text-sm text-brand-grey-700 pl-4 list-disc">
             <li><strong>Full Name:</strong> To address you and coordinate gate entry permissions.</li>
-            <li><strong>Phone Number (WhatsApp/Call):</strong> Our primary channel for diagnostic quotes, free estimates, dispatch updates, and billing.</li>
+            <li><strong>Phone Number (SMS/Call):</strong> Our primary channel for diagnostic quotes, free estimates, dispatch updates, and billing.</li>
             <li><strong>Flat / Unit Number & Housing Society:</strong> To route our vetted technician to your doorstep and comply with society security gates.</li>
             <li><strong>Repair Description:</strong> Technical details of the leak, electrical fault, or requested maintenance.</li>
             <li><strong>Optional Fixture Photos:</strong> Images submitted by you to assist diagnosis.</li>
@@ -117,7 +117,7 @@ export default function PrivacyPage() {
             We retain your booking history and consent records for the duration of the active repair and the 7-day warranty window, and as necessary for accounting compliance.
           </p>
           <p className="text-sm text-brand-grey-600 leading-relaxed">
-            Under the DPDP Act 2023, you have the right to request deletion of your customer record at any time. Simply send a WhatsApp message to our support line or email us.
+            Under the DPDP Act 2023, you have the right to request deletion of your customer record at any time. Simply contact our support team or email us.
           </p>
         </section>
 
@@ -132,7 +132,7 @@ export default function PrivacyPage() {
           </p>
           <div className="mt-3 text-xs sm:text-sm text-brand-grey-700 space-y-1">
             <p><strong>Brand:</strong> {SITE_CONFIG.name}</p>
-            <p><strong>WhatsApp Support:</strong> {SITE_CONFIG.WHATSAPP_NUMBER}</p>
+            <p><strong>Support:</strong> Use the booking form on our website.</p>
             <p><strong>Email:</strong> privacy@tapandtoggle.in (Placeholder)</p>
             <p><strong>Service Area:</strong> {SITE_CONFIG.serviceArea}</p>
           </div>

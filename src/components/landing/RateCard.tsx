@@ -3,12 +3,10 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { RATE_CARD_ITEMS, RATE_CARD_POLICY } from "@/config/rates";
-import { Droplets, Zap, ShieldAlert, CheckCircle2, MessageSquare, ArrowRight } from "lucide-react";
-import { SITE_CONFIG } from "@/config/site";
+import { Droplets, Zap, ShieldAlert, CheckCircle2, ArrowRight } from "lucide-react";
 
 export function RateCard() {
   const [activeTab, setActiveTab] = useState<"all" | "plumbing" | "electrical">("all");
-  const cleanNumber = SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "");
 
   const filteredItems = RATE_CARD_ITEMS.filter((item) => {
     if (activeTab === "all") return true;
@@ -80,7 +78,7 @@ export function RateCard() {
           </div>
         </div>
 
-        {/* Rate Items Grid with Direct 1-Click WhatsApp Booking */}
+        {/* Rate Items Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
           {filteredItems.map((item) => {
             const isPlumbing = item.category === "plumbing";
@@ -171,15 +169,10 @@ export function RateCard() {
         <p className="text-center text-xs text-brand-grey-500 mt-5">
           Need help choosing?{" "}
           <a
-            href={`https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-              "Hi Tap & Toggle, can you help me choose the right service?"
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-semibold text-brand-teal-700 underline underline-offset-2 hover:text-brand-teal-900"
+            href="#booking-form"
+            className="font-semibold text-brand-teal-700 underline underline-offset-2 hover:text-brand-teal-900"
           >
-            <MessageSquare className="w-3.5 h-3.5" />
-            Message us on WhatsApp
+            Tell us in the booking form
           </a>
         </p>
 

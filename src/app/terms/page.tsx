@@ -146,7 +146,7 @@ export default function TermsPage() {
             6. Official Dispatch &amp; Prohibition of Off-Platform Work
           </h2>
           <p className="text-sm text-brand-grey-600 leading-relaxed">
-            All service requests must be placed and logged through official {SITE_CONFIG.name} channels (our website or verified WhatsApp hotline). If a customer engages a technician for additional private, unrecorded work off-platform, such arrangements are entirely at the customer&apos;s own risk and are strictly excluded from platform support, receipts, invoicing, gate clearances, and warranty protection.
+            All service requests must be placed and logged through official {SITE_CONFIG.name} channels (our website or verified support channel). If a customer engages a technician for additional private, unrecorded work off-platform, such arrangements are entirely at the customer&apos;s own risk and are strictly excluded from platform support, receipts, invoicing, gate clearances, and warranty protection.
           </p>
         </section>
 
@@ -160,7 +160,7 @@ export default function TermsPage() {
             If you encounter any dissatisfaction with service scheduling, billing, or technician conduct:
           </p>
           <ol className="space-y-1.5 text-sm text-brand-grey-700 pl-4 list-decimal">
-            <li>Message our support channel on WhatsApp within 7 days of the completed job.</li>
+            <li>Contact our support channel within 7 days of the completed job.</li>
             <li>Our dispatch manager will review the job sheet, photos, parts receipts, and notes.</li>
             <li>A priority re-inspection or resolution will be coordinated within 24 hours.</li>
           </ol>
@@ -168,7 +168,7 @@ export default function TermsPage() {
 
         {/* Footer info */}
         <div className="border-t border-brand-grey-200 pt-6 text-xs text-brand-grey-500">
-          <p>For legal queries regarding these terms, contact {SITE_CONFIG.name} at {SITE_CONFIG.WHATSAPP_NUMBER} or support@tapandtoggle.in.</p>
+          <p>For legal queries regarding these terms, contact {SITE_CONFIG.name} via the website booking/support form.</p>
         </div>
 
       </div>

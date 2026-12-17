@@ -48,7 +48,6 @@ export async function fetchAdminCustomersAction(): Promise<{
         name,
         flat_no,
         society_id,
-        whatsapp_opt_in,
         created_at,
         society:society_id (
           id,
@@ -98,7 +97,6 @@ export async function fetchAdminCustomersAction(): Promise<{
         flat_no: c.flat_no || "—",
         society_id: c.society_id,
         society_name: soc.name || "NIBM Resident",
-        whatsapp_opt_in: c.whatsapp_opt_in ?? true,
         created_at: c.created_at,
         total_jobs: jobList.length,
         active_jobs_count: activeJobsCount,
@@ -185,7 +183,6 @@ export async function deleteCustomerAction(
           name: "Redacted (DPDP Erased)",
           phone: anonymizedPhone,
           flat_no: null,
-          whatsapp_opt_in: false,
         })
         .eq("id", customerId);
 

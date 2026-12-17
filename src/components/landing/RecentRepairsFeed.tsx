@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Droplets, Zap, ShieldCheck, Star, MapPin, Clock, MessageSquare, CheckCircle } from "lucide-react";
-import { SITE_CONFIG } from "@/config/site";
+import { Droplets, Zap, Star, MapPin, Clock, ArrowRight, CheckCircle } from "lucide-react";
 
 interface RecentRepair {
   id: string;
@@ -50,7 +49,7 @@ const RECENT_REPAIRS: RecentRepair[] = [
     area: "Mohammadwadi",
     timeAgo: "3 hours ago",
     amount: 349,
-    review: "Saved thousands compared to what the builder's agency quoted. 7-day warranty certificate received on WhatsApp!",
+    review: "Saved thousands compared to what the builder's agency quoted. 7-day warranty certificate received by message!",
     residentInitial: "Anand M.",
     warrantyActive: true,
   },
@@ -62,7 +61,7 @@ const RECENT_REPAIRS: RecentRepair[] = [
     area: "NIBM Road",
     timeAgo: "Today",
     amount: 199,
-    review: "No haggling, prompt WhatsApp updates, and polite technician. Highly recommended for NIBM residents.",
+    review: "No haggling, prompt message updates, and polite technician. Highly recommended for NIBM residents.",
     residentInitial: "Meera D.",
     warrantyActive: true,
   },
@@ -94,7 +93,6 @@ const RECENT_REPAIRS: RecentRepair[] = [
 
 export function RecentRepairsFeed() {
   const [filter, setFilter] = useState<"all" | "plumbing" | "electrical">("all");
-  const cleanNumber = SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "");
 
   const filtered = RECENT_REPAIRS.filter((r) => {
     if (filter === "all") return true;
@@ -161,9 +159,6 @@ export function RecentRepairsFeed() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((item) => {
             const isPlumb = item.service === "plumbing";
-            const waQuoteUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-              `Hi Tap & Toggle! I saw your recent repair for *${item.title}* at ${item.society}. I have a similar issue in my flat. Can you share an estimate?`
-            )}`;
 
             return (
               <div
@@ -221,7 +216,7 @@ export function RecentRepairsFeed() {
                   </div>
                 </div>
 
-                {/* Bottom Bar: Amount & 1-Tap CTA */}
+                {/* Bottom Bar: Amount & CTA */}
                 <div className="pt-3 border-t border-brand-grey-100 flex items-center justify-between gap-2">
                   <div>
                     <span className="text-[10px] text-brand-grey-400 block font-medium">Settled Amount</span>
@@ -229,13 +224,11 @@ export function RecentRepairsFeed() {
                   </div>
 
                   <a
-                    href={waQuoteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition-transform hover:scale-105"
+                    href="#booking-form"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-teal-700 hover:bg-brand-teal-800 text-white text-xs font-bold shadow-xs transition-transform hover:scale-105"
                   >
-                    <MessageSquare className="w-3.5 h-3.5 fill-white text-emerald-600" />
-                    <span>Get Similar Quote</span>
+                    <span>Get similar quote</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </a>
                 </div>
               </div>

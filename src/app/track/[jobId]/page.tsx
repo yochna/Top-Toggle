@@ -12,7 +12,7 @@ import {
   AlertTriangle,
   MapPin,
   Phone,
-  MessageSquare,
+  
   ExternalLink,
   ChevronRight,
   Sparkles,
@@ -38,8 +38,6 @@ import {
   approveCustomerEstimateAction,
   cancelCustomerJobAction,
 } from "@/app/actions/trackJob";
-
-import { ReviewPrompt } from "@/components/ReviewPrompt";
 
 export default function CustomerTrackingPage() {
   const params = useParams();
@@ -132,24 +130,7 @@ export default function CustomerTrackingPage() {
     }
   };
 
-  const currentStage = ticket ? getStepIndex(ticket.status) + 1 : 1;
-  const cleanNumber = SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "");
-
-  // WhatsApp Support Links
-  const waSupportLink = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-    `Hi Tap & Toggle team, checking on ticket #${ticket?.id.slice(0, 8) || "NIBM"} at ${
-      ticket?.society_name || "NIBM"
-    } (${ticket?.flat_no || ""}).`
-  )}`;
-
-  const waApproveLink = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-    `Hi Tap & Toggle, I approve the estimate of ₹${ticket?.estimate_amount || 0} for ticket #${ticket?.id.slice(
-      0,
-      8
-    )}. Please dispatch technician.`
-  )}`;
-
-  return (
+  const currentStage = ticket ? getStepIndex(ticket.status) + 1 : 1;return (
     <div className="min-h-screen bg-brand-grey-50 py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto space-y-6">
         {/* Navigation & Action Bar */}
@@ -224,15 +205,7 @@ export default function CustomerTrackingPage() {
             </div>
             <h2 className="text-xl font-extrabold text-brand-grey-900">Ticket Not Found</h2>
             <p className="text-xs text-brand-grey-600 max-w-md mx-auto">{error}</p>
-            <a
-              href={`https://wa.me/${cleanNumber}?text=Hi%20Tap%20%26%20Toggle,%20I%20need%20help%20tracking%20my%20service%20ticket.`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow transition"
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span>Message Dispatch on WhatsApp</span>
-            </a>
+            <span className="text-xs text-brand-grey-500">Contact support through Tap &amp; Toggle dispatch.</span>
           </div>
         )}
 
@@ -309,15 +282,7 @@ export default function CustomerTrackingPage() {
                       <ThumbsUp className="w-4 h-4" />
                       <span>Approve Estimate (₹{ticket.estimate_amount})</span>
                     </button>
-                    <a
-                      href={waApproveLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-2"
-                    >
-                      <MessageSquare className="w-4 h-4" />
-                      <span>Approve on WhatsApp</span>
-                    </a>
+                    
                   </div>
                 </div>
               )}
@@ -631,23 +596,8 @@ export default function CustomerTrackingPage() {
                     <span>Pay with GPay / PhonePe / Paytm / UPI</span>
                   </a>
 
-                  {/* WhatsApp Payment Confirmation */}
-                  <a
-                    href={`https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-                      `Hi Tap & Toggle, I have paid the bill of ₹${
-                        ticket.final_amount ||
-                        (ticket.estimate_amount || 0) +
-                          (ticket.parts_amount || 0) +
-                          (ticket.handling_fee || 0)
-                      } for Ticket #${ticket.id.slice(0, 8)} at ${ticket.society_name}.`
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full sm:w-auto py-3.5 px-5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs transition flex items-center justify-center gap-2"
-                  >
-                    <MessageSquare className="w-4 h-4" />
-                    <span>Confirm Payment on WhatsApp</span>
-                  </a>
+                  {/* message Payment Confirmation */}
+                  <span className="text-xs text-brand-grey-500">Contact support through Tap &amp; Toggle dispatch.</span>
                 </div>
               </div>
             )}
@@ -731,23 +681,11 @@ export default function CustomerTrackingPage() {
                     Print / Save Certificate
                   </button>
 
-                  <a
-                    href={`https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-                      `Hi Tap & Toggle, I would like to claim my 7-day warranty for Ticket #TT-WAR-${ticket.id
-                        .slice(0, 8)
-                        .toUpperCase()} at ${ticket.society_name}.`
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>Claim Free Warranty Revisit</span>
-                  </a>
+                  <span className="text-xs text-brand-grey-500">Contact support through Tap &amp; Toggle dispatch.</span>
                 </div>
 
                 <div className="pt-3 border-t border-emerald-200">
-                  <ReviewPrompt jobId={ticket.id} societyName={ticket.society_name} service={ticket.service} />
+                  
                 </div>
               </div>
             )}
@@ -771,18 +709,10 @@ export default function CustomerTrackingPage() {
               <div>
                 <h4 className="text-base font-extrabold">Need to speak with Dispatch?</h4>
                 <p className="text-xs text-brand-grey-400 mt-0.5">
-                  Our NIBM operations team is available directly on WhatsApp
+                  Our NIBM operations team is available directly on message
                 </p>
               </div>
-              <a
-                href={waSupportLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-brand-grey-950 font-bold text-xs transition flex items-center justify-center gap-2 shadow-lg"
-              >
-                <MessageSquare className="w-4 h-4 fill-brand-grey-950" />
-                <span>Chat on WhatsApp</span>
-              </a>
+              <span className="text-xs text-brand-grey-500">Support is available through Tap &amp; Toggle dispatch.</span>
             </div>
           </div>
         )}

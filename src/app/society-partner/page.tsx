@@ -10,14 +10,11 @@ import {
   Wrench,
   Users,
   Send,
-  Phone,
-  MessageSquare,
   Sparkles,
   ArrowRight,
   FileText,
   AlertCircle,
 } from "lucide-react";
-import { SITE_CONFIG } from "@/config/site";
 import { submitSocietyPartnerAction } from "@/app/actions/submitSocietyPartner";
 
 export default function SocietyPartnerPage() {
@@ -31,9 +28,6 @@ export default function SocietyPartnerPage() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [generatedWaUrl, setGeneratedWaUrl] = useState<string>("");
-
-  const cleanNumber = SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +36,7 @@ export default function SocietyPartnerPage() {
 
     const formData = new FormData();
     formData.append("society_name", societyName);
-    formData.append("area", locality);
+    formData.append("locality", locality);
     formData.append("units", units);
     formData.append("contact_name", contactName);
     formData.append("contact_role", contactRole);
@@ -54,13 +48,8 @@ export default function SocietyPartnerPage() {
 
     if (res.success) {
       setSubmitted(true);
-      const waUrl = res.waUrl || `https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-        `Hi Tap & Toggle Community Operations! I am ${contactName} (${contactRole}) from ${societyName} (${units}, ${locality}). We are interested in: ${interest}.`
-      )}`;
-      setGeneratedWaUrl(waUrl);
-      window.open(waUrl, "_blank");
     } else {
-      setErrorMessage(res.error || "Failed to submit inquiry. Please try again or reach out on WhatsApp.");
+      setErrorMessage(res.error || "Failed to submit inquiry. Please try again shortly.");
     }
   };
 
@@ -151,7 +140,7 @@ export default function SocietyPartnerPage() {
               Connect with Tap &amp; Toggle Community Operations
             </h2>
             <p className="text-xs sm:text-sm text-brand-grey-600 mt-1">
-              Fill out this quick form — our operations founder will visit your committee or WhatsApp you within 24 hours.
+              Fill out this quick form — our operations founder will visit your committee or contact you within 24 hours.
             </p>
           </div>
 
@@ -167,19 +156,8 @@ export default function SocietyPartnerPage() {
               <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
               <h3 className="text-lg font-bold text-emerald-950">Inquiry Saved &amp; Dispatched!</h3>
               <p className="text-xs text-emerald-800 max-w-md mx-auto">
-                Thank you, {contactName}. We have logged the partnership briefing for <strong>{societyName}</strong> in our operations database. If WhatsApp did not open automatically, tap below:
+                Thank you, {contactName}. We have logged the partnership briefing for <strong>{societyName}</strong> in our operations database. Our team will contact you shortly.
               </p>
-              <div className="pt-2">
-                <a
-                  href={generatedWaUrl || `https://wa.me/${cleanNumber}?text=Hi%20Tap%20%26%20Toggle!%20We%20just%20submitted%20a%20society%20partner%20inquiry.`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition inline-flex items-center gap-2"
-                >
-                  <MessageSquare className="w-4 h-4 fill-white text-emerald-600" />
-                  <span>Open WhatsApp (+91 96696 36700)</span>
-                </a>
-              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -256,7 +234,7 @@ export default function SocietyPartnerPage() {
                 {/* Phone */}
                 <div>
                   <label className="block text-xs font-semibold text-brand-grey-700 mb-1.5">
-                    WhatsApp / Phone Number <span className="text-rose-500">*</span>
+                    Message / Phone Number <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="tel"
@@ -317,7 +295,7 @@ export default function SocietyPartnerPage() {
                   ) : (
                     <>
                       <Send className="w-4 h-4" />
-                      <span>Submit Society Inquiry &amp; WhatsApp Briefing</span>
+                      <span>Submit Society Inquiry &amp; Message Briefing</span>
                     </>
                   )}
                 </button>

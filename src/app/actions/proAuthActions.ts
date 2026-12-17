@@ -11,7 +11,7 @@ import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { Pro } from "@/types/database";
 import { rateLimit, getClientKey } from "@/lib/rateLimit";
 import { headers } from "next/headers";
-import { sendWhatsAppTemplateOrText } from "@/lib/whatsappCloud";
+import { sendSms } from "@/lib/sms";
 
 export interface ProAuthActionResult {
   success: boolean;
@@ -60,24 +60,24 @@ export async function requestProPinAction(
     // Generic response to avoid exposing whether a number is registered.
     const genericOk = {
       success: true,
-      message: "If this number is registered, a new PIN was sent on WhatsApp.",
+      message: "If this number is registered, a new PIN was sent by SMS.",
     };
 
     if (!matchedPro) return genericOk;
 
     const pin = generatePin();
 
-    const send = await sendWhatsAppTemplateOrText({
+    const send = await sendSms({
       toPhone: cleanInputPhone,
-      body: `Tap & Toggle technician login\n\nYour new PIN is: ${pin}\n\nUse this PIN to sign in. Do not share it. If you did not request this, contact your admin.`,
+      body: `Tap & Toggle technician login PIN: ${pin}. Use this PIN to sign in. Do not share it.`,
     });
 
     if (!send.ok) {
-      // Don't rotate the existing PIN if WhatsApp delivery is not available.
+      // Don't rotate the existing PIN if SMS delivery is not available.
       return {
         success: false,
         error:
-          "Automatic WhatsApp PIN is not set up right now. Ask your admin to reset your PIN from the Admin panel.",
+          "Automatic SMS PIN is not set up right now. Ask your admin to reset your PIN from the Admin panel.",
       };
     }
 
@@ -177,7 +177,7 @@ export async function proLoginAction(
     }
 
     if (!pinValid) {
-      return { success: false, error: "Incorrect PIN. Use 'Get PIN on WhatsApp' to receive a new PIN." };
+      return { success: false, error: "Incorrect PIN. Use 'Get PIN by SMS' to receive a new PIN." };
     }
 
     await createProSession(matchedPro);

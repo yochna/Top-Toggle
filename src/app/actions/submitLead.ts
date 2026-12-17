@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { SITE_CONFIG } from "@/config/site";
@@ -6,7 +6,7 @@ import { ServiceType } from "@/types/database";
 import { saveJobPhotos } from "@/lib/storage/jobPhotos";
 import { rateLimit, getClientKey } from "@/lib/rateLimit";
 import { headers } from "next/headers";
-import { sendWhatsAppTemplateOrText, buildBookingReceivedMessage } from "@/lib/whatsappCloud";
+import { sendSms } from "@/lib/sms";
 
 export interface SubmitLeadState {
   success: boolean;
@@ -37,7 +37,7 @@ export async function submitLeadAction(
     if (!rl.ok) {
       return {
         success: false,
-        error: `Too many requests. Please try again in ${rl.retryAfterSec} seconds or message us on WhatsApp.`,
+        error: `Too many requests. Please try again in ${rl.retryAfterSec} seconds or try again shortly.`,
       };
     }
 
@@ -73,7 +73,7 @@ export async function submitLeadAction(
       }
       return {
         success: false,
-        error: "Couldn't save your request right now. Please try again in a moment or message us on WhatsApp.",
+        error: "Couldn't save your request right now. Please try again in a moment or try again shortly.",
       };
     }
 
@@ -88,16 +88,16 @@ export async function submitLeadAction(
     let customerId: string | null = null;
     const { data: existingCustomer, error: findError } = await (supabase.from("customer") as any).select("id").eq("phone", phone).maybeSingle();
     if (findError && (findError.message?.toLowerCase().includes("fetch failed") || findError.message?.toLowerCase().includes("network"))) {
-      return { success: false, error: "Couldn't save your request right now. Please check your connection and try again, or message us on WhatsApp." };
+      return { success: false, error: "Couldn't save your request right now. Please check your connection and try again, or try again shortly." };
     }
 
     if (existingCustomer?.id) {
       customerId = existingCustomer.id;
-      await (supabase.from("customer") as any).update({ name, flat_no: flatNo || null, society_id: finalSocietyId, whatsapp_opt_in: true }).eq("id", customerId);
+      await (supabase.from("customer") as any).update({ name, flat_no: flatNo || null, society_id: finalSocietyId }).eq("id", customerId);
     } else {
       const generatedCustomerId = crypto.randomUUID();
       const { data: newCustomer, error: insertError } = await (supabase.from("customer") as any)
-        .insert({ id: generatedCustomerId, phone, name, flat_no: flatNo || null, society_id: finalSocietyId, whatsapp_opt_in: true })
+        .insert({ id: generatedCustomerId, phone, name, flat_no: flatNo || null, society_id: finalSocietyId })
         .select("id")
         .maybeSingle();
       if (newCustomer?.id) customerId = newCustomer.id;
@@ -105,8 +105,8 @@ export async function submitLeadAction(
       else {
         const msg = (insertError?.message || findError?.message || "").toLowerCase();
         const friendly = msg.includes("fetch failed") || msg.includes("network") || msg.includes("failed to fetch")
-          ? "Couldn't save your request right now. Please try again in a moment or message us on WhatsApp."
-          : "Couldn't save your contact details right now. Please try again or message us on WhatsApp.";
+          ? "Couldn't save your request right now. Please try again in a moment or try again shortly."
+          : "Couldn't save your contact details right now. Please try again or try again shortly.";
         return { success: false, error: friendly };
       }
     }
@@ -136,8 +136,8 @@ export async function submitLeadAction(
     if (jobError && !createdJobId) {
       const msg = (jobError?.message || "").toLowerCase();
       const friendly = msg.includes("fetch failed") || msg.includes("network") || msg.includes("failed to fetch")
-        ? "Couldn't save your request right now. Please try again in a moment or message us on WhatsApp."
-        : "Couldn't save your service request right now. Please try again or message us on WhatsApp.";
+        ? "Couldn't save your request right now. Please try again in a moment or try again shortly."
+        : "Couldn't save your service request right now. Please try again or try again shortly.";
       return { success: false, error: friendly };
     }
 
@@ -156,17 +156,19 @@ export async function submitLeadAction(
       }
     }
 
-    // Best-effort automated WhatsApp confirmation (official Cloud API if configured)
+    // Best-effort automated SMS confirmation (if configured)
     try {
-      await sendWhatsAppTemplateOrText({
+      const shortId = String(createdJobId).slice(0, 8);
+      const trackUrl = `${(process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://top-toggle.vercel.app").replace(/\/+$/, "")}/track/${createdJobId}`;
+      await sendSms({
         toPhone: phone,
-        body: buildBookingReceivedMessage({ name, jobId: createdJobId, service, societyName, flatNo }),
+        body: `Hi ${name}, your Tap & Toggle ${service} request (#${shortId}) for ${societyName || "your area"}${flatNo ? `, ${flatNo}` : ""} was received. We'll share a free estimate shortly. Track: ${trackUrl}`,
       });
     } catch {}
 
     return {
       success: true,
-      message: `Thank you, ${name}! Your request has been logged. Our dispatch team will reach out on WhatsApp at +91 ${phone} with your free estimate.`,
+      message: `Thank you, ${name}! Your request has been logged. Our dispatch team will reach out at +91 ${phone} with your free estimate.`,
       jobId: createdJobId,
     };
   } catch (error: any) {
@@ -187,8 +189,8 @@ export async function submitLeadAction(
     return {
       success: false,
       error: isNetwork
-        ? "Couldn't save your request right now. Please check your connection and try again, or message us on WhatsApp."
-        : "Couldn't save your request right now. Please try again or message us on WhatsApp.",
+        ? "Couldn't save your request right now. Please check your connection and try again, or try again shortly."
+        : "Couldn't save your request right now. Please try again or try again shortly.",
     };
   }
 }

@@ -78,13 +78,13 @@ export async function fetchCustomerTrackingAction(
       console.error("fetchCustomerTrackingAction query failed:", error);
       return {
         success: false,
-        error: "Could not load tracking details right now. Please try again or message us on WhatsApp.",
+        error: "Could not load tracking details right now. Please try again shortly.",
       };
     }
     if (!job) {
       return {
         success: false,
-        error: "Ticket not found. Please verify your tracking link or message us on WhatsApp.",
+        error: "Ticket not found. Please verify your tracking link or try again shortly.",
       };
     }
 
@@ -138,7 +138,7 @@ export async function fetchCustomerTrackingAction(
   } catch (err: any) {
     return {
       success: false,
-      error: "Unable to retrieve tracking data. Please reach out on WhatsApp.",
+      error: "Unable to retrieve tracking data. Please try again shortly.",
     };
   }
 }
@@ -175,7 +175,7 @@ export async function approveCustomerEstimateAction(
   } catch (err: any) {
     return {
       success: false,
-      error: err?.message || "Failed to approve estimate. Please message us on WhatsApp.",
+      error: err?.message || "Failed to approve estimate. Please try again shortly.",
     };
   }
 }
@@ -216,7 +216,7 @@ export async function cancelCustomerJobAction(
   } catch (err: any) {
     return {
       success: false,
-      error: err?.message || "Failed to cancel request. Please message us on WhatsApp.",
+      error: err?.message || "Failed to cancel request. Please try again shortly.",
     };
   }
 }
@@ -257,7 +257,7 @@ export async function rescheduleCustomerJobAction(
   } catch (err: any) {
     return {
       success: false,
-      error: err?.message || "Failed to reschedule. Please message us on WhatsApp.",
+      error: err?.message || "Failed to reschedule. Please try again shortly.",
     };
   }
 }

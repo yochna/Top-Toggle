@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Calculator, Plus, Minus, MessageSquare, ArrowRight, ShieldCheck, Check, RotateCcw } from "lucide-react";
-import { SITE_CONFIG } from "@/config/site";
+import { Calculator, Plus, Minus, ArrowRight, ShieldCheck, Check, RotateCcw } from "lucide-react";
 
 interface CalculableItem {
   id: string;
@@ -31,8 +30,6 @@ export function EstimateCalculator() {
     light: 0,
   });
 
-  const cleanNumber = SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "");
-
   const updateQuantity = (id: string, delta: number) => {
     setQuantities((prev) => ({
       ...prev,
@@ -60,19 +57,6 @@ export function EstimateCalculator() {
     (sum, item) => sum + (quantities[item.id] || 0),
     0
   );
-
-  const bundleSummaryString = selectedItems
-    .map((item) => `${quantities[item.id]}x ${item.title} (₹${item.price * quantities[item.id]})`)
-    .join(", ");
-
-  const waBundleUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-    `Hi Tap & Toggle! I calculated an estimate bundle on your website:
-📋 *Services Selected:* ${bundleSummaryString || "Custom Estimate"}
-💰 *Estimated Labor Total:* ₹${totalAmount}
-🛡️ *7-Day Warranty Included*
-
-When is the earliest a vetted technician can visit my society flat?`
-  )}`;
 
   return (
     <section className="py-16 bg-white border-b border-brand-grey-200">
@@ -172,7 +156,7 @@ When is the earliest a vetted technician can visit my society flat?`
               </div>
             </div>
 
-            {/* Price Summary & WhatsApp 1-Tap Booking Column */}
+            {/* Price Summary & Booking Column */}
             <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between bg-gradient-to-br from-brand-teal-900 via-brand-teal-950 to-brand-grey-950 text-white space-y-6">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -219,30 +203,14 @@ When is the earliest a vetted technician can visit my society flat?`
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="space-y-2.5">
-                <a
-                  href={waBundleUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`w-full py-3.5 px-4 rounded-2xl font-extrabold text-xs sm:text-sm shadow-lg transition-all flex items-center justify-center gap-2 ${
-                    totalAmount > 0
-                      ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30 hover:scale-[1.02] active:scale-[0.98]"
-                      : "bg-emerald-700/80 hover:bg-emerald-600 text-white"
-                  }`}
-                >
-                  <MessageSquare className="w-4 h-4 fill-white text-emerald-600" />
-                  <span>Book this Estimate on WhatsApp</span>
-                </a>
-
-                <a
-                  href="#booking-form"
-                  className="w-full py-2.5 px-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs transition flex items-center justify-center gap-1.5"
-                >
-                  <span>Book via Online Form</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </a>
-              </div>
+              {/* Action Button */}
+              <a
+                href="#booking-form"
+                className="w-full py-3.5 px-4 rounded-2xl bg-brand-amber-500 hover:bg-brand-amber-600 text-brand-grey-950 font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2"
+              >
+                <span>Book this estimate</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </a>
             </div>
 
           </div>

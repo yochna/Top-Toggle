@@ -3,12 +3,6 @@
 import React, { useState } from "react";
 import { ChevronDown, HelpCircle } from "lucide-react";
 import { FAQS } from "@/config/faq";
-import { SITE_CONFIG } from "@/config/site";
-
-const supportWhatsAppUrl = `https://wa.me/${SITE_CONFIG.WHATSAPP_NUMBER.replace(
-  /[^0-9]/g,
-  ""
-)}?text=${encodeURIComponent("Hi Tap & Toggle, I have a question about a repair in my society.")}`;
 
 export function FAQSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
@@ -77,7 +71,7 @@ export function FAQSection() {
           <div className="text-center sm:text-left">
             <h3 className="text-base font-bold leading-tight">Have a custom repair question?</h3>
             <p className="text-xs text-brand-teal-200 mt-0.5">
-              Our NIBM dispatch team replies within minutes on WhatsApp.
+              Our NIBM dispatch team follows up quickly through the booking details you share.
             </p>
           </div>
           <div className="flex flex-col sm:items-end gap-2 shrink-0">
@@ -86,14 +80,6 @@ export function FAQSection() {
               className="px-5 py-2.5 rounded-xl bg-brand-amber-500 hover:bg-brand-amber-400 text-black font-bold text-xs shadow-md transition text-center"
             >
               Book a visit
-            </a>
-            <a
-              href={supportWhatsAppUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-brand-teal-200 underline underline-offset-2 hover:text-white"
-            >
-              Or message Operations on WhatsApp
             </a>
           </div>
         </div>

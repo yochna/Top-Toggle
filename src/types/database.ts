@@ -47,7 +47,6 @@ export interface Customer {
   name: string;
   flat_no?: string | null;
   society_id?: string | null;
-  whatsapp_opt_in: boolean;
   created_at: string;
 }
 
@@ -187,7 +186,6 @@ export interface Database {
           name: string;
           flat_no?: string | null;
           society_id?: string | null;
-          whatsapp_opt_in?: boolean;
           created_at?: string;
         };
         Update: Partial<Customer>;

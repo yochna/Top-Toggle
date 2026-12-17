@@ -31,6 +31,7 @@ import {
   fetchAdminCustomersAction,
   deleteCustomerAction,
 } from "@/app/actions/adminCustomers";
+import { sendAdminSmsAction } from "@/app/actions/sendMessage";
 import { getStepIndex, getStep } from "@/lib/jobs/workflow";
 
 export default function AdminCustomersPage() {
@@ -44,6 +45,19 @@ export default function AdminCustomersPage() {
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerWithHistory | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [smsSendingTo, setSmsSendingTo] = useState<string | null>(null);
+  const [smsNotice, setSmsNotice] = useState<string | null>(null);
+
+  const handleSendSms = async (phone: string, name: string) => {
+    setSmsSendingTo(phone);
+    setSmsNotice(null);
+    const res = await sendAdminSmsAction(
+      phone,
+      `Hi ${name}, this is Tap & Toggle dispatch regarding your service request.`
+    );
+    setSmsNotice(res.success ? "SMS sent." : res.error || "Couldn't send SMS.");
+    setSmsSendingTo(null);
+  };
 
   const loadCustomers = async () => {
     setLoading(true);
@@ -271,6 +285,12 @@ export default function AdminCustomersPage() {
         </div>
       </div>
 
+      {smsNotice && (
+        <p className="mb-4 rounded-xl bg-brand-grey-800 border border-brand-grey-700 px-4 py-2 text-xs font-semibold text-brand-grey-200">
+          {smsNotice}
+        </p>
+      )}
+
       {/* Customers Table / Grid */}
       <div className="bg-brand-grey-900/90 rounded-2xl border border-brand-grey-800 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
@@ -279,7 +299,7 @@ export default function AdminCustomersPage() {
               <tr className="border-b border-brand-grey-800 bg-brand-grey-950/60 text-[11px] font-bold uppercase tracking-wider text-brand-grey-400">
                 <th className="py-3.5 px-4">Resident</th>
                 <th className="py-3.5 px-4">Society &amp; Flat</th>
-                <th className="py-3.5 px-4">Contact (WhatsApp)</th>
+                <th className="py-3.5 px-4">Contact</th>
                 <th className="py-3.5 px-4 text-center">Total Jobs</th>
                 <th className="py-3.5 px-4 text-center">Active Queue</th>
                 <th className="py-3.5 px-4">Registered Date</th>
@@ -308,8 +328,7 @@ export default function AdminCustomersPage() {
                 </tr>
               ) : (
                 filteredCustomers.map((customer) => {
-                  const cleanPhone = customer.phone.replace(/[^0-9]/g, "");
-                  const waNumber = cleanPhone.startsWith("91") ? cleanPhone : `91${cleanPhone}`;
+                  const cleanPhone = customer.phone.replace(/[^0-9]/g, "").slice(-10);
 
                   return (
                     <tr
@@ -345,25 +364,22 @@ export default function AdminCustomersPage() {
                         </div>
                       </td>
 
-                      {/* Phone & WhatsApp */}
+                      {/* Phone & SMS */}
                       <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-2">
-                          <a
-                            href={`tel:+91${cleanPhone}`}
-                            className="text-white hover:text-brand-teal-300 font-mono font-medium flex items-center gap-1"
-                          >
+                          <span className="text-white font-mono font-medium flex items-center gap-1">
                             <Phone className="w-3 h-3 text-brand-grey-400" />
                             <span>+91 {cleanPhone}</span>
-                          </a>
-                          <a
-                            href={`https://wa.me/${waNumber}?text=${encodeURIComponent(`Hello ${customer.name}, reaching out from Tap & Toggle Dispatch.`)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1 rounded bg-emerald-950 text-emerald-400 hover:bg-emerald-900 border border-emerald-700/50 transition"
-                            title="Chat on WhatsApp"
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleSendSms(customer.phone, customer.name)}
+                            disabled={smsSendingTo === customer.phone}
+                            className="p-1 rounded bg-emerald-950 text-emerald-400 hover:bg-emerald-900 border border-emerald-700/50 transition disabled:opacity-50"
+                            title="Send SMS"
                           >
                             <MessageSquare className="w-3 h-3" />
-                          </a>
+                          </button>
                         </div>
                       </td>
 
@@ -458,25 +474,25 @@ export default function AdminCustomersPage() {
             <div className="p-6 space-y-6 flex-1">
               {/* Quick Communication Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <a
-                  href={`https://wa.me/91${selectedCustomer.phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Hello ${selectedCustomer.name}, this is Tap & Toggle Dispatch team regarding your apartment service requests at ${selectedCustomer.society_name}.`)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-3.5 rounded-2xl bg-emerald-950/70 border border-emerald-700/50 hover:bg-emerald-900/80 text-emerald-200 flex items-center gap-3 transition group"
+                <button
+                  type="button"
+                  onClick={() => handleSendSms(selectedCustomer.phone, selectedCustomer.name)}
+                  disabled={smsSendingTo === selectedCustomer.phone}
+                  className="p-3.5 rounded-2xl bg-emerald-950/70 border border-emerald-700/50 hover:bg-emerald-900/80 text-emerald-200 flex items-center gap-3 transition group disabled:opacity-50"
                 >
                   <div className="w-9 h-9 rounded-xl bg-emerald-800 text-white flex items-center justify-center shrink-0 shadow">
                     <MessageSquare className="w-4 h-4" />
                   </div>
                   <div>
                     <div className="text-xs font-bold text-white group-hover:text-emerald-300 flex items-center gap-1">
-                      <span>Message on WhatsApp</span>
+                      <span>Send SMS</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </div>
                     <div className="text-[11px] text-emerald-400 font-mono mt-0.5">
                       +91 {selectedCustomer.phone}
                     </div>
                   </div>
-                </a>
+                </button>
 
                 <a
                   href={`tel:+91${selectedCustomer.phone.replace(/[^0-9]/g, "")}`}

@@ -63,14 +63,7 @@ export default function RootLayout({
                 <span>7-Day Warranty</span>
               </div>
 
-              <a
-                href={`https://wa.me/${SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "")}?text=${encodeURIComponent("Hi Tap & Toggle, I'd like to book a visit.")}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden lg:inline text-xs font-semibold text-brand-grey-500 hover:text-brand-teal-700 underline underline-offset-2"
-              >
-                WhatsApp backup
-              </a>
+                            <span className="hidden lg:inline text-xs font-semibold text-brand-grey-400">NIBM • Pune</span>
 
               <Link
                 href="/pro/login"

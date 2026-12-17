@@ -1,7 +1,7 @@
 # 🛠️ Tap & Toggle — Hyperlocal Home Services Platform
 
 > **"Your building's plumber & electrician — one tap away."**  
-> An original, WhatsApp-first home services platform for apartment societies in NIBM, Pune.
+> An original, SMS-first home services platform for apartment societies in NIBM, Pune.
 
 [![Next.js 14](https://img.shields.io/badge/Next.js-14.2-black?style=flat&logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
@@ -24,28 +24,26 @@
 
 ## 🌟 Core Features & User Flows
 
-### 1. 🏠 Customer Experience (Zero-Friction & WhatsApp-First)
+### 1. 🏠 Customer Experience (Zero-Friction & SMS-First)
 - **Interactive Rate Card:** Transparent pricing for plumbing & electrical repairs with parts procurement policies.
 - **DPDP Compliant Booking Form:** Real-time phone deduplication, housing society dropdown, urgent hazard priority flag, and mandatory consent assertion.
 - **Magic Live Service Tracker (`/track/[jobId]`):**
   - Real-time 10-second auto-polling for status updates.
   - Visual 5-stage lifecycle stepper: `Logged` $\rightarrow$ `Estimate Ready` $\rightarrow$ `Pro Dispatched` $\rightarrow$ `Repair Active` $\rightarrow$ `Done & Protected`.
-  - 1-Click Estimate Approval (web + WhatsApp).
+  - 1-Click Estimate Approval (web; updates sent by SMS).
   - Assigned technician profile card with gate-clearance tips (*MyGate / NoBrokerHood*).
   - 1-Tap UPI Payment launch on mobile (`upi://pay`).
-  - Verifiable **7-Day Digital Workmanship Warranty Certificate** with 1-click WhatsApp revisit claim and printable certificate view.
+  - Verifiable **7-Day Digital Workmanship Warranty Certificate** with in-app revisit claim and printable certificate view.
 
 ### 2. ⚡ Operator Dispatch Portal (`/admin`)
 - **Operations Dashboard:** Live Kanban-style table filtering for Emergency, New, In-Field, and Completed requests.
 - **17-Stage State Machine:** Standardized job lifecycle tracking from lead capture to warranty settlement.
 - **Technician Assignment:** Filter and dispatch vetted pros from the bench based on specialty and health rating.
 - **Financial Calculator:** Automatic itemized tally of Labor + Parts + Handling fees.
-- **1-Click WhatsApp Communications Hub:**
-  - 📋 Send Upfront Estimate Quote to Resident.
-  - 👨‍🔧 Send Pro ETA & Gate Entry Protocol to Resident.
-  - 🔧 Send Parts Procurement & Delay Update.
-  - 🛡️ Send Paid Receipt & 7-Day Warranty Certificate.
-  - 🛠️ Send Full Dispatch Briefing & Google Maps Pin to Technician.
+- **SMS Communications Hub:**
+  - 📋 Send booking confirmations and bill summaries to residents.
+  - 🔐 Send technician login PINs by SMS (admin-set technicians only).
+  - 🛡️ Send paid receipt and 7-day warranty details.
 - **Doorstep UPI Payment Collector:** Instant dynamic UPI QR generator and invoice creator.
 
 ### 3. 🛡️ Security, Privacy & Law

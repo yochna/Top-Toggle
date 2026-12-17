@@ -55,7 +55,7 @@ export function SocietyEmpanelSection() {
               <h3 className="text-base font-extrabold text-brand-grey-900">How it works for a society</h3>
               <ol className="mt-4 space-y-3 text-sm text-brand-grey-700">
                 <li className="flex gap-3"><span className="w-6 h-6 rounded-full bg-brand-teal-100 text-brand-teal-800 text-xs font-bold flex items-center justify-center shrink-0">1</span><span>Society/RWA shares approved technician contacts (or asks us to onboard).</span></li>
-                <li className="flex gap-3"><span className="w-6 h-6 rounded-full bg-brand-teal-100 text-brand-teal-800 text-xs font-bold flex items-center justify-center shrink-0">2</span><span>Residents raise requests via website/WhatsApp and track status live.</span></li>
+                <li className="flex gap-3"><span className="w-6 h-6 rounded-full bg-brand-teal-100 text-brand-teal-800 text-xs font-bold flex items-center justify-center shrink-0">2</span><span>Residents raise requests on the website and track status live.</span></li>
                 <li className="flex gap-3"><span className="w-6 h-6 rounded-full bg-brand-teal-100 text-brand-teal-800 text-xs font-bold flex items-center justify-center shrink-0">3</span><span>Admin/dispatcher assigns the society's empanelled worker and manages updates.</span></li>
                 <li className="flex gap-3"><span className="w-6 h-6 rounded-full bg-brand-teal-100 text-brand-teal-800 text-xs font-bold flex items-center justify-center shrink-0">4</span><span>Payment is recorded transparently. Platform fee is just Rs 10 per completed transaction.</span></li>
               </ol>

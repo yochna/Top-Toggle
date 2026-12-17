@@ -11,7 +11,7 @@ import {
   HelpCircle,
   KeyRound,
   CheckCircle2,
-  MessageSquare,
+  MessageSquareText,
 } from "lucide-react";
 import { proLoginAction, requestProPinAction } from "@/app/actions/proAuthActions";
 
@@ -58,7 +58,7 @@ function ProLoginInner() {
     setNotice(null);
     const res = await requestProPinAction(phone);
     if (res.success) {
-      setNotice(res.message || "If this number is registered, a new PIN was sent on WhatsApp.");
+      setNotice(res.message || "If this number is registered, a new PIN was sent by SMS.");
     } else {
       setError(res.error || "Couldn't send PIN right now. Please try again.");
     }
@@ -164,8 +164,8 @@ function ProLoginInner() {
                   disabled={pinLoading || phone.replace(/[^0-9]/g, "").length !== 10}
                   className="text-[11px] font-semibold text-amber-400 hover:text-amber-300 disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
                 >
-                  <MessageSquare className="w-3 h-3" />
-                  <span>{pinLoading ? "Sending PIN..." : "Get PIN on WhatsApp"}</span>
+                  <MessageSquareText className="w-3 h-3" />
+                  <span>{pinLoading ? "Sending PIN..." : "Get PIN by SMS"}</span>
                 </button>
               </div>
               <div className="relative">
@@ -185,7 +185,7 @@ function ProLoginInner() {
                 />
               </div>
               <p className="mt-1.5 text-[11px] text-brand-grey-400">
-                New technician or forgot PIN? Enter your registered number and tap &quot;Get PIN on WhatsApp&quot;.
+                New technician or forgot PIN? Enter your registered number and tap &quot;Get PIN by SMS&quot;.
               </p>
             </div>
             {/* Submit Button */}
@@ -226,7 +226,7 @@ function ProLoginInner() {
             </div>
             <p>
               Only technicians added by the admin can log in. Enter your registered number and use{" "}
-              <span className="text-brand-grey-200 font-semibold">Get PIN on WhatsApp</span>. If WhatsApp PIN is not set up, ask your admin to reset your PIN.
+              <span className="text-brand-grey-200 font-semibold">Get PIN by SMS</span>. If SMS is not set up, ask your admin to reset your PIN from the admin panel.
             </p>
           </div>
         </div>
