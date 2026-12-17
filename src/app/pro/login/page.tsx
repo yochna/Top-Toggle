@@ -5,16 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   HardHat,
-  Lock,
   Phone,
   ArrowRight,
-  ShieldCheck,
   AlertCircle,
   HelpCircle,
   KeyRound,
   CheckCircle2,
+  MessageSquare,
 } from "lucide-react";
-import { proLoginAction } from "@/app/actions/proAuthActions";
+import { proLoginAction, requestProPinAction } from "@/app/actions/proAuthActions";
 
 function safeNext(next: string | null) {
   if (!next) return "/pro";
@@ -29,12 +28,15 @@ function ProLoginInner() {
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pinLoading, setPinLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setNotice(null);
 
     const formData = new FormData();
     formData.append("phone", phone);
@@ -50,9 +52,23 @@ function ProLoginInner() {
     }
   };
 
+  const handleGetPin = async () => {
+    setPinLoading(true);
+    setError(null);
+    setNotice(null);
+    const res = await requestProPinAction(phone);
+    if (res.success) {
+      setNotice(res.message || "If this number is registered, a new PIN was sent on WhatsApp.");
+    } else {
+      setError(res.error || "Couldn't send PIN right now. Please try again.");
+    }
+    setPinLoading(false);
+  };
+
   const handleDemoLogin = async () => {
     setLoading(true);
     setError(null);
+    setNotice(null);
 
     const formData = new FormData();
     formData.append("demo", "true");
@@ -105,6 +121,13 @@ function ProLoginInner() {
             </div>
           )}
 
+          {notice && (
+            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{notice}</span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Phone Number */}
             <div>
@@ -131,9 +154,20 @@ function ProLoginInner() {
 
             {/* PIN Entry */}
             <div>
-              <label className="block text-xs font-semibold text-brand-grey-300 mb-1.5">
-                4 to 6-Digit Security PIN
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-semibold text-brand-grey-300">
+                  4 to 6-Digit Security PIN
+                </label>
+                <button
+                  type="button"
+                  onClick={handleGetPin}
+                  disabled={pinLoading || phone.replace(/[^0-9]/g, "").length !== 10}
+                  className="text-[11px] font-semibold text-amber-400 hover:text-amber-300 disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
+                >
+                  <MessageSquare className="w-3 h-3" />
+                  <span>{pinLoading ? "Sending PIN..." : "Get PIN on WhatsApp"}</span>
+                </button>
+              </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-grey-400">
                   <KeyRound className="w-4 h-4" />
@@ -144,14 +178,16 @@ function ProLoginInner() {
                   pattern="[0-9]*"
                   maxLength={6}
                   required
-                  placeholder="••••"
+                  placeholder="Enter PIN"
                   value={pin}
                   onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ""))}
                   className="w-full pl-10 pr-4 py-3 rounded-xl bg-brand-grey-800/80 border border-brand-grey-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 placeholder:text-brand-grey-500 tracking-widest font-mono"
                 />
               </div>
+              <p className="mt-1.5 text-[11px] text-brand-grey-400">
+                New technician or forgot PIN? Enter your registered number and tap &quot;Get PIN on WhatsApp&quot;.
+              </p>
             </div>
-
             {/* Submit Button */}
             <button
               type="submit"
@@ -182,18 +218,15 @@ function ProLoginInner() {
             </button>
           </div>
 
-          {/* PIN Help / Operations Contact */}
+          {/* PIN Help */}
           <div className="p-3 rounded-xl bg-brand-grey-950/60 border border-brand-grey-800 text-[11px] text-brand-grey-400 space-y-1">
             <div className="flex items-center gap-1.5 text-brand-grey-300 font-semibold">
               <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
-              <span>Forgot your PIN or need help?</span>
+              <span>Need access?</span>
             </div>
             <p>
-              Technician PINs are managed directly by Tap &amp; Toggle dispatch. Call{" "}
-              <a href="tel:+919669636700" className="text-amber-400 hover:underline font-bold">
-                +91 96696 36700
-              </a>{" "}
-              to reset your access code.
+              Only technicians added by the admin can log in. Enter your registered number and use{" "}
+              <span className="text-brand-grey-200 font-semibold">Get PIN on WhatsApp</span>. If WhatsApp PIN is not set up, ask your admin to reset your PIN.
             </p>
           </div>
         </div>

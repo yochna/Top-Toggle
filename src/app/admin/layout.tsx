@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   Menu,
   X,
-  PhoneCall,
 } from "lucide-react";
 
 interface AdminLayoutProps {
@@ -104,6 +103,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       name: "Customers",
       href: "/admin/customers",
       icon: Users,
+      exact: false,
+    },
+    {
+      name: "Admin Access",
+      href: "/admin/users",
+      icon: ShieldCheck,
       exact: false,
     },
   ];

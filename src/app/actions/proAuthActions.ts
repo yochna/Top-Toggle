@@ -5,11 +5,13 @@ import {
   destroyProSession,
   verifyProSession,
   verifyProPin,
+  hashProPin,
 } from "@/lib/auth/proAuth";
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { Pro } from "@/types/database";
 import { rateLimit, getClientKey } from "@/lib/rateLimit";
 import { headers } from "next/headers";
+import { sendWhatsAppTemplateOrText } from "@/lib/whatsappCloud";
 
 export interface ProAuthActionResult {
   success: boolean;
@@ -24,6 +26,73 @@ export interface ProAuthActionResult {
 
 function cleanPhone(phone: string): string {
   return phone.replace(/[^0-9]/g, "").slice(-10);
+}
+
+function generatePin(): string {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+export async function requestProPinAction(
+  rawPhone: string
+): Promise<{ success: boolean; message?: string; error?: string }> {
+  try {
+    const ip = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const cleanInputPhone = cleanPhone(rawPhone || "");
+    const rl = rateLimit(getClientKey("pro_pin_request", ip, cleanInputPhone), 3, 15 * 60 * 1000);
+    if (!rl.ok) {
+      return { success: false, error: `Too many PIN requests. Try again in ${rl.retryAfterSec} seconds.` };
+    }
+
+    if (cleanInputPhone.length !== 10) {
+      return { success: false, error: "Enter your registered 10-digit mobile number first." };
+    }
+
+    const supabase = getAdminSupabaseClient();
+    const { data, error } = await supabase.from("pro").select("*").eq("active", true);
+    if (error) {
+      return { success: false, error: "Couldn't verify technician records right now. Please try again." };
+    }
+
+    const matchedPro = ((data || []) as any[]).find(
+      (p) => cleanPhone(p.phone) === cleanInputPhone
+    ) as Pro | undefined;
+
+    // Generic response to avoid exposing whether a number is registered.
+    const genericOk = {
+      success: true,
+      message: "If this number is registered, a new PIN was sent on WhatsApp.",
+    };
+
+    if (!matchedPro) return genericOk;
+
+    const pin = generatePin();
+
+    const send = await sendWhatsAppTemplateOrText({
+      toPhone: cleanInputPhone,
+      body: `Tap & Toggle technician login\n\nYour new PIN is: ${pin}\n\nUse this PIN to sign in. Do not share it. If you did not request this, contact your admin.`,
+    });
+
+    if (!send.ok) {
+      // Don't rotate the existing PIN if WhatsApp delivery is not available.
+      return {
+        success: false,
+        error:
+          "Automatic WhatsApp PIN is not set up right now. Ask your admin to reset your PIN from the Admin panel.",
+      };
+    }
+
+    const pinHash = hashProPin(pin);
+    const { error: updateError } = await (supabase.from("pro") as any)
+      .update({ pin_hash: pinHash, pin_updated_at: new Date().toISOString() })
+      .eq("id", matchedPro.id);
+    if (updateError) {
+      return { success: false, error: "Couldn't save the new PIN right now. Please try again." };
+    }
+
+    return genericOk;
+  } catch {
+    return { success: false, error: "Couldn't send PIN right now. Please try again." };
+  }
 }
 
 export async function proLoginAction(
@@ -108,7 +177,7 @@ export async function proLoginAction(
     }
 
     if (!pinValid) {
-      return { success: false, error: "Incorrect PIN. If you forgot your PIN, please contact operations dispatch." };
+      return { success: false, error: "Incorrect PIN. Use 'Get PIN on WhatsApp' to receive a new PIN." };
     }
 
     await createProSession(matchedPro);
