@@ -1,8 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronDown, HelpCircle, ShieldCheck } from "lucide-react";
+import { ChevronDown, HelpCircle } from "lucide-react";
 import { FAQS } from "@/config/faq";
+import { SITE_CONFIG } from "@/config/site";
+
+const supportWhatsAppUrl = `https://wa.me/${SITE_CONFIG.WHATSAPP_NUMBER.replace(
+  /[^0-9]/g,
+  ""
+)}?text=${encodeURIComponent("Hi Tap & Toggle, I have a question about a repair in my society.")}`;
 
 export function FAQSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
@@ -74,14 +80,22 @@ export function FAQSection() {
               Our NIBM dispatch team replies within minutes on WhatsApp.
             </p>
           </div>
-          <a
-            href="https://wa.me/918050959001?text=Hi%20Tap%20%26%20Toggle!%20I%20have%20a%20question%20about%20a%20repair%20in%20my%20society."
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-5 py-2.5 rounded-xl bg-brand-amber-500 hover:bg-brand-amber-400 text-black font-bold text-xs shadow-md transition shrink-0"
-          >
-            Ask Operations on WhatsApp
-          </a>
+          <div className="flex flex-col sm:items-end gap-2 shrink-0">
+            <a
+              href="#booking-form"
+              className="px-5 py-2.5 rounded-xl bg-brand-amber-500 hover:bg-brand-amber-400 text-black font-bold text-xs shadow-md transition text-center"
+            >
+              Book a visit
+            </a>
+            <a
+              href={supportWhatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-brand-teal-200 underline underline-offset-2 hover:text-white"
+            >
+              Or message Operations on WhatsApp
+            </a>
+          </div>
         </div>
       </div>
     </section>

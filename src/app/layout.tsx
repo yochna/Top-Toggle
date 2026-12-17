@@ -51,7 +51,7 @@ export default function RootLayout({
                   Rate Card
                 </Link>
                 <Link href="/#booking-form" className="hover:text-brand-teal-800 transition-colors">
-                  Book a Pro
+                  Book a visit
                 </Link>
                 <Link href="/society-partner" className="hover:text-brand-teal-800 transition-colors text-brand-teal-800 font-bold">
                   Society RWA
@@ -67,9 +67,16 @@ export default function RootLayout({
                 href={`https://wa.me/${SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "")}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-brand-amber-500 hover:bg-brand-amber-600 text-white font-medium text-xs sm:text-sm shadow-sm transition-all hover:shadow focus:ring-2 focus:ring-brand-amber-400 focus:ring-offset-2"
+                className="hidden sm:inline text-xs font-semibold text-brand-grey-500 hover:text-brand-teal-700 underline underline-offset-2"
               >
-                WhatsApp Us
+                WhatsApp backup
+              </a>
+
+              <a
+                href="/#booking-form"
+                className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-brand-teal-700 hover:bg-brand-teal-800 text-white font-semibold text-xs sm:text-sm shadow-sm transition-all hover:shadow focus:ring-2 focus:ring-brand-teal-500 focus:ring-offset-2"
+              >
+                Book a visit
               </a>
             </div>
           </div>

@@ -60,7 +60,7 @@ Here is your upfront estimate for Ticket *#${shortId}*:
 💰 *Upfront Labor Quote:* *₹${estimateAmt}*
 🛡️ *Promise:* No surprise fees · Pay after work · 7-day warranty
 
-👉 *Approve on Live Tracker:* https://tap-and-toggle.vercel.app/track/${job.id}
+👉 *Approve on Live Tracker:* ${SITE_CONFIG.APP_URL}/track/${job.id}
 
 _Reply *APPROVED* to this message to dispatch our nearest vetted pro._`;
 
@@ -84,7 +84,7 @@ Hi *${job.customer_name}*, your vetted technician is on the way to *${job.societ
 
 🛡️ *Gate Clearance:* Pre-approved for Tap & Toggle. Please tap *Approve* if security rings on MyGate / NoBrokerHood.
 
-👉 *Live Tracking:* https://tap-and-toggle.vercel.app/track/${job.id}`;
+👉 *Live Tracking:* ${SITE_CONFIG.APP_URL}/track/${job.id}`;
 
         return {
           title: "Technician Dispatched & ETA to Resident",
@@ -103,7 +103,7 @@ We are sourcing the required replacement parts from our local NIBM supplier to e
 💰 *Parts Cost:* ₹${partsAmt} (Actual market cost with receipt)
 ⏱️ *Estimated Resumption:* ~30-45 mins
 
-👉 *Track Live Progress:* https://tap-and-toggle.vercel.app/track/${job.id}`;
+👉 *Track Live Progress:* ${SITE_CONFIG.APP_URL}/track/${job.id}`;
 
         return {
           title: "Parts Procurement / Delay Update to Resident",
@@ -123,7 +123,7 @@ Hi *${job.customer_name}*, thank you for choosing *Tap & Toggle*.
 🛡️ *7-Day Warranty:* Valid for next 7 days across ${job.society_name}.
 
 If you notice any recurring leakage or loose connection, simply message this WhatsApp chat for a free revisit:
-👉 *Warranty Certificate:* https://tap-and-toggle.vercel.app/track/${job.id}
+👉 *Warranty Certificate:* ${SITE_CONFIG.APP_URL}/track/${job.id}
 
 Have a wonderful day!`;
 

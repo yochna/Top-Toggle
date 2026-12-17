@@ -31,6 +31,7 @@ import {
   fetchAdminCustomersAction,
   deleteCustomerAction,
 } from "@/app/actions/adminCustomers";
+import { getStepIndex, getStep } from "@/lib/jobs/workflow";
 
 export default function AdminCustomersPage() {
   const [customers, setCustomers] = useState<CustomerWithHistory[]>([]);
@@ -567,13 +568,13 @@ export default function AdminCustomersPage() {
 
                         <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-brand-grey-800">
                           <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                            job.status === "Done" || job.status === "Paid"
+                            getStepIndex(job.status) === 4
                               ? "bg-emerald-950 text-emerald-400 border border-emerald-800"
-                              : job.status === "Cancelled"
+                              : getStepIndex(job.status) === -1
                               ? "bg-rose-950 text-rose-400 border border-rose-800"
                               : "bg-brand-amber-950 text-brand-amber-400 border border-brand-amber-800"
                           }`}>
-                            {job.status}
+                            {getStep(job.status).short}
                           </span>
                           {job.final_amount ? (
                             <span className="text-xs font-bold text-white mt-1">

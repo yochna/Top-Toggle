@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { RATE_CARD_ITEMS, RATE_CARD_POLICY } from "@/config/rates";
 import { Droplets, Zap, ShieldAlert, CheckCircle2, MessageSquare, ArrowRight } from "lucide-react";
 import { SITE_CONFIG } from "@/config/site";
@@ -27,7 +28,17 @@ export function RateCard() {
             Clear, Standard Rate Card
           </h2>
           <p className="text-base text-brand-grey-600 mt-2">
-            Know the labor cost before you book. 1-click book any service on WhatsApp or via our booking form.
+            Know the labor cost before you book. Pick a service and book a visit — we confirm the estimate before any work starts.
+          </p>
+          <p className="text-xs text-brand-grey-500 mt-2">
+            Rs 10 per completed transaction for app maintenance. No hidden costs.{" "}
+            <Link
+              href="/society-partner"
+              className="font-semibold text-brand-teal-700 underline underline-offset-2 hover:text-brand-teal-900"
+            >
+              Societies can empanel their own technicians
+            </Link>
+            .
           </p>
         </div>
 
@@ -73,10 +84,6 @@ export function RateCard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
           {filteredItems.map((item) => {
             const isPlumbing = item.category === "plumbing";
-            const priceText = item.priceType === "fixed" ? `₹${item.price}` : "Free Estimate";
-            const waBookingUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(
-              `Hi Tap & Toggle! I would like to book: *${item.title}* (${priceText}). When is the earliest a vetted technician can visit my society flat?`
-            )}`;
 
             return (
               <div
@@ -126,28 +133,14 @@ export function RateCard() {
                     )}
                   </div>
 
-                  {/* 1-Click WhatsApp Action and Web Booking */}
-                  <div className="flex items-center gap-1.5">
-                    <a
-                      href={waBookingUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition-transform hover:scale-105 active:scale-95"
-                      title="Book this specific service instantly on WhatsApp"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5 fill-white text-emerald-600" />
-                      <span>WhatsApp</span>
-                    </a>
-
-                    <a
-                      href="#booking-form"
-                      className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-brand-grey-100 hover:bg-brand-teal-50 hover:text-brand-teal-900 text-xs font-semibold text-brand-grey-700 transition-colors"
-                      title="Book via on-site request form"
-                    >
-                      <span>Form</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </a>
-                  </div>
+                  {/* One consistent primary action */}
+                  <a
+                    href="#booking-form"
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-brand-teal-700 hover:bg-brand-teal-800 text-white text-xs font-bold shadow-xs transition-colors"
+                  >
+                    <span>Book a visit</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </a>
                 </div>
               </div>
             );
@@ -174,6 +167,21 @@ export function RateCard() {
             </div>
           </div>
         </div>
+
+        <p className="text-center text-xs text-brand-grey-500 mt-5">
+          Need help choosing?{" "}
+          <a
+            href={`https://wa.me/${cleanNumber}?text=${encodeURIComponent(
+              "Hi Tap & Toggle, can you help me choose the right service?"
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-semibold text-brand-teal-700 underline underline-offset-2 hover:text-brand-teal-900"
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            Message us on WhatsApp
+          </a>
+        </p>
 
       </div>
     </section>

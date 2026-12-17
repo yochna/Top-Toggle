@@ -31,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { SITE_CONFIG } from "@/config/site";
-import { JobStatus } from "@/types/database";
+import { JOB_STEPS, getStep, getStepIndex, isCancellable } from "@/lib/jobs/workflow";
 import {
   CustomerTrackingData,
   fetchCustomerTrackingAction,
@@ -40,44 +40,6 @@ import {
 } from "@/app/actions/trackJob";
 
 import { ReviewPrompt } from "@/components/ReviewPrompt";
-
-const TRACKING_STAGES = [
-  { id: 1, label: "Request Logged", desc: "Ticket received by NIBM dispatch" },
-  { id: 2, label: "Estimate Ready", desc: "Upfront price agreed" },
-  { id: 3, label: "Pro Dispatched", desc: "Vetted pro en route to gate" },
-  { id: 4, label: "Repair Active", desc: "Work in progress in flat" },
-  { id: 5, label: "Done & Protected", desc: "7-day warranty activated" },
-];
-
-function getStageIndex(status: JobStatus): number {
-  switch (status) {
-    case "New":
-    case "Contacted":
-      return 1;
-    case "Estimated":
-    case "Approved":
-    case "Scheduled":
-    case "Rescheduled":
-      return 2;
-    case "Assigned":
-    case "On the way":
-      return 3;
-    case "Arrived":
-    case "In Progress":
-    case "Partial":
-      return 4;
-    case "Done":
-    case "Paid":
-    case "Warranty":
-    case "Closed":
-      return 5;
-    case "Cancelled":
-    case "No-show":
-      return 0;
-    default:
-      return 1;
-  }
-}
 
 export default function CustomerTrackingPage() {
   const params = useParams();
@@ -131,7 +93,7 @@ export default function CustomerTrackingPage() {
       setActionMessage(res.message || "Estimate approved! Dispatching technician.");
       await loadTicket();
     } else {
-      alert(res.error || "Failed to approve estimate.");
+      setActionMessage(res.error || "Couldn't approve the estimate right now.");
     }
     setActionLoading(false);
   };
@@ -149,7 +111,7 @@ export default function CustomerTrackingPage() {
       setActionMessage(res.message || "Request cancelled.");
       await loadTicket();
     } else {
-      alert(res.error || "Failed to cancel request.");
+      setActionMessage(res.error || "Couldn't cancel this request right now.");
     }
     setActionLoading(false);
   };
@@ -170,7 +132,7 @@ export default function CustomerTrackingPage() {
     }
   };
 
-  const currentStage = ticket ? getStageIndex(ticket.status) : 1;
+  const currentStage = ticket ? getStepIndex(ticket.status) + 1 : 1;
   const cleanNumber = SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "");
 
   // WhatsApp Support Links
@@ -315,7 +277,7 @@ export default function CustomerTrackingPage() {
 
                 <div className="flex items-center gap-2 self-start sm:self-auto">
                   <span className="px-3.5 py-1.5 rounded-xl bg-brand-teal-50 border border-brand-teal-200 text-brand-teal-900 text-xs font-bold">
-                    Status: {ticket.status}
+                    {getStep(ticket.status).label}
                   </span>
                 </div>
               </div>
@@ -443,19 +405,19 @@ export default function CustomerTrackingPage() {
                     <div
                       className="h-full bg-brand-teal-600 transition-all duration-500"
                       style={{
-                        width: `${((Math.max(1, currentStage) - 1) / (TRACKING_STAGES.length - 1)) * 100}%`,
+                        width: `${((Math.max(1, currentStage) - 1) / (JOB_STEPS.length - 1)) * 100}%`,
                       }}
                     />
                   </div>
 
                   {/* Stage Dots */}
                   <div className="relative z-10 flex items-start justify-between">
-                    {TRACKING_STAGES.map((stage) => {
-                      const isPast = stage.id < currentStage;
-                      const isCurrent = stage.id === currentStage;
+                    {JOB_STEPS.map((stage) => {
+                      const isPast = stage.index + 1 < currentStage;
+                      const isCurrent = stage.index + 1 === currentStage;
                       return (
                         <div
-                          key={stage.id}
+                          key={stage.key}
                           className="flex flex-col items-center text-center max-w-[80px]"
                         >
                           <div
@@ -467,7 +429,7 @@ export default function CustomerTrackingPage() {
                                 : "bg-white text-brand-grey-400 border-2 border-brand-grey-300"
                             }`}
                           >
-                            {isPast ? <CheckCircle2 className="w-4 h-4" /> : stage.id}
+                            {isPast ? <CheckCircle2 className="w-4 h-4" /> : stage.index + 1}
                           </div>
                           <span
                             className={`text-[11px] font-bold mt-2 leading-tight ${
@@ -790,11 +752,8 @@ export default function CustomerTrackingPage() {
               </div>
             )}
 
-            {/* Customer Self-Serve Actions: Cancel or Speak with Dispatch */}
-            {ticket.status !== "Cancelled" &&
-              ticket.status !== "Done" &&
-              ticket.status !== "Paid" &&
-              ticket.status !== "Closed" && (
+            {/* Customer Self-Serve Actions: Cancel only before work starts */}
+            {isCancellable(ticket.status) && (
                 <div className="text-center pt-2">
                   <button
                     type="button"

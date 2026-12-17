@@ -20,9 +20,11 @@ import {
 } from "lucide-react";
 import { fetchProAssignedJobsAction, ProJobWithDetails } from "@/app/actions/proJobActions";
 import { JobStatus } from "@/types/database";
+import { getStep, getStepIndex } from "@/lib/jobs/workflow";
 
 export default function ProDashboardPage() {
   const [jobs, setJobs] = useState<ProJobWithDetails[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"active" | "completed" | "issues">("active");
   const [isOnDuty, setIsOnDuty] = useState(true);
@@ -30,8 +32,12 @@ export default function ProDashboardPage() {
   const loadJobs = async () => {
     setLoading(true);
     const res = await fetchProAssignedJobsAction();
-    if (res.success && res.jobs) {
+    if (res.success) {
       setJobs(res.jobs);
+      setError(null);
+    } else {
+      setJobs([]);
+      setError(res.error || "Could not load your assigned jobs. Please try again.");
     }
     setLoading(false);
   };
@@ -40,24 +46,20 @@ export default function ProDashboardPage() {
     loadJobs();
   }, []);
 
-  // Filter jobs by lifecycle tab
-  const activeJobs = jobs.filter((j) =>
-    ["Assigned", "On the way", "Arrived", "In Progress", "Scheduled", "New"].includes(j.status)
-  );
+  // Filter jobs by the shared 5-stage lifecycle
+  const activeJobs = jobs.filter((j) => {
+    const stage = getStepIndex(j.status);
+    return stage >= 2 && stage <= 3;
+  });
 
-  const completedJobs = jobs.filter((j) =>
-    ["Done", "Paid", "Warranty", "Closed"].includes(j.status)
-  );
+  const completedJobs = jobs.filter((j) => getStepIndex(j.status) === 4);
 
-  const issueJobs = jobs.filter((j) =>
-    ["Partial", "Rescheduled", "Cancelled", "No-show"].includes(j.status) ||
-    (j.issues && j.issues.length > 0)
+  const issueJobs = jobs.filter(
+    (j) => getStepIndex(j.status) === -1 || (j.issues && j.issues.length > 0)
   );
 
   // Active in-field job (if any)
-  const currentInFieldJob = jobs.find((j) =>
-    ["On the way", "Arrived", "In Progress"].includes(j.status)
-  );
+  const currentInFieldJob = jobs.find((j) => getStepIndex(j.status) === 3);
 
   // Financial calculations
   const totalLaborEarned = completedJobs.reduce(
@@ -70,55 +72,22 @@ export default function ProDashboardPage() {
   );
 
   const getStatusBadge = (status: JobStatus) => {
-    switch (status) {
-      case "In Progress":
-        return (
-          <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            In Progress
-          </span>
-        );
-      case "On the way":
-        return (
-          <span className="px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-400 border border-teal-500/30 text-xs font-bold flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse" />
-            On The Way
-          </span>
-        );
-      case "Arrived":
-        return (
-          <span className="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 text-xs font-bold">
-            Arrived at Flat
-          </span>
-        );
-      case "Assigned":
-        return (
-          <span className="px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-bold">
-            Assigned Today
-          </span>
-        );
-      case "Done":
-      case "Paid":
-        return (
-          <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" />
-            Completed
-          </span>
-        );
-      case "Partial":
-        return (
-          <span className="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center gap-1">
-            <AlertTriangle className="w-3 h-3" />
-            Issue Reported
-          </span>
-        );
-      default:
-        return (
-          <span className="px-2.5 py-1 rounded-full bg-brand-grey-800 text-brand-grey-300 border border-brand-grey-700 text-xs font-medium">
-            {status}
-          </span>
-        );
-    }
+    const step = getStep(status);
+    const colors =
+      step.index === 4
+        ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+        : step.index === 3
+        ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
+        : step.index === 2
+        ? "bg-brand-teal-500/20 text-brand-teal-300 border-brand-teal-500/30"
+        : step.index === -1
+        ? "bg-rose-500/20 text-rose-400 border-rose-500/30"
+        : "bg-brand-grey-800 text-brand-grey-300 border-brand-grey-700";
+    return (
+      <span className={`px-2.5 py-1 rounded-full border text-xs font-bold ${colors}`}>
+        {step.short}
+      </span>
+    );
   };
 
   return (
@@ -152,6 +121,12 @@ export default function ProDashboardPage() {
           {isOnDuty ? "Take Break" : "Go On Duty"}
         </button>
       </div>
+
+      {error && (
+        <div className="rounded-2xl border border-red-500/40 bg-red-950/60 px-4 py-3 text-sm text-red-200">
+          {error}
+        </div>
+      )}
 
       {/* Persistent Active In-Field Job Alert */}
       {currentInFieldJob && (

@@ -4,6 +4,11 @@
 
 export const SITE_CONFIG = {
   name: "Tap & Toggle",
+  APP_URL: (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.APP_URL ||
+    "https://top-toggle.vercel.app"
+  ).replace(/\/$/, ""),
   tagline: "Your building's plumber & electrician - one tap away.",
   description:
     "NIBM's own, gate-cleared plumbers & electricians. Free upfront estimate, one accountable bill, and a 7-day workmanship warranty.",

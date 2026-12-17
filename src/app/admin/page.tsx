@@ -37,6 +37,14 @@ import {
   updateJobDetailsAction,
 } from "@/app/actions/adminJobs";
 import { fetchAdminProsAction } from "@/app/actions/adminPros";
+import {
+  JOB_STEPS,
+  allowedAdminStatuses,
+  getStep,
+  getStepIndex,
+  resolveOperatorStatus,
+  stepProgressLabel,
+} from "@/lib/jobs/workflow";
 import { generateWhatsAppDispatchLink } from "@/lib/dispatch/whatsappDispatch";
 import {
   generateEstimateQuoteWhatsAppUrl,
@@ -46,28 +54,10 @@ import {
 import { DoorstepPaymentModal } from "@/components/admin/DoorstepPaymentModal";
 import { WhatsAppTemplatesModal } from "@/components/admin/WhatsAppTemplatesModal";
 
-const ALL_STATUSES: JobStatus[] = [
-  "New",
-  "Contacted",
-  "Estimated",
-  "Approved",
-  "Scheduled",
-  "Assigned",
-  "On the way",
-  "Arrived",
-  "In Progress",
-  "Done",
-  "Paid",
-  "Warranty",
-  "Closed",
-  "Rescheduled",
-  "Cancelled",
-  "No-show",
-  "Partial",
-];
-
 export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(false);
+  const [dataError, setDataError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<AdminJobView[]>([]);
   const [pros, setPros] = useState<Pro[]>([]);
   const [activeTab, setActiveTab] = useState<"all" | "emergency" | "new" | "in_field" | "completed">("all");
@@ -94,12 +84,20 @@ export default function AdminDashboardPage() {
       fetchAdminProsAction(),
     ]);
 
-    if (jobsRes.success && jobsRes.jobs) {
+    const problems: string[] = [];
+    if (jobsRes.success) {
       setJobs(jobsRes.jobs);
+    } else {
+      setJobs([]);
+      problems.push(jobsRes.error || "Could not load jobs.");
     }
-    if (prosRes.success && prosRes.pros) {
+    if (prosRes.success) {
       setPros(prosRes.pros);
+    } else {
+      setPros([]);
+      problems.push(prosRes.error || "Could not load technicians.");
     }
+    setDataError(problems.length > 0 ? problems.join(" ") : null);
     setLoading(false);
   };
 
@@ -117,10 +115,9 @@ export default function AdminDashboardPage() {
   };
 
   const handleQuickStatusChange = async (jobId: string, newStatus: JobStatus) => {
-    setJobs((prev) =>
-      prev.map((j) => (j.id === jobId ? { ...j, status: newStatus } : j))
-    );
-    await updateJobStatusAction(jobId, newStatus);
+    const res = await updateJobStatusAction(jobId, newStatus);
+    setActionError(res.success ? null : res.error || "Could not update the job stage.");
+    await loadData();
   };
 
   const handleSaveModal = async () => {
@@ -130,8 +127,20 @@ export default function AdminDashboardPage() {
     const chosenPro = pros.find((p) => p.id === modalProId);
     const finalBill = Number(modalEstimate) + Number(modalParts) + Number(modalHandling);
 
-    const updatedData = {
+    // Estimate entry and technician assignment advance the job automatically.
+    const nextStatus = resolveOperatorStatus(selectedJob.status, {
       status: modalStatus,
+      estimateAmount: Number(modalEstimate),
+      proId: modalProId || null,
+    });
+    if (!nextStatus) {
+      setActionError("That step is not allowed from the current stage.");
+      setIsUpdating(false);
+      return;
+    }
+
+    const updatedData = {
+      status: nextStatus,
       pro_id: modalProId || null,
       estimate_amount: Number(modalEstimate),
       parts_amount: Number(modalParts),
@@ -139,86 +148,30 @@ export default function AdminDashboardPage() {
       final_amount: finalBill,
     };
 
-    setJobs((prev) =>
-      prev.map((j) =>
-        j.id === selectedJob.id
-          ? {
-              ...j,
-              ...updatedData,
-              pro_name: chosenPro?.name || j.pro_name,
-              pro_phone: chosenPro?.phone || j.pro_phone,
-            }
-          : j
-      )
-    );
-
-    await updateJobDetailsAction(selectedJob.id, updatedData);
+    const res = await updateJobDetailsAction(selectedJob.id, updatedData);
+    setActionError(res.success ? null : res.error || "Could not save the job details.");
     setIsUpdating(false);
-    setSelectedJob(null);
+    if (res.success) {
+      setSelectedJob(null);
+      await loadData();
+    }
   };
 
   // Metrics counters
   const emergencyCount = jobs.filter((j) => j.is_emergency).length;
-  const newCount = jobs.filter(
-    (j) =>
-      j.status === "New" ||
-      j.status === "Contacted" ||
-      j.status === "Estimated" ||
-      j.status === "Approved" ||
-      j.status === "Scheduled" ||
-      j.status === "Rescheduled"
-  ).length;
-  const inFieldCount = jobs.filter(
-    (j) =>
-      j.status === "Assigned" ||
-      j.status === "On the way" ||
-      j.status === "Arrived" ||
-      j.status === "In Progress" ||
-      j.status === "Partial"
-  ).length;
-  const completedCount = jobs.filter(
-    (j) =>
-      j.status === "Done" ||
-      j.status === "Paid" ||
-      j.status === "Warranty" ||
-      j.status === "Closed"
-  ).length;
+  const newCount = jobs.filter((j) => getStepIndex(j.status) <= 1).length;
+  const inFieldCount = jobs.filter((j) => {
+    const index = getStepIndex(j.status);
+    return index >= 2 && index <= 3;
+  }).length;
+  const completedCount = jobs.filter((j) => getStepIndex(j.status) === 4).length;
 
   const filteredJobs = jobs.filter((j) => {
+    const stage = getStepIndex(j.status);
     if (activeTab === "emergency" && !j.is_emergency) return false;
-    if (
-      activeTab === "new" &&
-      !(
-        j.status === "New" ||
-        j.status === "Contacted" ||
-        j.status === "Estimated" ||
-        j.status === "Approved" ||
-        j.status === "Scheduled" ||
-        j.status === "Rescheduled"
-      )
-    )
-      return false;
-    if (
-      activeTab === "in_field" &&
-      !(
-        j.status === "Assigned" ||
-        j.status === "On the way" ||
-        j.status === "Arrived" ||
-        j.status === "In Progress" ||
-        j.status === "Partial"
-      )
-    )
-      return false;
-    if (
-      activeTab === "completed" &&
-      !(
-        j.status === "Done" ||
-        j.status === "Paid" ||
-        j.status === "Warranty" ||
-        j.status === "Closed"
-      )
-    )
-      return false;
+    if (activeTab === "new" && stage > 1) return false;
+    if (activeTab === "in_field" && (stage < 2 || stage > 3)) return false;
+    if (activeTab === "completed" && stage !== 4) return false;
 
     if (filterService !== "all" && j.service !== filterService) return false;
 
@@ -277,11 +230,11 @@ export default function AdminDashboardPage() {
           <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
             <span>Live Job Triage &amp; Dispatch Board</span>
             <span className="px-2 py-0.5 rounded-full bg-brand-teal-900/80 border border-brand-teal-700 text-brand-teal-300 text-xs font-semibold">
-              State Machine
+              5 shared stages
             </span>
           </h1>
           <p className="text-xs text-brand-grey-400 mt-1">
-            End-to-end lifecycle progression from new lead to paid &amp; 7-day warranty
+            One flow for operator, resident and technician — only the next step is available
           </p>
         </div>
 
@@ -297,6 +250,24 @@ export default function AdminDashboardPage() {
           </button>
         </div>
       </div>
+
+      {(dataError || actionError) && (
+        <div className="rounded-2xl border border-red-500/40 bg-red-950/60 px-4 py-3 text-sm text-red-200 flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{dataError || actionError}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setDataError(null);
+              setActionError(null);
+            }}
+            className="ml-auto text-red-300 hover:text-white cursor-pointer"
+            aria-label="Dismiss error"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Metric Counters */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -590,9 +561,25 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                {/* Right: State Machine Dropdown & Details Button */}
+                {/* Right: Shared 5-stage progress + next-step dropdown */}
                 <div className="flex items-center gap-2.5 shrink-0 pt-2 lg:pt-0">
-                  {/* Quick Status Dropdown */}
+                  <div className="hidden sm:flex items-center gap-1" title={stepProgressLabel(job.status)}>
+                    {JOB_STEPS.map((step) => {
+                      const current = getStepIndex(job.status);
+                      return (
+                        <span
+                          key={step.key}
+                          className={`w-2.5 h-2.5 rounded-full border ${
+                            step.index <= current
+                              ? "bg-brand-teal-500 border-brand-teal-400"
+                              : "bg-transparent border-brand-grey-600"
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  {/* Next-step dropdown */}
                   <div className="relative">
                     <select
                       value={job.status}
@@ -603,9 +590,9 @@ export default function AdminDashboardPage() {
                         job.status
                       )}`}
                     >
-                      {ALL_STATUSES.map((st) => (
+                      {allowedAdminStatuses(job.status).map((st) => (
                         <option key={st} value={st} className="bg-brand-grey-900 text-white">
-                          {st}
+                          {getStep(st).short}
                         </option>
                       ))}
                     </select>
@@ -779,19 +766,22 @@ export default function AdminDashboardPage() {
             {/* Lifecycle State Selector */}
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-brand-grey-300">
-                Ticket Lifecycle Status (State Machine)
+                Next stage ({stepProgressLabel(selectedJob.status)})
               </label>
               <select
                 value={modalStatus}
                 onChange={(e) => setModalStatus(e.target.value as JobStatus)}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-brand-grey-800 border border-brand-grey-700 text-sm font-semibold text-brand-teal-300 focus:outline-none focus:border-brand-teal-500 cursor-pointer"
               >
-                {ALL_STATUSES.map((st) => (
+                {allowedAdminStatuses(selectedJob.status).map((st) => (
                   <option key={st} value={st}>
-                    {st}
+                    {getStep(st).short}
                   </option>
                 ))}
               </select>
+              <p className="text-[11px] text-brand-grey-400">
+                Only the next step is available. Entering an estimate or assigning a pro advances the job automatically.
+              </p>
             </div>
 
             {/* Assign Pro Selector */}

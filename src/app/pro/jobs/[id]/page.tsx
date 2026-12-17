@@ -35,6 +35,13 @@ import { ExpenseModal } from "@/components/pro/ExpenseModal";
 import { IssueModal } from "@/components/pro/IssueModal";
 import { DoorstepPaymentModal } from "@/components/admin/DoorstepPaymentModal";
 import { JobStatus, JobExpense, JobIssue } from "@/types/database";
+import {
+  JOB_STEPS,
+  allowedProStatuses,
+  getStep,
+  getStepIndex,
+  isAllowedStatusChange,
+} from "@/lib/jobs/workflow";
 
 export default function ProJobExecutionPage() {
   const params = useParams();
@@ -44,6 +51,7 @@ export default function ProJobExecutionPage() {
   const [job, setJob] = useState<ProJobWithDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [statusLoading, setStatusLoading] = useState(false);
 
   // Modals state
@@ -74,7 +82,10 @@ export default function ProJobExecutionPage() {
 
     const res = await updateProJobStatusAction(job.id, newStatus);
     if (res.success) {
+      setActionError(null);
       setJob({ ...job, status: newStatus });
+    } else {
+      setActionError(res.error || "Couldn't update the job stage. Please try again.");
     }
     setStatusLoading(false);
   };
@@ -126,6 +137,11 @@ export default function ProJobExecutionPage() {
   const partsCost = Number(job.parts_amount) || 0;
   const handlingCost = Number(job.handling_fee) || 30;
   const totalBill = Number(job.final_amount) || laborCost + partsCost + handlingCost;
+
+  const nextProStatus =
+    allowedProStatuses(job.status).find(
+      (status) => status !== job.status && isAllowedStatusChange(job.status, status)
+    ) || null;
 
   const mapsQuery = encodeURIComponent(
     `${job.society?.name || "NIBM"}, NIBM Road, Pune, Maharashtra`
@@ -267,53 +283,40 @@ export default function ProJobExecutionPage() {
         </div>
       </div>
 
-      {/* Lifecycle Workflow Stepper & Big Action Button */}
+      {/* Shared 5-stage workflow & next action */}
       <div className="p-5 rounded-3xl bg-gradient-to-b from-brand-grey-900 to-brand-grey-950 border border-brand-grey-800 space-y-4">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-brand-grey-300 uppercase tracking-wider">
-            Job Status Workflow
+            Job Progress · {getStep(job.status).label}
           </span>
-          <span className="text-xs font-extrabold text-amber-400">{job.status}</span>
+          <span className="text-xs font-extrabold text-amber-400">
+            {getStepIndex(job.status) + 1} of {JOB_STEPS.length}
+          </span>
         </div>
 
-        {/* Stepper Progress Indicator */}
-        <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold">
-          <div
-            className={`py-1.5 rounded-lg border ${
-              ["Assigned", "On the way", "Arrived", "In Progress", "Done", "Paid"].includes(job.status)
-                ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
-                : "bg-brand-grey-800/40 border-brand-grey-800 text-brand-grey-500"
-            }`}
-          >
-            1. Assigned
+        {actionError && (
+          <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-3 py-2 text-xs text-rose-200">
+            {actionError}
           </div>
-          <div
-            className={`py-1.5 rounded-lg border ${
-              ["On the way", "Arrived", "In Progress", "Done", "Paid"].includes(job.status)
-                ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
-                : "bg-brand-grey-800/40 border-brand-grey-800 text-brand-grey-500"
-            }`}
-          >
-            2. On Way
-          </div>
-          <div
-            className={`py-1.5 rounded-lg border ${
-              ["Arrived", "In Progress", "Done", "Paid"].includes(job.status)
-                ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
-                : "bg-brand-grey-800/40 border-brand-grey-800 text-brand-grey-500"
-            }`}
-          >
-            3. Arrived
-          </div>
-          <div
-            className={`py-1.5 rounded-lg border ${
-              ["In Progress", "Done", "Paid"].includes(job.status)
-                ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
-                : "bg-brand-grey-800/40 border-brand-grey-800 text-brand-grey-500"
-            }`}
-          >
-            4. Working
-          </div>
+        )}
+
+        {/* Same 5 stages shown to the operator and the resident */}
+        <div className="grid grid-cols-5 gap-1.5 text-center text-[10px] font-bold">
+          {JOB_STEPS.map((step) => {
+            const reached = step.index <= getStepIndex(job.status);
+            return (
+              <div
+                key={step.key}
+                className={`py-1.5 rounded-lg border ${
+                  reached
+                    ? "bg-brand-teal-500/20 border-brand-teal-500/40 text-brand-teal-300"
+                    : "bg-brand-grey-800/40 border-brand-grey-800 text-brand-grey-500"
+                }`}
+              >
+                {step.index + 1}. {step.short}
+              </div>
+            );
+          })}
         </div>
 
         {/* Primary Action Button by Status */}
@@ -358,7 +361,20 @@ export default function ProJobExecutionPage() {
             </button>
           )}
 
-          {["Done", "Paid"].includes(job.status) && (
+          {/* Fallback for jobs left in an intermediate status (e.g. Partial) */}
+          {!["Assigned", "On the way", "Arrived", "In Progress"].includes(job.status) &&
+            nextProStatus && (
+              <button
+                onClick={() => handleUpdateStatus(nextProStatus)}
+                disabled={statusLoading}
+                className="w-full py-4 rounded-2xl bg-brand-teal-600 hover:bg-brand-teal-500 text-white font-black text-sm shadow-xl transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <span>Continue to next stage</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+
+          {getStepIndex(job.status) === 4 && (
             <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center justify-center gap-2">
               <CheckCircle2 className="w-4 h-4" />
               <span>Repair Completed &amp; Workmanship Verified</span>

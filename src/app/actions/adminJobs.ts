@@ -4,6 +4,7 @@ import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { verifyAdminSession } from "@/lib/auth/adminAuth";
 import { JobStatus, ServiceType, JobExpense, JobIssue, JobPhoto } from "@/types/database";
 import { getJobPhotos } from "@/lib/storage/jobPhotos";
+import { resolveOperatorStatus, isAllowedStatusChange } from "@/lib/jobs/workflow";
 
 export interface AdminJobView {
   id: string;
@@ -30,91 +31,6 @@ export interface AdminJobView {
   photos?: JobPhoto[];
 }
 
-// Fallback bench data when remote Supabase credentials are not populated
-const SEED_BENCH_JOBS: AdminJobView[] = [
-  {
-    id: "job-p1-001",
-    customer_id: "cust-001",
-    customer_name: "Rahul Mehta",
-    customer_phone: "+91 98221 44556",
-    society_name: "Nyati",
-    flat_no: "Tower 4 - 802",
-    service: "plumbing",
-    description: "Severe kitchen sink inlet pipe burst, continuous leakage under counter cabinet.",
-    status: "New",
-    is_emergency: true,
-    estimate_amount: 350,
-    parts_amount: 120,
-    handling_fee: 30,
-    final_amount: 500,
-    requested_slot: "Immediate (<30 mins)",
-    created_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "job-p1-002",
-    customer_id: "cust-002",
-    customer_name: "Pooja Kulkarni",
-    customer_phone: "+91 98900 11223",
-    society_name: "NIBMgaon",
-    flat_no: "B-Wing 301",
-    service: "electrical",
-    description: "Main MCB tripping repeatedly when geyser or microwave is powered on.",
-    status: "Assigned",
-    is_emergency: false,
-    pro_id: "pro-003",
-    pro_name: "Amit Deshmukh",
-    pro_phone: "+91 98220 33333",
-    estimate_amount: 250,
-    parts_amount: 0,
-    handling_fee: 0,
-    final_amount: 250,
-    requested_slot: "Today 4:00 PM - 6:00 PM",
-    created_at: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "job-p1-003",
-    customer_id: "cust-003",
-    customer_name: "Dr. Farhan Shaikh",
-    customer_phone: "+91 97654 33221",
-    society_name: "Sus",
-    flat_no: "A-12",
-    service: "plumbing",
-    description: "Concealed flush tank valve leaking into commode continuously; water wasting.",
-    status: "In Progress",
-    is_emergency: false,
-    pro_id: "pro-001",
-    pro_name: "Ramesh Shinde",
-    pro_phone: "+91 98220 11111",
-    estimate_amount: 300,
-    parts_amount: 180,
-    handling_fee: 30,
-    final_amount: 510,
-    requested_slot: "Today 11:00 AM",
-    created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "job-p1-004",
-    customer_id: "cust-004",
-    customer_name: "Sneha Agarwal",
-    customer_phone: "+91 99223 88776",
-    society_name: "NIBM Phase 1",
-    flat_no: "C-204",
-    service: "electrical",
-    description: "Master bedroom ceiling fan speed regulator burned out and stopped working.",
-    status: "Done",
-    is_emergency: false,
-    pro_id: "pro-004",
-    pro_name: "Vikas More",
-    pro_phone: "+91 98220 44444",
-    estimate_amount: 180,
-    parts_amount: 80,
-    handling_fee: 20,
-    final_amount: 280,
-    requested_slot: "Completed",
-    created_at: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
-  },
-];
-
 export async function fetchAdminJobsAction(): Promise<{ success: boolean; jobs: AdminJobView[]; error?: string }> {
   try {
     const auth = await verifyAdminSession();
@@ -122,12 +38,7 @@ export async function fetchAdminJobsAction(): Promise<{ success: boolean; jobs: 
       return { success: false, jobs: [], error: auth.error || "Unauthorized" };
     }
 
-    let supabase;
-    try {
-      supabase = getAdminSupabaseClient();
-    } catch {
-      return { success: true, jobs: SEED_BENCH_JOBS };
-    }
+    const supabase = getAdminSupabaseClient();
 
     const { data: dbJobs, error } = await supabase
       .from("job")
@@ -165,8 +76,12 @@ export async function fetchAdminJobsAction(): Promise<{ success: boolean; jobs: 
       `)
       .order("created_at", { ascending: false });
 
-    if (error || !dbJobs || dbJobs.length === 0) {
-      return { success: true, jobs: SEED_BENCH_JOBS };
+    if (error) {
+      console.error("fetchAdminJobsAction query failed:", error);
+      return { success: false, jobs: [], error: "Could not load jobs from the database. Please try again." };
+    }
+    if (!dbJobs || dbJobs.length === 0) {
+      return { success: true, jobs: [] };
     }
 
     const mappedJobs: AdminJobView[] = await Promise.all(
@@ -208,7 +123,8 @@ export async function fetchAdminJobsAction(): Promise<{ success: boolean; jobs: 
 
     return { success: true, jobs: mappedJobs };
   } catch (err: any) {
-    return { success: true, jobs: SEED_BENCH_JOBS };
+    console.error("fetchAdminJobsAction failed:", err);
+    return { success: false, jobs: [], error: "Could not load jobs from the database. Please try again." };
   }
 }
 
@@ -222,12 +138,19 @@ export async function updateJobStatusAction(
       return { success: false, error: auth.error || "Unauthorized" };
     }
 
-    let supabase;
-    try {
-      supabase = getAdminSupabaseClient();
-    } catch {
-      // Local dev mode fallback: status acknowledged
-      return { success: true };
+    const supabase = getAdminSupabaseClient();
+
+    const { data: currentJob } = await (supabase.from("job") as any)
+      .select("status")
+      .eq("id", jobId)
+      .maybeSingle();
+
+    const currentStatus = (currentJob as any)?.status as JobStatus | undefined;
+    if (!currentStatus) {
+      return { success: false, error: "Job not found." };
+    }
+    if (!isAllowedStatusChange(currentStatus, newStatus)) {
+      return { success: false, error: "That step is not allowed from the current stage." };
     }
 
     const { error } = await (supabase.from("job") as any)
@@ -240,7 +163,7 @@ export async function updateJobStatusAction(
 
     return { success: true };
   } catch (err: any) {
-    return { success: false, error: err.message };
+    return { success: false, error: err?.message || "Could not update job status." };
   }
 }
 
@@ -265,67 +188,31 @@ export async function updateJobDetailsAction(
       return { success: false, error: auth.error || "Unauthorized" };
     }
 
-    let supabase;
-    try {
-      supabase = getAdminSupabaseClient();
-    } catch {
-      // In-memory fallback for local mock mode
-      const seedJob = SEED_BENCH_JOBS.find((j) => j.id === jobId);
-      if (seedJob) {
-        if (data.status) seedJob.status = data.status;
-        if (data.pro_id !== undefined) seedJob.pro_id = data.pro_id;
-        if (data.estimate_amount !== undefined) seedJob.estimate_amount = data.estimate_amount;
-        if (data.parts_amount !== undefined) seedJob.parts_amount = data.parts_amount;
-        if (data.handling_fee !== undefined) seedJob.handling_fee = data.handling_fee;
-        if (data.final_amount !== undefined) seedJob.final_amount = data.final_amount;
-      }
-      return { success: true };
+    const supabase = getAdminSupabaseClient();
+
+    // Read current status so we can enforce the shared workflow.
+    const { data: currentJob } = await (supabase.from("job") as any)
+      .select("status")
+      .eq("id", jobId)
+      .maybeSingle();
+
+    const currentStatus = (currentJob as any)?.status as JobStatus | undefined;
+    if (!currentStatus) {
+      return { success: false, error: "Job not found." };
     }
 
-    // Resolve pro_id to valid Supabase UUID if a non-UUID ID was passed (e.g. "pro-001")
-    let targetProId = data.pro_id;
-    if (data.pro_id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.pro_id)) {
-      try {
-        const seedMatch = SEED_BENCH_JOBS.find((j) => j.pro_id === data.pro_id);
-        const proName = seedMatch?.pro_name || (data.pro_id === "pro-001" ? "Ramesh Shinde" : null);
-
-        if (proName) {
-          const { data: foundPros } = await supabase
-            .from("pro")
-            .select("id, name, phone")
-            .ilike("name", `%${proName}%`);
-
-          if (foundPros && foundPros.length > 0) {
-            targetProId = (foundPros[0] as any).id;
-          } else {
-            // Auto-create pro in database to satisfy foreign key UUID constraint
-            const { data: createdPro } = await (supabase.from("pro") as any)
-              .insert({
-                name: proName,
-                phone: seedMatch?.pro_phone || "+919822011111",
-                service: "plumbing",
-                base_rate: 350,
-                active: true,
-                gate_list_status: "approved",
-                health_score: 4.9,
-                vetting_docs_ref: "Aadhaar verified · Police verification on file",
-              })
-              .select("id")
-              .single();
-
-            if (createdPro) {
-              targetProId = (createdPro as any).id;
-            }
-          }
-        }
-      } catch (proErr) {
-        console.warn("Could not resolve pro UUID:", proErr);
-      }
+    const newStatus = resolveOperatorStatus(currentStatus, {
+      status: data.status,
+      estimateAmount: data.estimate_amount,
+      proId: data.pro_id,
+    });
+    if (!newStatus) {
+      return { success: false, error: "That step is not allowed from the current stage." };
     }
 
     const payloadToUpdate = {
       ...data,
-      pro_id: targetProId,
+      status: newStatus,
     };
 
     const { error } = await (supabase.from("job") as any)

@@ -3,6 +3,7 @@
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { verifyAdminSession } from "@/lib/auth/adminAuth";
 import { Customer, Job, JobStatus, ServiceType } from "@/types/database";
+import { getStepIndex } from "@/lib/jobs/workflow";
 
 export interface CustomerWithHistory extends Customer {
   society_name: string;
@@ -26,140 +27,6 @@ export interface CustomerWithHistory extends Customer {
   } | null;
 }
 
-// Fallback bench data when remote Supabase credentials are in dev mode
-const SEED_CUSTOMERS: CustomerWithHistory[] = [
-  {
-    id: "cust-001",
-    name: "Rahul Mehta",
-    phone: "9822144556",
-    flat_no: "Tower 4 - 802",
-    society_id: "soc-001",
-    society_name: "Nyati",
-    whatsapp_opt_in: true,
-    created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-    total_jobs: 2,
-    active_jobs_count: 1,
-    last_job_date: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-    jobs: [
-      {
-        id: "job-p1-001",
-        service: "plumbing",
-        status: "New",
-        description: "Severe kitchen sink inlet pipe burst, continuous leakage under counter cabinet.",
-        is_emergency: true,
-        created_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-        final_amount: 500,
-        pro_name: null,
-      },
-      {
-        id: "job-hist-001",
-        service: "plumbing",
-        status: "Closed",
-        description: "Bathroom shower cartridge replacement.",
-        is_emergency: false,
-        created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-        final_amount: 350,
-        pro_name: "Ramesh Shinde",
-      },
-    ],
-    consent_record: {
-      purpose: "service_request_contact",
-      text_version: "2026-DPDP-v1.0",
-      created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-  },
-  {
-    id: "cust-002",
-    name: "Pooja Kulkarni",
-    phone: "9890011223",
-    flat_no: "B-Wing 301",
-    society_id: "soc-002",
-    society_name: "NIBMgaon",
-    whatsapp_opt_in: true,
-    created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-    total_jobs: 1,
-    active_jobs_count: 1,
-    last_job_date: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
-    jobs: [
-      {
-        id: "job-p1-002",
-        service: "electrical",
-        status: "Assigned",
-        description: "Main MCB tripping repeatedly when geyser or microwave is powered on.",
-        is_emergency: false,
-        created_at: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
-        final_amount: 250,
-        pro_name: "Amit Deshmukh",
-      },
-    ],
-    consent_record: {
-      purpose: "service_request_contact",
-      text_version: "2026-DPDP-v1.0",
-      created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-  },
-  {
-    id: "cust-003",
-    name: "Dr. Farhan Shaikh",
-    phone: "9765433221",
-    flat_no: "A-12",
-    society_id: "soc-003",
-    society_name: "Sus",
-    whatsapp_opt_in: true,
-    created_at: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
-    total_jobs: 1,
-    active_jobs_count: 1,
-    last_job_date: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    jobs: [
-      {
-        id: "job-p1-003",
-        service: "plumbing",
-        status: "In Progress",
-        description: "Concealed flush tank valve leaking into commode continuously; water wasting.",
-        is_emergency: false,
-        created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-        final_amount: 510,
-        pro_name: "Ramesh Shinde",
-      },
-    ],
-    consent_record: {
-      purpose: "service_request_contact",
-      text_version: "2026-DPDP-v1.0",
-      created_at: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-  },
-  {
-    id: "cust-004",
-    name: "Sneha Agarwal",
-    phone: "9922388776",
-    flat_no: "C-204",
-    society_id: "soc-004",
-    society_name: "NIBM Phase 1",
-    whatsapp_opt_in: true,
-    created_at: new Date(Date.now() - 12 * 24 * 60 * 60 * 1000).toISOString(),
-    total_jobs: 1,
-    active_jobs_count: 0,
-    last_job_date: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
-    jobs: [
-      {
-        id: "job-p1-004",
-        service: "electrical",
-        status: "Done",
-        description: "Master bedroom ceiling fan speed regulator burned out and stopped working.",
-        is_emergency: false,
-        created_at: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
-        final_amount: 280,
-        pro_name: "Vikas More",
-      },
-    ],
-    consent_record: {
-      purpose: "service_request_contact",
-      text_version: "2026-DPDP-v1.0",
-      created_at: new Date(Date.now() - 12 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-  },
-];
-
 export async function fetchAdminCustomersAction(): Promise<{
   success: boolean;
   customers: CustomerWithHistory[];
@@ -171,12 +38,7 @@ export async function fetchAdminCustomersAction(): Promise<{
       return { success: false, customers: [], error: auth.error || "Unauthorized" };
     }
 
-    let supabase;
-    try {
-      supabase = getAdminSupabaseClient();
-    } catch {
-      return { success: true, customers: SEED_CUSTOMERS };
-    }
+    const supabase = getAdminSupabaseClient();
 
     const { data: dbCustomers, error } = await supabase
       .from("customer")
@@ -214,11 +76,9 @@ export async function fetchAdminCustomersAction(): Promise<{
       `)
       .order("created_at", { ascending: false });
 
-    if (error || !dbCustomers || dbCustomers.length === 0) {
-      if (error) {
-        console.warn("Error fetching customers from Supabase, falling back to seed:", error.message);
-      }
-      return { success: true, customers: SEED_CUSTOMERS };
+    if (error) {
+      console.error("fetchAdminCustomersAction query failed:", error);
+      return { success: false, customers: [], error: "Could not load customers from the database. Please try again." };
     }
 
     const mappedCustomers: CustomerWithHistory[] = (dbCustomers as any[]).map((c) => {
@@ -226,8 +86,10 @@ export async function fetchAdminCustomersAction(): Promise<{
       const jobList = Array.isArray(c.jobs) ? c.jobs : [];
       const consentList = Array.isArray(c.consent) ? c.consent : [];
 
-      const activeStatuses: JobStatus[] = ["New", "Contacted", "Estimated", "Approved", "Scheduled", "Assigned", "On the way", "Arrived", "In Progress"];
-      const activeJobsCount = jobList.filter((j: any) => activeStatuses.includes(j.status)).length;
+      const activeJobsCount = jobList.filter((j: any) => {
+        const stage = getStepIndex(j.status as JobStatus);
+        return stage >= 0 && stage < 4;
+      }).length;
 
       return {
         id: c.id,
@@ -258,7 +120,7 @@ export async function fetchAdminCustomersAction(): Promise<{
     return { success: true, customers: mappedCustomers };
   } catch (err: any) {
     console.error("fetchAdminCustomersAction error:", err);
-    return { success: true, customers: SEED_CUSTOMERS };
+    return { success: false, customers: [], error: "Could not load customers from the database. Please try again." };
   }
 }
 
@@ -280,12 +142,7 @@ export async function deleteCustomerAction(
       return { success: false, error: auth.error || "Unauthorized" };
     }
 
-    let supabase;
-    try {
-      supabase = getAdminSupabaseClient();
-    } catch {
-      return { success: true, message: "Customer data erased (Local Dev Mode)" };
-    }
+    const supabase = getAdminSupabaseClient();
 
     // 1. Fetch customer jobs to check for active vs settled jobs
     const { data: customerJobs, error: jobsError } = await supabase
@@ -297,21 +154,10 @@ export async function deleteCustomerAction(
       return { success: false, error: jobsError.message };
     }
 
-    const activeStatuses: JobStatus[] = [
-      "New",
-      "Contacted",
-      "Estimated",
-      "Approved",
-      "Scheduled",
-      "Assigned",
-      "On the way",
-      "Arrived",
-      "In Progress",
-    ];
-
-    const hasActiveJobs = (customerJobs || []).some((j: any) =>
-      activeStatuses.includes(j.status)
-    );
+    const hasActiveJobs = (customerJobs || []).some((j: any) => {
+      const stage = getStepIndex(j.status as JobStatus);
+      return stage >= 0 && stage < 4;
+    });
 
     if (hasActiveJobs) {
       return {

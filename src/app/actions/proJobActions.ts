@@ -14,6 +14,7 @@ import {
   JobPhoto,
 } from "@/types/database";
 import { getJobPhotos } from "@/lib/storage/jobPhotos";
+import { allowedProStatuses, isAllowedStatusChange } from "@/lib/jobs/workflow";
 
 export interface ProJobWithDetails extends Job {
   customer?: Customer;
@@ -22,136 +23,6 @@ export interface ProJobWithDetails extends Job {
   issues?: JobIssue[];
   photos?: JobPhoto[];
 }
-
-// Fallback seed jobs for offline / demo mode
-const DEMO_JOBS: ProJobWithDetails[] = [
-  {
-    id: "job-demo-01",
-    customer_id: "cust-01",
-    pro_id: "pro-001", // Assigned to Ramesh Shinde
-    service: "plumbing",
-    description: "Master bathroom shower mixer continuously dripping; water hammer noise when turning off.",
-    status: "Assigned",
-    requested_slot: "Today · 2:00 PM - 4:00 PM",
-    is_emergency: false,
-    estimate_amount: 350,
-    parts_amount: 0,
-    handling_fee: 30,
-    final_amount: 380,
-    created_at: new Date().toISOString(),
-    customer: {
-      id: "cust-01",
-      phone: "+91 98221 55555",
-      name: "Rohit Kulkarni",
-      flat_no: "Flat 402, B-Wing",
-      society_id: "soc-01",
-      whatsapp_opt_in: true,
-      created_at: new Date().toISOString(),
-    },
-    society: {
-      id: "soc-01",
-      name: "Nyati Chesterfield",
-      area: "NIBM Undri Road",
-      has_mou: true,
-      pre_approved: true,
-      created_at: new Date().toISOString(),
-    },
-    expenses: [],
-    issues: [],
-  },
-  {
-    id: "job-demo-02",
-    customer_id: "cust-02",
-    pro_id: "pro-001",
-    service: "plumbing",
-    description: "Kitchen sink drain completely clogged; water backing up into secondary basin.",
-    status: "In Progress",
-    requested_slot: "Today · 11:00 AM - 1:00 PM",
-    is_emergency: true,
-    estimate_amount: 400,
-    parts_amount: 150,
-    handling_fee: 30,
-    final_amount: 580,
-    created_at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
-    customer: {
-      id: "cust-02",
-      phone: "+91 98221 66666",
-      name: "Sunita Agarwal",
-      flat_no: "Flat 801, Tower 3",
-      society_id: "soc-02",
-      whatsapp_opt_in: true,
-      created_at: new Date().toISOString(),
-    },
-    society: {
-      id: "soc-02",
-      name: "Clover Highlands",
-      area: "NIBM Road",
-      has_mou: true,
-      pre_approved: true,
-      created_at: new Date().toISOString(),
-    },
-    expenses: [
-      {
-        id: "exp-01",
-        job_id: "job-demo-02",
-        pro_id: "pro-001",
-        item_name: "Heavy-duty PVC Waste Pipe 1.25 inch",
-        quantity: 1,
-        unit_price: 150,
-        total_price: 150,
-        notes: "Purchased at Laxmi Hardware, Kondhwa",
-        created_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-      },
-    ],
-    issues: [],
-  },
-  {
-    id: "job-demo-03",
-    customer_id: "cust-03",
-    pro_id: "pro-001",
-    service: "plumbing",
-    description: "Flush cistern valve stuck open, wasting overhead water tank supply.",
-    status: "Done",
-    requested_slot: "Yesterday · 4:00 PM",
-    is_emergency: false,
-    estimate_amount: 250,
-    parts_amount: 220,
-    handling_fee: 30,
-    final_amount: 500,
-    created_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
-    customer: {
-      id: "cust-03",
-      phone: "+91 98221 77777",
-      name: "Vikram Malhotra",
-      flat_no: "Row House #12",
-      society_id: "soc-01",
-      whatsapp_opt_in: true,
-      created_at: new Date().toISOString(),
-    },
-    society: {
-      id: "soc-01",
-      name: "Nyati Chesterfield",
-      area: "NIBM Undri Road",
-      has_mou: true,
-      pre_approved: true,
-      created_at: new Date().toISOString(),
-    },
-    expenses: [
-      {
-        id: "exp-02",
-        job_id: "job-demo-03",
-        pro_id: "pro-001",
-        item_name: "Commander Cistern Syphon Assembly",
-        quantity: 1,
-        unit_price: 220,
-        total_price: 220,
-        notes: "Official replacement kit",
-        created_at: new Date(Date.now() - 20 * 3600 * 1000).toISOString(),
-      },
-    ],
-    issues: [],
-  },
-];
 
 /**
  * Fetches all jobs assigned to the currently logged in technician
@@ -167,80 +38,67 @@ export async function fetchProAssignedJobsAction(): Promise<{
       return { success: false, jobs: [], error: "Unauthorized technician session." };
     }
 
+    const supabase = getAdminSupabaseClient();
     const proId = auth.pro.proId;
 
-    try {
-      const supabase = getAdminSupabaseClient();
+    // Resolve every ID that may reference this technician (UUID vs legacy IDs).
+    const candidateProIds = new Set<string>();
+    if (proId) candidateProIds.add(proId);
 
-      const candidateProIds = new Set<string>();
-      if (proId) candidateProIds.add(proId);
+    const cleanInput = auth.pro.phone.replace(/[^0-9]/g, "").slice(-10);
+    const { data: matchedPros, error: proLookupError } = await supabase
+      .from("pro")
+      .select("id, name, phone")
+      .or(`name.ilike.%${auth.pro.name}%,phone.ilike.%${cleanInput}%`);
 
-      // Look up pro by name and phone in database to catch any UUID vs custom ID differences
-      const cleanInput = auth.pro.phone.replace(/[^0-9]/g, "").slice(-10);
-      const { data: matchedPros } = await supabase
-        .from("pro")
-        .select("id, name, phone")
-        .or(`name.ilike.%${auth.pro.name}%,phone.ilike.%${cleanInput}%`);
+    if (proLookupError) {
+      return { success: false, jobs: [], error: "Could not verify your technician record. Please try again." };
+    }
+    matchedPros?.forEach((p: any) => candidateProIds.add(p.id));
 
-      if (matchedPros && matchedPros.length > 0) {
-        matchedPros.forEach((p: any) => candidateProIds.add(p.id));
-      }
-
-      const idArray = Array.from(candidateProIds);
-
-      const { data: dbJobs, error } = await supabase
-        .from("job")
-        .select(`
+    const { data: dbJobs, error } = await supabase
+      .from("job")
+      .select(`
+        *,
+        customer:customer_id (
           *,
-          customer:customer_id (
-            *,
-            society:society_id (*)
-          ),
-          expenses:job_expense (*),
-          photos:job_photo (*)
-        `)
-        .in("pro_id", idArray)
-        .order("created_at", { ascending: false });
+          society:society_id (*)
+        ),
+        expenses:job_expense (*),
+        photos:job_photo (*)
+      `)
+      .in("pro_id", Array.from(candidateProIds))
+      .order("created_at", { ascending: false });
 
-      if (!error && dbJobs) {
-        const enriched: ProJobWithDetails[] = await Promise.all(
-          dbJobs.map(async (job: any) => {
-            const cust = job.customer || undefined;
-            const soc = cust?.society || undefined;
-            let jobPhotos = (job.photos || []) as JobPhoto[];
-            if (jobPhotos.length === 0) {
-              jobPhotos = await getJobPhotos(job.id);
-            }
-            return {
-              ...job,
-              customer: cust,
-              society: soc,
-              photos: jobPhotos,
-              expenses: (job.expenses || []) as JobExpense[],
-            };
-          })
-        );
-
-        // If DB has records, return them directly
-        if (enriched.length > 0) {
-          return { success: true, jobs: enriched };
-        }
-      }
-    } catch {
-      // Fallback below
+    if (error) {
+      console.error("fetchProAssignedJobsAction query failed:", error);
+      return { success: false, jobs: [], error: "Could not load assigned jobs. Please try again." };
     }
 
-    // Return filtered demo jobs matching pro or fallback
-    const matched = DEMO_JOBS.map((j) => ({ ...j, pro_id: proId }));
-    return { success: true, jobs: matched };
+    const enriched: ProJobWithDetails[] = await Promise.all(
+      (dbJobs || []).map(async (job: any) => {
+        const cust = job.customer || undefined;
+        const soc = cust?.society || undefined;
+        let jobPhotos = (job.photos || []) as JobPhoto[];
+        if (jobPhotos.length === 0) {
+          jobPhotos = await getJobPhotos(job.id);
+        }
+        return {
+          ...job,
+          customer: cust,
+          society: soc,
+          photos: jobPhotos,
+          expenses: (job.expenses || []) as JobExpense[],
+        };
+      })
+    );
+
+    return { success: true, jobs: enriched };
   } catch (err: any) {
-    return { success: false, jobs: [], error: err?.message || "Failed to load assigned jobs." };
+    console.error("fetchProAssignedJobsAction failed:", err);
+    return { success: false, jobs: [], error: "Could not load assigned jobs. Please try again." };
   }
 }
-
-/**
- * Fetches a single job with isolation check (pro must be assigned to it)
- */
 export async function fetchProJobDetailAction(jobId: string): Promise<{
   success: boolean;
   job?: ProJobWithDetails;
@@ -252,66 +110,69 @@ export async function fetchProJobDetailAction(jobId: string): Promise<{
       return { success: false, error: "Unauthorized technician session." };
     }
 
+    const supabase = getAdminSupabaseClient();
     const proId = auth.pro.proId;
 
-    try {
-      const supabase = getAdminSupabaseClient();
-      const { data: jobData, error: jobErr } = await supabase
-        .from("job")
-        .select(`
+    const cleanInput = auth.pro.phone.replace(/[^0-9]/g, "").slice(-10);
+    const { data: matchedPros } = await supabase
+      .from("pro")
+      .select("id, name, phone")
+      .or(`name.ilike.%${auth.pro.name}%,phone.ilike.%${cleanInput}%`);
+
+    const allowedProIds = new Set<string>([proId]);
+    matchedPros?.forEach((p: any) => allowedProIds.add(p.id));
+
+    const { data: jobData, error: jobErr } = await supabase
+      .from("job")
+      .select(`
+        *,
+        customer:customer_id (
           *,
-          customer:customer_id (
-            *,
-            society:society_id (*)
-          ),
-          expenses:job_expense (*),
-          issues:job_issue (*),
-          photos:job_photo (*)
-        `)
-        .eq("id", jobId)
-        .single();
+          society:society_id (*)
+        ),
+        expenses:job_expense (*),
+        issues:job_issue (*),
+        photos:job_photo (*)
+      `)
+      .eq("id", jobId)
+      .maybeSingle();
 
-      if (!jobErr && jobData) {
-        const rawJob = jobData as any;
-        const cust = rawJob.customer || undefined;
-        const soc = cust?.society || undefined;
-        let jobPhotos = (rawJob.photos || []) as JobPhoto[];
-        if (jobPhotos.length === 0) {
-          jobPhotos = await getJobPhotos(rawJob.id);
-        }
-
-        return {
-          success: true,
-          job: {
-            ...rawJob,
-            customer: cust,
-            society: soc,
-            photos: jobPhotos,
-            expenses: (rawJob.expenses || []) as JobExpense[],
-            issues: (rawJob.issues || []) as JobIssue[],
-          },
-        };
-      }
-    } catch {
-      // Fallback
+    if (jobErr) {
+      console.error("fetchProJobDetailAction query failed:", jobErr);
+      return { success: false, error: "Could not load this job. Please try again." };
+    }
+    if (!jobData) {
+      return { success: false, error: "This job no longer exists." };
     }
 
-    // Fallback to demo
-    const demo = DEMO_JOBS.find((j) => j.id === jobId) || {
-      ...DEMO_JOBS[0],
-      id: jobId,
-      pro_id: proId,
-    };
+    const rawJob = jobData as any;
+    if (rawJob.pro_id && !allowedProIds.has(rawJob.pro_id)) {
+      return { success: false, error: "This job is assigned to another technician." };
+    }
 
-    return { success: true, job: demo };
+    const cust = rawJob.customer || undefined;
+    const soc = cust?.society || undefined;
+    let jobPhotos = (rawJob.photos || []) as JobPhoto[];
+    if (jobPhotos.length === 0) {
+      jobPhotos = await getJobPhotos(rawJob.id);
+    }
+
+    return {
+      success: true,
+      job: {
+        ...rawJob,
+        customer: cust,
+        society: soc,
+        photos: jobPhotos,
+        expenses: (rawJob.expenses || []) as JobExpense[],
+        issues: (rawJob.issues || []) as JobIssue[],
+      },
+    };
   } catch (err: any) {
-    return { success: false, error: err?.message || "Failed to load job details." };
+    console.error("fetchProJobDetailAction failed:", err);
+    return { success: false, error: "Could not load this job. Please try again." };
   }
 }
-
-/**
- * Updates the job status from the Pro Portal
- */
 export async function updateProJobStatusAction(
   jobId: string,
   newStatus: JobStatus
@@ -322,44 +183,49 @@ export async function updateProJobStatusAction(
       return { success: false, error: "Unauthorized technician session." };
     }
 
+    const supabase = getAdminSupabaseClient();
     const proId = auth.pro.proId;
 
-    try {
-      const supabase = getAdminSupabaseClient();
+    const { data: existingJob, error: lookupError } = await supabase
+      .from("job")
+      .select("pro_id, status")
+      .eq("id", jobId)
+      .maybeSingle();
 
-      // Verify ownership
-      const { data: existingJob } = await supabase
-        .from("job")
-        .select("pro_id, status")
-        .eq("id", jobId)
-        .single();
-
-      const rawExisting = existingJob as any;
-      if (rawExisting && rawExisting.pro_id && rawExisting.pro_id !== proId) {
-        return { success: false, error: "Unauthorized: Job belongs to another technician." };
-      }
-
-      const { error } = await (supabase.from("job") as any)
-        .update({ status: newStatus })
-        .eq("id", jobId);
-
-      if (error) {
-        return { success: false, error: error.message };
-      }
-
-      return { success: true };
-    } catch {
-      // Fallback for demo
-      return { success: true };
+    if (lookupError) {
+      return { success: false, error: "Could not verify this job right now. Please try again." };
     }
+    if (!existingJob) {
+      return { success: false, error: "This job no longer exists." };
+    }
+
+    const rawExisting = existingJob as any;
+    if (rawExisting.pro_id && rawExisting.pro_id !== proId) {
+      return { success: false, error: "This job is assigned to another technician." };
+    }
+
+    const currentStatus = rawExisting.status as JobStatus;
+    if (
+      !allowedProStatuses(currentStatus).includes(newStatus) ||
+      !isAllowedStatusChange(currentStatus, newStatus)
+    ) {
+      return { success: false, error: "That step is not allowed from the current stage." };
+    }
+
+    const { error } = await (supabase.from("job") as any)
+      .update({ status: newStatus })
+      .eq("id", jobId);
+
+    if (error) {
+      return { success: false, error: "Could not update the job status. Please try again." };
+    }
+
+    return { success: true };
   } catch (err: any) {
-    return { success: false, error: err?.message || "Failed to update status." };
+    console.error("updateProJobStatusAction failed:", err);
+    return { success: false, error: "Could not update the job status. Please try again." };
   }
 }
-
-/**
- * Adds an itemized hardware part expense to the job
- */
 export async function addJobExpenseAction(
   jobId: string,
   expense: {
@@ -442,23 +308,11 @@ export async function addJobExpenseAction(
 
       return { success: true, expense: createdExp as JobExpense };
     } catch {
-      // Fallback for demo
-      const mockExpense: JobExpense = {
-        id: "exp-" + Date.now(),
-        job_id: jobId,
-        pro_id: proId,
-        item_name: expense.item_name.trim(),
-        quantity: qty,
-        unit_price: unitPrice,
-        total_price: totalPrice,
-        receipt_photo_url: expense.receipt_photo_url || null,
-        notes: expense.notes || null,
-        created_at: new Date().toISOString(),
-      };
-      return { success: true, expense: mockExpense };
+      return { success: false, error: "Could not save the expense. Please try again." };
     }
   } catch (err: any) {
-    return { success: false, error: err?.message || "Failed to record expense." };
+    console.error("addJobExpenseAction failed:", err);
+    return { success: false, error: "Could not save the expense. Please try again." };
   }
 }
 
@@ -509,11 +363,13 @@ export async function deleteJobExpenseAction(
         .eq("id", jobId);
 
       return { success: true };
-    } catch {
-      return { success: true };
+    } catch (err: any) {
+      console.error("deleteJobExpenseAction failed:", err);
+      return { success: false, error: "Could not remove the expense item. Please try again." };
     }
   } catch (err: any) {
-    return { success: false, error: err?.message || "Failed to delete expense item." };
+    console.error("deleteJobExpenseAction failed:", err);
+    return { success: false, error: "Could not remove the expense item. Please try again." };
   }
 }
 
@@ -568,20 +424,12 @@ export async function reportJobIssueAction(
       }
 
       return { success: true, issue: createdIssue as JobIssue };
-    } catch {
-      const mockIssue: JobIssue = {
-        id: "issue-" + Date.now(),
-        job_id: jobId,
-        pro_id: proId,
-        category: issue.category,
-        severity: issue.severity,
-        description: issue.description.trim(),
-        photo_url: issue.photo_url || null,
-        reported_at: new Date().toISOString(),
-      };
-      return { success: true, issue: mockIssue };
+    } catch (err: any) {
+      console.error("reportJobIssueAction failed:", err);
+      return { success: false, error: "Could not record the issue. Please try again." };
     }
   } catch (err: any) {
-    return { success: false, error: err?.message || "Failed to record issue." };
+    console.error("reportJobIssueAction failed:", err);
+    return { success: false, error: "Could not record the issue. Please try again." };
   }
 }

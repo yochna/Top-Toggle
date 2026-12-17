@@ -173,7 +173,7 @@ export async function destroyProSession(): Promise<void> {
 }
 
 /**
- * Loads the full Pro record from Supabase or fallback bench
+ * Loads the full Pro record from Supabase
  */
 export async function getProFromSession(): Promise<Pro | null> {
   const auth = await verifyProSession();
@@ -187,33 +187,9 @@ export async function getProFromSession(): Promise<Pro | null> {
       .eq("id", auth.pro.proId)
       .single();
 
-    if (error || !data) {
-      // Fallback object matching session
-      return {
-        id: auth.pro.proId,
-        name: auth.pro.name,
-        phone: auth.pro.phone,
-        service: auth.pro.service,
-        active: true,
-        base_rate: 350,
-        gate_list_status: "approved",
-        health_score: 4.9,
-        created_at: new Date().toISOString(),
-      };
-    }
-
+    if (error || !data) return null;
     return data as Pro;
   } catch {
-    return {
-      id: auth.pro.proId,
-      name: auth.pro.name,
-      phone: auth.pro.phone,
-      service: auth.pro.service,
-      active: true,
-      base_rate: 350,
-      gate_list_status: "approved",
-      health_score: 4.9,
-      created_at: new Date().toISOString(),
-    };
+    return null;
   }
 }

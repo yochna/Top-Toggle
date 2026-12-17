@@ -5,65 +5,6 @@ import { verifyAdminSession } from "@/lib/auth/adminAuth";
 import { hashProPin } from "@/lib/auth/proAuth";
 import { Pro, ServiceType } from "@/types/database";
 
-const SEED_PROS: Pro[] = [
-  {
-    id: "pro-001",
-    name: "Ramesh Shinde",
-    phone: "+91 98220 11111",
-    service: "plumbing",
-    photo: null,
-    active: true,
-    base_rate: 350,
-    vetting_docs_ref: "Aadhaar verified · Police verification on file",
-    gate_list_status: "approved",
-    health_score: 4.9,
-    personal_accident_doc: "PA Cover Active (Policy #NIA-88219)",
-    created_at: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "pro-002",
-    name: "Suresh Patil",
-    phone: "+91 98220 22222",
-    service: "plumbing",
-    photo: null,
-    active: true,
-    base_rate: 350,
-    vetting_docs_ref: "Aadhaar verified",
-    gate_list_status: "approved",
-    health_score: 4.8,
-    personal_accident_doc: "PA Cover Active (Policy #NIA-88240)",
-    created_at: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "pro-003",
-    name: "Amit Deshmukh",
-    phone: "+91 98220 33333",
-    service: "electrical",
-    photo: null,
-    active: true,
-    base_rate: 300,
-    vetting_docs_ref: "Aadhaar verified · Wireman License #MH-10293",
-    gate_list_status: "approved",
-    health_score: 5.0,
-    personal_accident_doc: "PA Cover Active (Policy #NIA-88255)",
-    created_at: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "pro-004",
-    name: "Vikas More",
-    phone: "+91 98220 44444",
-    service: "electrical",
-    photo: null,
-    active: true,
-    base_rate: 300,
-    vetting_docs_ref: "Aadhaar verified · Wireman License #MH-10884",
-    gate_list_status: "approved",
-    health_score: 4.7,
-    personal_accident_doc: "PA Cover Active (Policy #NIA-88261)",
-    created_at: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-];
-
 export async function fetchAdminProsAction(): Promise<{
   success: boolean;
   pros: Pro[];
@@ -75,25 +16,22 @@ export async function fetchAdminProsAction(): Promise<{
       return { success: false, pros: [], error: auth.error || "Unauthorized" };
     }
 
-    let supabase;
-    try {
-      supabase = getAdminSupabaseClient();
-    } catch {
-      return { success: true, pros: SEED_PROS };
-    }
+    const supabase = getAdminSupabaseClient();
 
     const { data: dbPros, error } = await supabase
       .from("pro")
       .select("*")
       .order("name", { ascending: true });
 
-    if (error || !dbPros || dbPros.length === 0) {
-      return { success: true, pros: SEED_PROS };
+    if (error) {
+      console.error("fetchAdminProsAction query failed:", error);
+      return { success: false, pros: [], error: "Could not load technicians from the database. Please try again." };
     }
 
-    return { success: true, pros: dbPros as Pro[] };
+    return { success: true, pros: (dbPros || []) as Pro[] };
   } catch (err: any) {
-    return { success: true, pros: SEED_PROS };
+    console.error("fetchAdminProsAction failed:", err);
+    return { success: false, pros: [], error: "Could not load technicians from the database. Please try again." };
   }
 }
 
@@ -107,12 +45,7 @@ export async function toggleProStatusAction(
       return { success: false, error: auth.error || "Unauthorized" };
     }
 
-    let supabase;
-    try {
-      supabase = getAdminSupabaseClient();
-    } catch {
-      return { success: true };
-    }
+    const supabase = getAdminSupabaseClient();
 
     const { error } = await (supabase.from("pro") as any)
       .update({ active })
@@ -146,28 +79,7 @@ export async function addProAction(proData: {
     const pinToSet = proData.pin?.trim() || "1234";
     const pinHash = hashProPin(pinToSet);
 
-    let supabase;
-    try {
-      supabase = getAdminSupabaseClient();
-    } catch {
-      const mockPro: Pro = {
-        id: "pro-" + Date.now(),
-        name: proData.name,
-        phone: proData.phone,
-        service: proData.service,
-        base_rate: proData.base_rate,
-        pin_hash: pinHash,
-        pin_updated_at: new Date().toISOString(),
-        bank_upi_id: proData.bank_upi_id || null,
-        active: true,
-        gate_list_status: "approved",
-        health_score: 5.0,
-        vetting_docs_ref: proData.vetting_docs_ref || "Aadhaar verified",
-        personal_accident_doc: "PA Cover Active",
-        created_at: new Date().toISOString(),
-      };
-      return { success: true, pro: mockPro };
-    }
+    const supabase = getAdminSupabaseClient();
 
     const { data, error } = await (supabase.from("pro") as any)
       .insert({
@@ -212,12 +124,7 @@ export async function resetProPinAction(
 
     const pinHash = hashProPin(newPin.trim());
 
-    let supabase;
-    try {
-      supabase = getAdminSupabaseClient();
-    } catch {
-      return { success: true };
-    }
+    const supabase = getAdminSupabaseClient();
 
     const { error } = await (supabase.from("pro") as any)
       .update({

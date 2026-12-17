@@ -602,7 +602,7 @@ export function BookingForm() {
               ) : (
                 <>
                   <Send className="w-5 h-5" />
-                  <span>Submit Service Request</span>
+                  <span>Book a visit</span>
                 </>
               )}
             </button>

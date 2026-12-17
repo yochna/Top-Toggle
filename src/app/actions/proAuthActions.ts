@@ -1,11 +1,10 @@
-﻿"use server";
+"use server";
 
 import {
   createProSession,
   destroyProSession,
   verifyProSession,
   verifyProPin,
-  hashProPin,
 } from "@/lib/auth/proAuth";
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { Pro } from "@/types/database";
@@ -22,66 +21,6 @@ export interface ProAuthActionResult {
   };
   error?: string;
 }
-
-// Fallback seed pros with default demo PIN "1234"
-const SEED_PROS: Pro[] = [
-  {
-    id: "pro-001",
-    name: "Ramesh Shinde",
-    phone: "+91 98220 11111",
-    service: "plumbing",
-    photo: null,
-    active: true,
-    base_rate: 350,
-    pin_hash: hashProPin("1234"),
-    vetting_docs_ref: "Aadhaar verified / Police verification on file",
-    gate_list_status: "approved",
-    health_score: 4.9,
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: "pro-002",
-    name: "Suresh Patil",
-    phone: "+91 98220 22222",
-    service: "plumbing",
-    photo: null,
-    active: true,
-    base_rate: 350,
-    pin_hash: hashProPin("1234"),
-    vetting_docs_ref: "Aadhaar verified",
-    gate_list_status: "approved",
-    health_score: 4.8,
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: "pro-003",
-    name: "Amit Deshmukh",
-    phone: "+91 98220 33333",
-    service: "electrical",
-    photo: null,
-    active: true,
-    base_rate: 300,
-    pin_hash: hashProPin("1234"),
-    vetting_docs_ref: "Aadhaar verified / Wireman License #MH-10293",
-    gate_list_status: "approved",
-    health_score: 5.0,
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: "pro-004",
-    name: "Vikas More",
-    phone: "+91 98220 44444",
-    service: "electrical",
-    photo: null,
-    active: true,
-    base_rate: 300,
-    pin_hash: hashProPin("1234"),
-    vetting_docs_ref: "Aadhaar verified / Wireman License #MH-10884",
-    gate_list_status: "approved",
-    health_score: 4.7,
-    created_at: new Date().toISOString(),
-  },
-];
 
 function cleanPhone(phone: string): string {
   return phone.replace(/[^0-9]/g, "").slice(-10);
@@ -104,24 +43,24 @@ export async function proLoginAction(
 
     if (isDemo) {
       if (!allowDemo) return { success: false, error: "Demo mode is disabled." };
-      let demoPro = SEED_PROS[0];
       try {
         const supabase = getAdminSupabaseClient();
         const { data: foundPros } = await supabase
           .from("pro")
           .select("*")
           .or(`name.ilike.%Ramesh Shinde%,phone.ilike.%9822011111%`);
-        if (foundPros && foundPros.length > 0) {
-          demoPro = foundPros[0] as Pro;
+        const demoPro = (foundPros?.[0]) as Pro | undefined;
+        if (!demoPro) {
+          return { success: false, error: "Demo technician is not configured in the database. Please contact operations dispatch." };
         }
+        await createProSession(demoPro);
+        return {
+          success: true,
+          pro: { id: demoPro.id, name: demoPro.name, phone: demoPro.phone, service: demoPro.service },
+        };
       } catch {
-        // Fallback to seed
+        return { success: false, error: "Couldn't sign in right now. Please try again." };
       }
-      await createProSession(demoPro);
-      return {
-        success: true,
-        pro: { id: demoPro.id, name: demoPro.name, phone: demoPro.phone, service: demoPro.service },
-      };
     }
 
     if (!rawPhone || !pin) {
@@ -141,16 +80,15 @@ export async function proLoginAction(
     try {
       const supabase = getAdminSupabaseClient();
       const { data, error } = await supabase.from("pro").select("*").eq("active", true);
-      if (!error && data && data.length > 0) {
-        const found = data.find((p: any) => cleanPhone(p.phone) === cleanInputPhone);
-        if (found) matchedPro = found as Pro;
+      if (error) {
+        return { success: false, error: "Couldn't verify technician records right now. Please try again." };
       }
+      const found = (data || []).find(
+        (p: any) => cleanPhone(p.phone) === cleanInputPhone
+      ) as Pro | undefined;
+      matchedPro = found || null;
     } catch {
-      // Database unavailable, fallback to seed
-    }
-
-    if (!matchedPro) {
-      matchedPro = SEED_PROS.find((p) => cleanPhone(p.phone) === cleanInputPhone) || null;
+      return { success: false, error: "Couldn't verify technician records right now. Please try again." };
     }
 
     if (!matchedPro) {

@@ -3,6 +3,7 @@
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { JobStatus, ServiceType, JobPhoto } from "@/types/database";
 import { getJobPhotos } from "@/lib/storage/jobPhotos";
+import { isCancellable } from "@/lib/jobs/workflow";
 
 export interface CustomerTrackingData {
   id: string;
@@ -36,107 +37,11 @@ export interface CustomerTrackingData {
   } | null;
 }
 
-// Fallback mock jobs for demo/local testing when remote Supabase credentials are not populated
-const TRACKING_FALLBACKS: Record<string, CustomerTrackingData> = {
-  "demo-job-101": {
-    id: "demo-job-101",
-    status: "New",
-    service: "plumbing",
-    description: "Severe kitchen sink inlet pipe burst, continuous leakage under counter cabinet.",
-    is_emergency: true,
-    society_name: "Nyati",
-    flat_no: "Tower 4 - 802",
-    requested_slot: "Immediate (<30 mins)",
-    created_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-    estimate_amount: 350,
-  },
-  "demo-job-102": {
-    id: "demo-job-102",
-    status: "Assigned",
-    service: "electrical",
-    description: "Main MCB tripping repeatedly when geyser or microwave is powered on.",
-    is_emergency: false,
-    society_name: "NIBMgaon",
-    flat_no: "B-Wing 301",
-    requested_slot: "Today 4:00 PM - 6:00 PM",
-    created_at: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
-    estimate_amount: 250,
-    pro: {
-      name: "Amit Deshmukh",
-      phone: "+91 98220 33333",
-      service: "electrical",
-      health_score: 5.0,
-      gate_list_status: "approved",
-    },
-  },
-  "demo-job-103": {
-    id: "demo-job-103",
-    status: "In Progress",
-    service: "plumbing",
-    description: "Concealed flush tank valve leaking into commode continuously.",
-    is_emergency: false,
-    society_name: "Sus",
-    flat_no: "A-12",
-    requested_slot: "Today 11:00 AM",
-    created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    estimate_amount: 300,
-    parts_amount: 180,
-    handling_fee: 30,
-    final_amount: 510,
-    pro: {
-      name: "Ramesh Shinde",
-      phone: "+91 98220 11111",
-      service: "plumbing",
-      health_score: 4.9,
-      gate_list_status: "approved",
-    },
-  },
-  "demo-job-104": {
-    id: "demo-job-104",
-    status: "Paid",
-    service: "electrical",
-    description: "Master bedroom ceiling fan speed regulator burned out and stopped working.",
-    is_emergency: false,
-    society_name: "NIBM Phase 1",
-    flat_no: "C-204",
-    requested_slot: "Completed",
-    created_at: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
-    estimate_amount: 180,
-    parts_amount: 80,
-    handling_fee: 20,
-    final_amount: 280,
-    pro: {
-      name: "Vikas More",
-      phone: "+91 98220 44444",
-      service: "electrical",
-      health_score: 4.7,
-      gate_list_status: "approved",
-    },
-  },
-};
-
 export async function fetchCustomerTrackingAction(
   jobId: string
 ): Promise<{ success: boolean; data?: CustomerTrackingData; error?: string }> {
   try {
-    let supabase;
-    try {
-      supabase = getAdminSupabaseClient();
-    } catch {
-      // Local fallback
-      const fallback = TRACKING_FALLBACKS[jobId] || {
-        id: jobId,
-        status: "New",
-        service: "plumbing",
-        description: "Service visit requested. Dispatch team is currently assigning a vetted local technician.",
-        is_emergency: false,
-        society_name: "NIBM Society",
-        flat_no: "Unit",
-        requested_slot: "Pending Confirmation",
-        created_at: new Date().toISOString(),
-      };
-      return { success: true, data: fallback };
-    }
+    const supabase = getAdminSupabaseClient();
 
     const { data: job, error } = await supabase
       .from("job")
@@ -169,10 +74,14 @@ export async function fetchCustomerTrackingAction(
       .eq("id", jobId)
       .maybeSingle();
 
-    if (error || !job) {
-      if (TRACKING_FALLBACKS[jobId]) {
-        return { success: true, data: TRACKING_FALLBACKS[jobId] };
-      }
+    if (error) {
+      console.error("fetchCustomerTrackingAction query failed:", error);
+      return {
+        success: false,
+        error: "Could not load tracking details right now. Please try again or message us on WhatsApp.",
+      };
+    }
+    if (!job) {
       return {
         success: false,
         error: "Ticket not found. Please verify your tracking link or message us on WhatsApp.",
@@ -239,6 +148,18 @@ export async function approveCustomerEstimateAction(
 ): Promise<{ success: boolean; message?: string; error?: string }> {
   try {
     const supabase = getAdminSupabaseClient();
+    const { data: current, error: readError } = await (supabase.from("job") as any)
+      .select("status")
+      .eq("id", jobId)
+      .maybeSingle();
+
+    if (readError || !current) {
+      return { success: false, error: "We couldn't find this ticket. Please try again." };
+    }
+    if ((current as any).status !== "Estimated") {
+      return { success: false, error: "This estimate is not awaiting your approval." };
+    }
+
     const { error } = await (supabase.from("job") as any)
       .update({ status: "Approved" })
       .eq("id", jobId);
@@ -265,6 +186,18 @@ export async function cancelCustomerJobAction(
 ): Promise<{ success: boolean; message?: string; error?: string }> {
   try {
     const supabase = getAdminSupabaseClient();
+    const { data: current, error: readError } = await (supabase.from("job") as any)
+      .select("status")
+      .eq("id", jobId)
+      .maybeSingle();
+
+    if (readError || !current) {
+      return { success: false, error: "We couldn't find this ticket. Please try again." };
+    }
+    if (!isCancellable((current as any).status as JobStatus)) {
+      return { success: false, error: "This request can no longer be cancelled." };
+    }
+
     const { error } = await (supabase.from("job") as any)
       .update({
         status: "Cancelled",
@@ -294,6 +227,18 @@ export async function rescheduleCustomerJobAction(
 ): Promise<{ success: boolean; message?: string; error?: string }> {
   try {
     const supabase = getAdminSupabaseClient();
+    const { data: current, error: readError } = await (supabase.from("job") as any)
+      .select("status")
+      .eq("id", jobId)
+      .maybeSingle();
+
+    if (readError || !current) {
+      return { success: false, error: "We couldn't find this ticket. Please try again." };
+    }
+    if (!isCancellable((current as any).status as JobStatus)) {
+      return { success: false, error: "This request can no longer be rescheduled." };
+    }
+
     const { error } = await (supabase.from("job") as any)
       .update({
         status: "Rescheduled",
