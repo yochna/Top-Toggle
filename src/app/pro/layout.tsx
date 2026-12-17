@@ -92,7 +92,7 @@ export default function ProLayout({
           {/* Quick Actions */}
           <div className="flex items-center gap-2 sm:gap-3">
             <a
-              href="tel:+918050959001"
+              href="tel:+919669636700"
               className="px-3 py-1.5 rounded-xl bg-brand-grey-800 hover:bg-brand-grey-700 text-brand-grey-200 border border-brand-grey-700 text-xs font-semibold flex items-center gap-1.5 transition"
               title="Call Dispatch Hotline"
             >
@@ -127,7 +127,7 @@ export default function ProLayout({
             <span>My Jobs</span>
           </Link>
           <a
-            href="tel:+918050959001"
+            href="tel:+919669636700"
             className="flex flex-col items-center gap-1 text-brand-grey-400 hover:text-white"
           >
             <PhoneCall className="w-4 h-4 text-emerald-400" />

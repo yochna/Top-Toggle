@@ -190,8 +190,8 @@ function ProLoginInner() {
             </div>
             <p>
               Technician PINs are managed directly by Tap &amp; Toggle dispatch. Call{" "}
-              <a href="tel:+918050959001" className="text-amber-400 hover:underline font-bold">
-                +91 80509 59001
+              <a href="tel:+919669636700" className="text-amber-400 hover:underline font-bold">
+                +91 96696 36700
               </a>{" "}
               to reset your access code.
             </p>

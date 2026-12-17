@@ -384,7 +384,7 @@ Please contact our RWA committee / let me know when gate onboarding starts!`
                       className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2"
                     >
                       <MessageSquare className="w-4 h-4 fill-white text-emerald-600" />
-                      <span>Send Nomination on WhatsApp (+91 9517614940)</span>
+                      <span>Send Nomination on WhatsApp (+91 96696 36700)</span>
                     </a>
 
                     <button

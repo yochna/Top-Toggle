@@ -111,7 +111,7 @@ export function FloatingWhatsAppCTA() {
               className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-600/30 transition-all hover:scale-[1.02] active:scale-[0.98]"
             >
               <Send className="w-4 h-4" />
-              <span>Send Message (+91 9517614940)</span>
+              <span>Send Message (+91 96696 36700)</span>
             </a>
           </div>
         </div>

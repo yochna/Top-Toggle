@@ -12,7 +12,7 @@ export const SITE_CONFIG = {
   tagline: "Your building's plumber & electrician - one tap away.",
   description:
     "NIBM's own, gate-cleared plumbers & electricians. Free upfront estimate, one accountable bill, and a 7-day workmanship warranty.",
-  WHATSAPP_NUMBER: "+919517614940",
+  WHATSAPP_NUMBER: "+919669636700",
   serviceArea: "NIBM, Nyati, Sus & Phase 1-2, Pune",
   platformModel: {
     role: "Professional Service Facilitation Platform",

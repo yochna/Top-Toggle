@@ -177,7 +177,7 @@ export default function SocietyPartnerPage() {
                   className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition inline-flex items-center gap-2"
                 >
                   <MessageSquare className="w-4 h-4 fill-white text-emerald-600" />
-                  <span>Open WhatsApp (+91 9517614940)</span>
+                  <span>Open WhatsApp (+91 96696 36700)</span>
                 </a>
               </div>
             </div>

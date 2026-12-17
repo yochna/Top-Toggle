@@ -241,7 +241,7 @@ export default function InvoicePage() {
           </p>
           <div className="pt-2 flex items-center justify-between text-[11px] text-brand-teal-800 font-semibold border-t border-brand-teal-200">
             <span>Valid Until: {warrantyExpires}</span>
-            <span>Support: +91 80509 59001</span>
+            <span>Support: +91 96696 36700</span>
           </div>
         </div>
 
