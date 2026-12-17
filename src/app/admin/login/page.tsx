@@ -1,14 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { adminLoginAction } from "@/app/actions/authActions";
 import { SITE_CONFIG } from "@/config/site";
 import { ShieldAlert, Lock, Mail, ArrowRight, Sparkles, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 
-export default function AdminLoginPage() {
+function safeNext(next: string | null) {
+  if (!next) return "/admin";
+  if (!next.startsWith("/") || next.startsWith("//")) return "/admin";
+  return next;
+}
+
+function AdminLoginInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = safeNext(searchParams.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -38,7 +46,7 @@ export default function AdminLoginPage() {
         localStorage.setItem("tt_admin_user", res.email || email);
       }
 
-      router.push("/admin");
+      router.push(nextPath);
     } catch (err: any) {
       setError(err?.message || "Failed to sign in. Please verify your credentials.");
     } finally {
@@ -61,7 +69,7 @@ export default function AdminLoginPage() {
           localStorage.setItem("tt_admin_authenticated", "true");
           localStorage.setItem("tt_admin_user", res.email || "nibm_dispatcher@tapandtoggle.in");
         }
-        router.push("/admin");
+        router.push(nextPath);
       } else {
         setError(res.error || "Failed to launch demo mode.");
       }
@@ -142,7 +150,7 @@ export default function AdminLoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
+                  placeholder="********"
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-brand-grey-900 border border-brand-grey-700 text-brand-grey-100 text-sm focus:ring-2 focus:ring-brand-teal-500 focus:border-brand-teal-500 outline-none transition"
                 />
               </div>
@@ -197,5 +205,13 @@ export default function AdminLoginPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-brand-grey-900" />}>
+      <AdminLoginInner />
+    </Suspense>
   );
 }

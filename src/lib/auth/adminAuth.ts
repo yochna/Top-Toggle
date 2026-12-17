@@ -4,13 +4,16 @@ import crypto from "crypto";
 const SESSION_COOKIE_NAME = "tt_admin_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days in seconds
 
-// Derive a signing key from environment variables with fallback
+// Derive a signing key from environment variables (no insecure hardcoded fallback)
 function getSigningSecret(): string {
-  return (
+  const secret =
     process.env.ADMIN_SESSION_SECRET ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    "tap-toggle-nibm-secure-session-signing-secret-2026"
-  );
+    "";
+  if (!secret || secret.includes("replace-with-a-long-random-secret")) {
+    throw new Error("ADMIN_SESSION_SECRET is not configured.");
+  }
+  return secret;
 }
 
 export interface AdminSessionPayload {

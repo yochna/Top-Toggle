@@ -62,11 +62,18 @@ export async function submitLeadAction(
     try {
       supabase = getAdminSupabaseClient();
     } catch (err: any) {
-      console.warn("Supabase credentials not configured or using placeholders in .env.local:", err?.message);
+      const allowDemo = process.env.ALLOW_DEMO_LEADS === "true" || (process.env.NODE_ENV !== "production" && process.env.ALLOW_DEMO_LOGIN === "true");
+      console.error("Supabase not configured for booking save:", err?.message);
+      if (allowDemo) {
+        return {
+          success: true,
+          message: `Request received for ${name} (+91 ${phone})! (Demo mode - Supabase not connected, so this was not saved.)`,
+          jobId: "demo-job-101",
+        };
+      }
       return {
-        success: true,
-        message: `Request received for ${name} (+91 ${phone})! Our dispatch team will WhatsApp you shortly with your free estimate. (Local Demo Mode - connect Supabase to save live data)`,
-        jobId: "demo-job-101",
+        success: false,
+        error: "Couldn't save your request right now. Please try again in a moment or message us on WhatsApp.",
       };
     }
 
@@ -163,11 +170,25 @@ export async function submitLeadAction(
       jobId: createdJobId,
     };
   } catch (error: any) {
-    console.error("Unexpected error in submitLeadAction:", error);
     const msg = String(error?.message || "").toLowerCase();
-    const friendly = msg.includes("fetch failed") || msg.includes("network") || msg.includes("failed to fetch") || msg.includes("econn")
-      ? "Couldn't save your request right now. Please try again in a moment or message us on WhatsApp."
-      : "Couldn't save your request right now. Please try again or message us on WhatsApp.";
-    return { success: false, error: friendly };
+    const cause = String(error?.cause?.message || error?.cause || "").toLowerCase();
+    console.error("Unexpected error in submitLeadAction:", { message: error?.message, cause: error?.cause });
+    const isNetwork =
+      msg.includes("fetch failed") ||
+      msg.includes("network") ||
+      msg.includes("failed to fetch") ||
+      msg.includes("econn") ||
+      msg.includes("enotfound") ||
+      msg.includes("etimedout") ||
+      cause.includes("fetch failed") ||
+      cause.includes("econn") ||
+      cause.includes("enotfound") ||
+      cause.includes("etimedout");
+    return {
+      success: false,
+      error: isNetwork
+        ? "Couldn't save your request right now. Please check your connection and try again, or message us on WhatsApp."
+        : "Couldn't save your request right now. Please try again or message us on WhatsApp.",
+    };
   }
 }

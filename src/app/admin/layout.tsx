@@ -38,7 +38,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     }
 
     const checkAuth = async () => {
-      // 1. Verify server-side HttpOnly signed session cookie
+      // Verify server-side HttpOnly signed session cookie (source of truth)
       const session = await checkAdminSessionAction();
       if (session.authenticated) {
         if (session.email) setUserEmail(session.email);
@@ -46,16 +46,9 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         return;
       }
 
-      // 2. Fallback check for local storage
-      const demoAuth = localStorage.getItem("tt_admin_authenticated");
-      const storedEmail = localStorage.getItem("tt_admin_user");
-      if (demoAuth === "true") {
-        if (storedEmail) setUserEmail(storedEmail);
-        setIsAuthenticated(true);
-        return;
-      }
-
-      // Not authenticated, redirect to login
+      // Clear stale local UI flags; do not trust localStorage for auth.
+      localStorage.removeItem("tt_admin_authenticated");
+      localStorage.removeItem("tt_admin_user");
       setIsAuthenticated(false);
       router.push("/admin/login");
     };

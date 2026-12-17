@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   HardHat,
@@ -16,8 +16,16 @@ import {
 } from "lucide-react";
 import { proLoginAction } from "@/app/actions/proAuthActions";
 
-export default function ProLoginPage() {
+function safeNext(next: string | null) {
+  if (!next) return "/pro";
+  if (!next.startsWith("/") || next.startsWith("//")) return "/pro";
+  return next;
+}
+
+function ProLoginInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = safeNext(searchParams.get("next"));
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
@@ -35,7 +43,7 @@ export default function ProLoginPage() {
     const res = await proLoginAction(null, formData);
 
     if (res.success) {
-      router.push("/pro");
+      router.push(nextPath);
     } else {
       setError(res.error || "Login failed. Check your mobile number and PIN.");
       setLoading(false);
@@ -52,7 +60,7 @@ export default function ProLoginPage() {
     const res = await proLoginAction(null, formData);
 
     if (res.success) {
-      router.push("/pro");
+      router.push(nextPath);
     } else {
       setError(res.error || "Demo login failed.");
       setLoading(false);
@@ -201,5 +209,12 @@ export default function ProLoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+export default function ProLoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-brand-grey-950" />}>
+      <ProLoginInner />
+    </Suspense>
   );
 }
