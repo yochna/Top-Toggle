@@ -3,7 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { SITE_CONFIG } from "@/config/site";
 import Link from "next/link";
-import { Droplets, Zap, ShieldCheck } from "lucide-react";
+import { Droplets, Zap, ShieldCheck, Lock, HardHat } from "lucide-react";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -67,10 +67,30 @@ export default function RootLayout({
                 href={`https://wa.me/${SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "")}?text=${encodeURIComponent("Hi Tap & Toggle, I'd like to book a visit.")}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline text-xs font-semibold text-brand-grey-500 hover:text-brand-teal-700 underline underline-offset-2"
+                className="hidden lg:inline text-xs font-semibold text-brand-grey-500 hover:text-brand-teal-700 underline underline-offset-2"
               >
                 WhatsApp backup
               </a>
+
+              <Link
+                href="/pro/login"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg border border-brand-grey-200 bg-white text-brand-grey-600 hover:text-brand-amber-700 hover:border-brand-amber-300 hover:bg-brand-amber-50 transition-colors"
+                title="Technician login"
+                aria-label="Technician login"
+              >
+                <HardHat className="w-4 h-4" />
+                <span className="hidden md:inline text-xs font-semibold">Technician</span>
+              </Link>
+
+              <Link
+                href="/admin/login"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg border border-brand-grey-200 bg-white text-brand-grey-600 hover:text-brand-teal-800 hover:border-brand-teal-300 hover:bg-brand-teal-50 transition-colors"
+                title="Admin login"
+                aria-label="Admin login"
+              >
+                <Lock className="w-4 h-4" />
+                <span className="hidden md:inline text-xs font-semibold">Admin</span>
+              </Link>
 
               <a
                 href="/#booking-form"
