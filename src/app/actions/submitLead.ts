@@ -1,9 +1,12 @@
-"use server";
+﻿"use server";
 
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { SITE_CONFIG } from "@/config/site";
 import { ServiceType } from "@/types/database";
 import { saveJobPhotos } from "@/lib/storage/jobPhotos";
+import { rateLimit, getClientKey } from "@/lib/rateLimit";
+import { headers } from "next/headers";
+import { sendWhatsAppTemplateOrText, buildBookingReceivedMessage } from "@/lib/whatsappCloud";
 
 export interface SubmitLeadState {
   success: boolean;
@@ -29,197 +32,108 @@ export async function submitLeadAction(
     const photoCount = parseInt((formData.get("photo_count") as string) || "0", 10);
     const photoNames = (formData.get("photo_names") as string)?.trim();
 
-    // 1. Mandatory DPDP Act 2023 Consent Check (Strict Launch Blocker)
+    const ip = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const rl = rateLimit(getClientKey("lead", ip, phone), 5, 10 * 60 * 1000);
+    if (!rl.ok) {
+      return {
+        success: false,
+        error: `Too many requests. Please try again in ${rl.retryAfterSec} seconds or message us on WhatsApp.`,
+      };
+    }
+
     if (!dpdpConsent) {
-      return {
-        success: false,
-        error: "Consent under the DPDP Act 2023 is required before submitting your service request.",
-      };
+      return { success: false, error: "Consent under the DPDP Act 2023 is required before submitting your service request." };
     }
+    if (!name || name.length < 2) return { success: false, error: "Please enter your full name (minimum 2 characters)." };
 
-    // 2. Validate Input Fields
-    if (!name || name.length < 2) {
-      return {
-        success: false,
-        error: "Please enter your full name (minimum 2 characters).",
-      };
-    }
-
-    // Normalize Indian Phone number: strip leading 0 or +91 if present
-    if (phone.length === 12 && phone.startsWith("91")) {
-      phone = phone.substring(2);
-    } else if (phone.length === 11 && phone.startsWith("0")) {
-      phone = phone.substring(1);
-    }
-
+    if (phone.length === 12 && phone.startsWith("91")) phone = phone.substring(2);
+    else if (phone.length === 11 && phone.startsWith("0")) phone = phone.substring(1);
     if (!/^[6-9]\d{9}$/.test(phone)) {
-      return {
-        success: false,
-        error: "Please enter a valid 10-digit Indian mobile number (starting with 6, 7, 8, or 9).",
-      };
+      return { success: false, error: "Please enter a valid 10-digit Indian mobile number (starting with 6, 7, 8, or 9)." };
     }
-
     if (service !== "plumbing" && service !== "electrical") {
-      return {
-        success: false,
-        error: "Please select a valid service category (Plumbing or Electrical).",
-      };
+      return { success: false, error: "Please select a valid service category (Plumbing or Electrical)." };
     }
-
     if (!description || description.length < 5) {
-      return {
-        success: false,
-        error: "Please provide a brief description of the issue (minimum 5 characters).",
-      };
+      return { success: false, error: "Please provide a brief description of the issue (minimum 5 characters)." };
     }
 
-    // 3. Connect to Supabase via Server Admin Client (Service Role)
     let supabase;
     try {
       supabase = getAdminSupabaseClient();
     } catch (err: any) {
-      // In local dev without live Supabase credentials, log and return graceful demo response
-      console.warn("⚠️ Supabase credentials not configured or using placeholders in .env.local:", err.message);
-      console.log("📦 Service Request Received in Local Dev Mode:", {
-        name,
-        phone,
-        service,
-        societyName,
-        flatNo,
-        description,
-        isEmergency,
-        timestamp: new Date().toISOString(),
-      });
+      console.warn("Supabase credentials not configured or using placeholders in .env.local:", err?.message);
       return {
         success: true,
-        message: `Request received for ${name} (+91 ${phone})! Our dispatch team will WhatsApp you shortly with your free estimate. (Local Dev Mode)`,
+        message: `Request received for ${name} (+91 ${phone})! Our dispatch team will WhatsApp you shortly with your free estimate. (Local Demo Mode - connect Supabase to save live data)`,
         jobId: "demo-job-101",
       };
     }
 
-    // 4. Resolve Society ID if a name was provided or selected
     let finalSocietyId: string | null = societyId || null;
     if (!finalSocietyId && societyName) {
-      const { data: matchedSociety } = await (supabase
-        .from("society")
-        .select("id")
-        .ilike("name", societyName)
-        .maybeSingle() as any);
-
-      if (matchedSociety && (matchedSociety as any).id) {
-        finalSocietyId = (matchedSociety as any).id;
-      }
+      try {
+        const { data: matchedSociety } = await (supabase.from("society").select("id").ilike("name", societyName).maybeSingle() as any);
+        if (matchedSociety && (matchedSociety as any).id) finalSocietyId = (matchedSociety as any).id;
+      } catch {}
     }
 
-    // 5. Step 1: Upsert Customer by Unique Phone Number (Dedupe Key)
     let customerId: string | null = null;
-    
-    // Check if customer already exists by phone
-    const { data: existingCustomer, error: findError } = await (supabase
-      .from("customer") as any)
-      .select("id")
-      .eq("phone", phone)
-      .maybeSingle();
+    const { data: existingCustomer, error: findError } = await (supabase.from("customer") as any).select("id").eq("phone", phone).maybeSingle();
+    if (findError && (findError.message?.toLowerCase().includes("fetch failed") || findError.message?.toLowerCase().includes("network"))) {
+      return { success: false, error: "Couldn't save your request right now. Please check your connection and try again, or message us on WhatsApp." };
+    }
 
     if (existingCustomer?.id) {
       customerId = existingCustomer.id;
-      // Update customer details
-      await (supabase.from("customer") as any)
-        .update({
-          name,
-          flat_no: flatNo || null,
-          society_id: finalSocietyId,
-          whatsapp_opt_in: true,
-        })
-        .eq("id", customerId);
+      await (supabase.from("customer") as any).update({ name, flat_no: flatNo || null, society_id: finalSocietyId, whatsapp_opt_in: true }).eq("id", customerId);
     } else {
       const generatedCustomerId = crypto.randomUUID();
-      const { data: newCustomer, error: insertError } = await (supabase
-        .from("customer") as any)
-        .insert({
-          id: generatedCustomerId,
-          phone,
-          name,
-          flat_no: flatNo || null,
-          society_id: finalSocietyId,
-          whatsapp_opt_in: true,
-        })
+      const { data: newCustomer, error: insertError } = await (supabase.from("customer") as any)
+        .insert({ id: generatedCustomerId, phone, name, flat_no: flatNo || null, society_id: finalSocietyId, whatsapp_opt_in: true })
         .select("id")
         .maybeSingle();
-
-      if (newCustomer?.id) {
-        customerId = newCustomer.id;
-      } else if (!insertError) {
-        // Insertion succeeded even if RLS blocked returning data
-        customerId = generatedCustomerId;
-      } else {
-        console.error("Error creating customer record:", insertError || findError);
-        return {
-          success: false,
-          error: insertError?.message || findError?.message || "Could not save your contact details. Please try again or message us on WhatsApp.",
-        };
+      if (newCustomer?.id) customerId = newCustomer.id;
+      else if (!insertError) customerId = generatedCustomerId;
+      else {
+        const msg = (insertError?.message || findError?.message || "").toLowerCase();
+        const friendly = msg.includes("fetch failed") || msg.includes("network") || msg.includes("failed to fetch")
+          ? "Couldn't save your request right now. Please try again in a moment or message us on WhatsApp."
+          : "Couldn't save your contact details right now. Please try again or message us on WhatsApp.";
+        return { success: false, error: friendly };
       }
     }
 
-    // 6. Step 2: Insert DPDP Consent Record
     if (customerId) {
       const { error: consentError } = await (supabase.from("consent_record") as any).insert({
         customer_id: customerId,
         purpose: "service_request_contact",
         text_version: SITE_CONFIG.dpdpConsent.version,
       });
-
-      if (consentError) {
-        console.warn("Notice: Consent record creation warning (non-fatal):", consentError.message);
-      }
+      if (consentError) console.warn("Notice: Consent record creation warning (non-fatal):", consentError.message);
     }
 
-    // 7. Step 3: Insert Job with State Machine default 'New'
     const generatedJobId = crypto.randomUUID();
     let finalDescription = `[${societyName || "Apartment"} - ${flatNo || "Unit"}] ${description}`;
-    if (photoCount > 0) {
-      finalDescription += ` [${photoCount} photo(s) attached${photoNames ? `: ${photoNames}` : ""}]`;
-    }
+    if (photoCount > 0) finalDescription += ` [${photoCount} photo(s) attached${photoNames ? `: ${photoNames}` : ""}]`;
 
-    const jobPayload: any = {
-      id: generatedJobId,
-      customer_id: customerId,
-      service,
-      description: finalDescription,
-      status: "New",
-      is_emergency: isEmergency,
-    };
-
-    let { data: job, error: jobError } = await (supabase
-      .from("job") as any)
-      .insert(jobPayload)
-      .select("id")
-      .maybeSingle();
-
-    // If failed due to is_emergency column missing in an unmigrated database, gracefully retry without is_emergency
+    const jobPayload: any = { id: generatedJobId, customer_id: customerId, service, description: finalDescription, status: "New", is_emergency: isEmergency };
+    let { data: job, error: jobError } = await (supabase.from("job") as any).insert(jobPayload).select("id").maybeSingle();
     if (jobError && (jobError.message?.includes("is_emergency") || jobError.code === "42703")) {
-      console.warn("Retrying job insert without is_emergency column (database might not have P1 migration applied)...");
       const { is_emergency: _unused, ...fallbackPayload } = jobPayload;
-      const retryResult = await (supabase
-        .from("job") as any)
-        .insert(fallbackPayload)
-        .select("id")
-        .maybeSingle();
-      job = retryResult.data;
-      jobError = retryResult.error;
+      const retryResult = await (supabase.from("job") as any).insert(fallbackPayload).select("id").maybeSingle();
+      job = retryResult.data; jobError = retryResult.error;
     }
 
     const createdJobId = (job as any)?.id || (!jobError ? generatedJobId : null);
-
     if (jobError && !createdJobId) {
-      console.error("Error creating job record:", jobError);
-      return {
-        success: false,
-        error: jobError?.message || "Your contact details were saved, but creating the service ticket failed. Please message us on WhatsApp.",
-      };
+      const msg = (jobError?.message || "").toLowerCase();
+      const friendly = msg.includes("fetch failed") || msg.includes("network") || msg.includes("failed to fetch")
+        ? "Couldn't save your request right now. Please try again in a moment or message us on WhatsApp."
+        : "Couldn't save your service request right now. Please try again or message us on WhatsApp.";
+      return { success: false, error: friendly };
     }
 
-    // 8. Step 4: Extract and Save Customer Fixture Photos
     if (createdJobId && photoCount > 0) {
       const photosToSave: { dataUrl: string; name?: string; size?: number; uploadedBy: "customer" }[] = [];
       for (let i = 0; i < photoCount; i++) {
@@ -227,26 +141,21 @@ export async function submitLeadAction(
         const pName = formData.get(`photo_name_${i}`) as string;
         const pSize = parseInt((formData.get(`photo_size_${i}`) as string) || "0", 10);
         if (dataUrl && (dataUrl.startsWith("data:") || dataUrl.startsWith("http"))) {
-          photosToSave.push({
-            dataUrl,
-            name: pName || `photo_${i + 1}.jpg`,
-            size: pSize || undefined,
-            uploadedBy: "customer",
-          });
+          photosToSave.push({ dataUrl, name: pName || `photo_${i + 1}.jpg`, size: pSize || undefined, uploadedBy: "customer" });
         }
       }
-
       if (photosToSave.length > 0) {
-        try {
-          await saveJobPhotos(createdJobId, photosToSave);
-          console.log(`📸 Successfully saved ${photosToSave.length} photo(s) for Ticket #${createdJobId.slice(0, 8)}`);
-        } catch (photoSaveErr: any) {
-          console.warn("Notice: Non-blocking photo save error:", photoSaveErr.message);
-        }
+        try { await saveJobPhotos(createdJobId, photosToSave); } catch (photoSaveErr: any) { console.warn("Notice: Non-blocking photo save error:", photoSaveErr?.message); }
       }
     }
 
-    console.log(`✅ Service Request logged successfully with Ticket ID: ${createdJobId}`);
+    // Best-effort automated WhatsApp confirmation (official Cloud API if configured)
+    try {
+      await sendWhatsAppTemplateOrText({
+        toPhone: phone,
+        body: buildBookingReceivedMessage({ name, jobId: createdJobId, service, societyName, flatNo }),
+      });
+    } catch {}
 
     return {
       success: true,
@@ -255,9 +164,10 @@ export async function submitLeadAction(
     };
   } catch (error: any) {
     console.error("Unexpected error in submitLeadAction:", error);
-    return {
-      success: false,
-      error: error?.message || "An unexpected error occurred while submitting your request. Please try again or reach out on WhatsApp.",
-    };
+    const msg = String(error?.message || "").toLowerCase();
+    const friendly = msg.includes("fetch failed") || msg.includes("network") || msg.includes("failed to fetch") || msg.includes("econn")
+      ? "Couldn't save your request right now. Please try again in a moment or message us on WhatsApp."
+      : "Couldn't save your request right now. Please try again or message us on WhatsApp.";
+    return { success: false, error: friendly };
   }
 }

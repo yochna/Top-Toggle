@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useRef } from "react";
 import { submitLeadAction, SubmitLeadState } from "@/app/actions/submitLead";
@@ -11,7 +11,6 @@ import {
   CheckCircle,
   AlertCircle,
   ShieldCheck,
-  Upload,
   AlertTriangle,
   ExternalLink,
   MessageSquare,
@@ -187,12 +186,16 @@ export function BookingForm() {
     } catch (err) {
       setServerState({
         success: false,
-        error: "Network connection issue. Please check your internet or reach out directly on WhatsApp.",
+        error: "Couldn't save your request right now. Please check your internet and try again, or message us on WhatsApp.",
       });
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const whatsappFallbackUrl = `https://wa.me/${SITE_CONFIG.WHATSAPP_NUMBER.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
+    `Hi Tap & Toggle, I need help booking a ${service} service. Name: ${name || "-"}, Phone: ${phone || "-"}, Society: ${societyName}, Flat: ${flatNo || "-"}, Issue: ${description || "-"}`
+  )}`;
 
   return (
     <section id="booking-form" className="py-16 bg-white">
@@ -214,7 +217,7 @@ export function BookingForm() {
           <div className="mt-4 p-3.5 rounded-2xl bg-brand-teal-50/80 border border-brand-teal-200 text-xs text-brand-teal-950 flex items-start sm:items-center justify-center gap-2.5 text-left sm:text-center shadow-sm">
             <Info className="w-4 h-4 text-brand-teal-700 shrink-0 mt-0.5 sm:mt-0" />
             <span>
-              <strong>Platform Notice:</strong> Tap &amp; Toggle is a professional service facilitation platform that dispatches vetted independent technicians. Physical repair craftsmanship is performed directly by independent trade professionals under platform quality standards.
+              <strong>Platform Notice:</strong> Tap &amp; Toggle connects you with vetted independent technicians. We coordinate estimate, dispatch, and a 7-day workmanship guarantee.
             </span>
           </div>
         </div>
@@ -240,7 +243,7 @@ export function BookingForm() {
               <div className="max-w-md mx-auto p-4 rounded-2xl bg-white/90 border border-brand-teal-200 text-left text-xs text-brand-grey-800 space-y-1.5 shadow-sm">
                 <div className="flex justify-between items-center border-b border-brand-grey-100 pb-1.5">
                   <span className="font-bold text-brand-teal-900">
-                    {submittedData.service === "plumbing" ? "💧 Plumbing Service" : "⚡ Electrical Service"}
+                    {submittedData.service === "plumbing" ? "Plumbing Service" : "Electrical Service"}
                   </span>
                   {serverState.jobId && (
                     <span className="text-[11px] font-mono font-semibold text-brand-grey-500">
@@ -307,9 +310,14 @@ export function BookingForm() {
           >
             {/* Error Banner */}
             {serverState?.error && (
-              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-800 text-xs sm:text-sm">
-                <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-                <span>{serverState.error}</span>
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm space-y-2">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{serverState.error}</span>
+                </div>
+                <a href={whatsappFallbackUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-rose-700 font-semibold underline ml-8">
+                  <MessageSquare className="w-3.5 h-3.5" /> Book via WhatsApp instead
+                </a>
               </div>
             )}
 
@@ -457,7 +465,7 @@ export function BookingForm() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold text-brand-grey-800">
-                  Photos of Fixture / Fault (Optional · Up to 5 photos)
+                  Photos of Fixture / Fault (Optional - Up to 5 photos)
                 </label>
                 <span className="text-[11px] font-semibold text-brand-teal-700 bg-brand-teal-50 px-2 py-0.5 rounded-full border border-brand-teal-200">
                   {photos.length}/5 attached
@@ -600,7 +608,7 @@ export function BookingForm() {
             </button>
 
             <p className="text-center text-xs text-brand-grey-500">
-              Free upfront estimate · 7-day workmanship warranty · Pay after work is done
+              Free upfront estimate • 7-day workmanship warranty • Pay after work is done
             </p>
           </form>
         )}

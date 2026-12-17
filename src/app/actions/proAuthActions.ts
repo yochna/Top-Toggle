@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import {
   createProSession,
@@ -9,6 +9,8 @@ import {
 } from "@/lib/auth/proAuth";
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { Pro } from "@/types/database";
+import { rateLimit, getClientKey } from "@/lib/rateLimit";
+import { headers } from "next/headers";
 
 export interface ProAuthActionResult {
   success: boolean;
@@ -32,7 +34,7 @@ const SEED_PROS: Pro[] = [
     active: true,
     base_rate: 350,
     pin_hash: hashProPin("1234"),
-    vetting_docs_ref: "Aadhaar verified · Police verification on file",
+    vetting_docs_ref: "Aadhaar verified / Police verification on file",
     gate_list_status: "approved",
     health_score: 4.9,
     created_at: new Date().toISOString(),
@@ -60,7 +62,7 @@ const SEED_PROS: Pro[] = [
     active: true,
     base_rate: 300,
     pin_hash: hashProPin("1234"),
-    vetting_docs_ref: "Aadhaar verified · Wireman License #MH-10293",
+    vetting_docs_ref: "Aadhaar verified / Wireman License #MH-10293",
     gate_list_status: "approved",
     health_score: 5.0,
     created_at: new Date().toISOString(),
@@ -74,16 +76,13 @@ const SEED_PROS: Pro[] = [
     active: true,
     base_rate: 300,
     pin_hash: hashProPin("1234"),
-    vetting_docs_ref: "Aadhaar verified · Wireman License #MH-10884",
+    vetting_docs_ref: "Aadhaar verified / Wireman License #MH-10884",
     gate_list_status: "approved",
     health_score: 4.7,
     created_at: new Date().toISOString(),
   },
 ];
 
-/**
- * Normalizes phone numbers to compare uniformly
- */
 function cleanPhone(phone: string): string {
   return phone.replace(/[^0-9]/g, "").slice(-10);
 }
@@ -96,8 +95,15 @@ export async function proLoginAction(
     const rawPhone = (formData.get("phone") as string)?.trim();
     const pin = (formData.get("pin") as string)?.trim();
     const isDemo = formData.get("demo") === "true";
+    const ip = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const rl = rateLimit(getClientKey("pro_login", ip, rawPhone), 10, 15 * 60 * 1000);
+    if (!rl.ok) {
+      return { success: false, error: `Too many login attempts. Try again in ${rl.retryAfterSec} seconds.` };
+    }
+    const allowDemo = process.env.ALLOW_DEMO_LOGIN === "true" || process.env.NODE_ENV !== "production";
 
     if (isDemo) {
+      if (!allowDemo) return { success: false, error: "Demo mode is disabled." };
       let demoPro = SEED_PROS[0];
       try {
         const supabase = getAdminSupabaseClient();
@@ -114,112 +120,67 @@ export async function proLoginAction(
       await createProSession(demoPro);
       return {
         success: true,
-        pro: {
-          id: demoPro.id,
-          name: demoPro.name,
-          phone: demoPro.phone,
-          service: demoPro.service,
-        },
+        pro: { id: demoPro.id, name: demoPro.name, phone: demoPro.phone, service: demoPro.service },
       };
     }
 
     if (!rawPhone || !pin) {
-      return {
-        success: false,
-        error: "Please enter your 10-digit mobile number and PIN.",
-      };
+      return { success: false, error: "Please enter your 10-digit mobile number and PIN." };
     }
 
     const cleanInputPhone = cleanPhone(rawPhone);
     if (cleanInputPhone.length !== 10) {
-      return {
-        success: false,
-        error: "Please enter a valid 10-digit Indian phone number.",
-      };
+      return { success: false, error: "Please enter a valid 10-digit Indian phone number." };
     }
 
     if (pin.length < 4 || pin.length > 6) {
-      return {
-        success: false,
-        error: "Security PIN must be 4 to 6 digits.",
-      };
+      return { success: false, error: "Security PIN must be 4 to 6 digits." };
     }
 
-    // 1. Try finding in Supabase
     let matchedPro: Pro | null = null;
     try {
       const supabase = getAdminSupabaseClient();
-      const { data, error } = await supabase
-        .from("pro")
-        .select("*")
-        .eq("active", true);
-
+      const { data, error } = await supabase.from("pro").select("*").eq("active", true);
       if (!error && data && data.length > 0) {
-        const found = data.find(
-          (p: any) => cleanPhone(p.phone) === cleanInputPhone
-        );
-        if (found) {
-          matchedPro = found as Pro;
-        }
+        const found = data.find((p: any) => cleanPhone(p.phone) === cleanInputPhone);
+        if (found) matchedPro = found as Pro;
       }
     } catch {
       // Database unavailable, fallback to seed
     }
 
-    // 2. Fallback to SEED_PROS if not found in DB
     if (!matchedPro) {
-      matchedPro =
-        SEED_PROS.find((p) => cleanPhone(p.phone) === cleanInputPhone) || null;
+      matchedPro = SEED_PROS.find((p) => cleanPhone(p.phone) === cleanInputPhone) || null;
     }
 
     if (!matchedPro) {
-      return {
-        success: false,
-        error:
-          "Mobile number not recognized. Only verified technicians registered by Tap & Toggle dispatch can log in.",
-      };
+      return { success: false, error: "Mobile number not recognized. Only verified technicians registered by Tap & Toggle dispatch can log in." };
     }
 
     if (!matchedPro.active) {
-      return {
-        success: false,
-        error: "Your technician account is currently inactive. Contact operations dispatch.",
-      };
+      return { success: false, error: "Your technician account is currently inactive. Contact operations dispatch." };
     }
 
-    // 3. Verify PIN
     let pinValid = false;
     if (matchedPro.pin_hash) {
       pinValid = verifyProPin(pin, matchedPro.pin_hash);
     } else {
-      // Default initial PIN for newly onboarded pros without an explicit hash
-      pinValid = pin === "1234";
+      const defaultPin = process.env.DEFAULT_PRO_PIN;
+      pinValid = !!defaultPin && pin === defaultPin;
     }
 
     if (!pinValid) {
-      return {
-        success: false,
-        error: "Incorrect PIN. If you forgot your PIN, please contact operations dispatch.",
-      };
+      return { success: false, error: "Incorrect PIN. If you forgot your PIN, please contact operations dispatch." };
     }
 
-    // 4. Create secure pro session cookie
     await createProSession(matchedPro);
 
     return {
       success: true,
-      pro: {
-        id: matchedPro.id,
-        name: matchedPro.name,
-        phone: matchedPro.phone,
-        service: matchedPro.service,
-      },
+      pro: { id: matchedPro.id, name: matchedPro.name, phone: matchedPro.phone, service: matchedPro.service },
     };
   } catch (err: any) {
-    return {
-      success: false,
-      error: err?.message || "An unexpected error occurred during technician login.",
-    };
+    return { success: false, error: "Couldn't sign in right now. Please try again." };
   }
 }
 
@@ -234,23 +195,13 @@ export async function proSignOutAction(): Promise<{ success: boolean }> {
 
 export async function checkProSessionAction(): Promise<{
   authenticated: boolean;
-  pro?: {
-    id: string;
-    name: string;
-    phone: string;
-    service: string;
-  };
+  pro?: { id: string; name: string; phone: string; service: string };
 }> {
   const res = await verifyProSession();
   if (res.authenticated && res.pro) {
     return {
       authenticated: true,
-      pro: {
-        id: res.pro.proId,
-        name: res.pro.name,
-        phone: res.pro.phone,
-        service: res.pro.service,
-      },
+      pro: { id: res.pro.proId, name: res.pro.name, phone: res.pro.phone, service: res.pro.service },
     };
   }
   return { authenticated: false };

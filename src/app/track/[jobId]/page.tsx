@@ -39,6 +39,8 @@ import {
   cancelCustomerJobAction,
 } from "@/app/actions/trackJob";
 
+import { ReviewPrompt } from "@/components/ReviewPrompt";
+
 const TRACKING_STAGES = [
   { id: 1, label: "Request Logged", desc: "Ticket received by NIBM dispatch" },
   { id: 2, label: "Estimate Ready", desc: "Upfront price agreed" },
@@ -780,6 +782,10 @@ export default function CustomerTrackingPage() {
                     <MessageSquare className="w-3.5 h-3.5" />
                     <span>Claim Free Warranty Revisit</span>
                   </a>
+                </div>
+
+                <div className="pt-3 border-t border-emerald-200">
+                  <ReviewPrompt jobId={ticket.id} societyName={ticket.society_name} service={ticket.service} />
                 </div>
               </div>
             )}

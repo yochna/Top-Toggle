@@ -3,29 +3,20 @@ import { Database } from "@/types/database";
 
 /**
  * Server-only Supabase client for Server Actions and backend workflows.
- * 
- * Non-negotiable safety rules:
- * 1. This client must NEVER be exported to or executed from client-side bundles.
- * 2. Secrets must only reside in process.env / .env.local.
+ *
+ * Safety rules:
+ * 1. Never import/use this in client components.
+ * 2. Keep secrets in environment variables only (.env.local / hosting dashboard).
  */
 export function getAdminSupabaseClient() {
-  const supabaseUrl = (
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_TAP_AND_TOGGLE_SUPABASE_URL ||
-    process.env.TAP_AND_TOGGLE_SUPABASE_URL ||
-    ""
-  ).trim();
+  const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
 
+  // Prefer service role key on the server. Fall back to anon only for local/dev
+  // setups where RLS allows the required operations (not recommended for production).
   const serviceRoleKey = (
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.TAP_AND_TOGGLE_SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.TAP_AND_TOGGLE_SUPABASE_SECRET_KEY ||
     process.env.SUPABASE_SECRET_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.ANON_KEY ||
-    process.env.TAP_AND_TOGGLE_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_TAP_AND_TOGGLE_SUPABASE_PUBLISHABLE_KEY ||
     ""
   ).trim();
 
@@ -38,7 +29,7 @@ export function getAdminSupabaseClient() {
     serviceRoleKey.includes("placeholder")
   ) {
     throw new Error(
-      "Missing or default Supabase environment variables: Ensure NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are defined in .env.local or Vercel Settings"
+      "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local (fresh project)."
     );
   }
 
