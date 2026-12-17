@@ -168,12 +168,12 @@
 ### Step 14: Combined P0 + P1 QA & Vercel Deployment
 - [x] Verify complete build (`next build`) across customer and admin routes (10/10 routes passing with 0 errors)
 - [x] Initialize local git repository, stage 43 files with strict secrets isolation, and commit on `main` branch
-- [x] Configure GitHub remote origin: `https://github.com/AbuAnsari-06/tap-and-toggle.git`
-- [x] Push codebase to GitHub repository: `https://github.com/AbuAnsari-06/tap-and-toggle` (Pushed main branch with 43 files)
+- [x] Configure GitHub remote origin: `https://github.com/yochna/Top-Toggle.git`
+- [x] Push codebase to GitHub repository: `https://github.com/yochna/Top-Toggle` (Pushed main branch with 43 files)
 - [x] Verified Supabase Project URL: `https://kjkompmzvljmnwxdsdlj.supabase.co` (HTTP 401 active PostgREST handshake verified)
 - [x] Provide anon key and service_role key to Vercel and local `.env.local`
 - [x] Import repository to Vercel and configure environment variables
-- [x] Verified Live Vercel Production URL `https://tap-and-toggle.vercel.app/` (HTTP 200 OK)
+- [x] Verified Live Vercel Production URL `(old Vercel URL - do not use)` (HTTP 200 OK)
 - [x] End-to-end live QA verification completed across customer and admin workflows
 
 ---

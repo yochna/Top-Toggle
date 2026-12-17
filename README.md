@@ -72,8 +72,8 @@
 
 ### 1. Clone & Install Dependencies
 ```bash
-git clone https://github.com/AbuAnsari-06/tap-and-toggle.git
-cd tap-and-toggle
+git clone https://github.com/yochna/Top-Toggle.git
+cd Top-Toggle
 npm install
 ```
 
