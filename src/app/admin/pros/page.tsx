@@ -50,6 +50,7 @@ export default function AdminProsPage() {
   const [newPinValue, setNewPinValue] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
   const [resetSuccess, setResetSuccess] = useState(false);
+  const [copiedPin, setCopiedPin] = useState(false);
 const loadPros = async () => {
     setLoading(true);
     const res = await fetchAdminProsAction();
@@ -360,9 +361,38 @@ const loadPros = async () => {
             </p>
 
             {resetSuccess ? (
-              <div className="p-3.5 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-300 text-xs font-bold flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>PIN updated successfully! Inform technician.</span>
+              <div className="space-y-3">
+                <div className="p-3.5 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-300 text-xs font-bold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <span>PIN updated. Share it with the technician directly (no SMS needed).</span>
+                </div>
+                <div className="p-3 rounded-xl bg-brand-grey-800 border border-brand-grey-700 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-brand-grey-400 font-bold">New PIN</div>
+                    <div className="text-xl font-mono font-black text-white tracking-widest">{newPinValue}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(newPinValue);
+                        setCopiedPin(true);
+                        setTimeout(() => setCopiedPin(false), 1500);
+                      } catch {}
+                    }}
+                    className="px-3 py-2 rounded-lg bg-brand-grey-700 hover:bg-brand-grey-600 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    {copiedPin ? "Copied" : "Copy PIN"}
+                  </button>
+                </div>
+                <p className="text-[11px] text-brand-grey-400">Tell the technician to log in with their registered number and this PIN.</p>
+                <button
+                  type="button"
+                  onClick={() => { setResetPinPro(null); setCopiedPin(false); }}
+                  className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs cursor-pointer"
+                >
+                  Done
+                </button>
               </div>
             ) : (
               <form
@@ -374,7 +404,6 @@ const loadPros = async () => {
                   setResetLoading(false);
                   if (res.success) {
                     setResetSuccess(true);
-                    setTimeout(() => setResetPinPro(null), 1500);
                   }
                 }}
                 className="space-y-4"
