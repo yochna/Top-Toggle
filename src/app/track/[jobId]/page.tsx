@@ -26,6 +26,8 @@ import {
   ThumbsUp,
   CreditCard,
   FileText,
+  MessageSquare,
+  KeyRound,
   Image as ImageIcon,
   Maximize2,
   X,
@@ -88,7 +90,7 @@ export default function CustomerTrackingPage() {
     setActionMessage(null);
     const res = await approveCustomerEstimateAction(ticket.id);
     if (res.success) {
-      setActionMessage(res.message || "Estimate approved! Dispatching technician.");
+      setActionMessage(res.message || "Estimate approved! We’re matching you with a technician.");
       await loadTicket();
     } else {
       setActionMessage(res.error || "Couldn't approve the estimate right now.");
@@ -130,7 +132,18 @@ export default function CustomerTrackingPage() {
     }
   };
 
-  const currentStage = ticket ? getStepIndex(ticket.status) + 1 : 1;return (
+  const currentStage = ticket ? getStepIndex(ticket.status) + 1 : 1;
+  const platformFeeAmount = Number(ticket?.platform_fee?.amount || 0);
+  const calculatedBill =
+    (Number(ticket?.estimate_amount) || 0) +
+    (Number(ticket?.parts_amount) || 0) +
+    (Number(ticket?.handling_fee) || 0) +
+    platformFeeAmount;
+  const billTotal = Number(ticket?.final_amount) || calculatedBill;
+  const showCompletionPin =
+    !!ticket?.completion_pin && getStepIndex(ticket.status) >= 4;
+
+  return (
     <div className="min-h-screen bg-brand-grey-50 py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto space-y-6">
         {/* Navigation & Action Bar */}
@@ -270,7 +283,7 @@ export default function CustomerTrackingPage() {
                     </span>
                   </div>
                   <p className="text-xs text-brand-grey-700 leading-relaxed">
-                    Our dispatch team has assessed your request. Approve the quote below to dispatch the nearest verified pro immediately.
+                    Our dispatch team has assessed your request. Approve the quote below and we’ll offer it to the highest-rated available technician.
                   </p>
                   <div className="flex flex-col sm:flex-row items-center gap-3 pt-1">
                     <button
@@ -415,6 +428,57 @@ export default function CustomerTrackingPage() {
               </div>
             </div>
 
+            {/* Waiting for acceptance */}
+            {!ticket.pro && getStepIndex(ticket.status) >= 0 && getStepIndex(ticket.status) <= 1 && (
+              <div className="p-5 rounded-2xl bg-brand-teal-50 border border-brand-teal-200 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-5 h-5 text-brand-teal-700" />
+                  <span className="text-sm font-extrabold text-brand-teal-950">
+                    Your request is with the technicians
+                  </span>
+                </div>
+                <p className="text-xs text-brand-teal-900 leading-relaxed">
+                  We offer each matching request to the highest-rated available technician first, for 5 minutes each. As soon as one accepts, their name and call button appear here automatically.
+                </p>
+                <p className="text-[11px] text-brand-teal-800 font-semibold">
+                  Once accepted, a non-refundable ₹50 platform booking fee applies (₹30 technician / ₹20 Tap &amp; Toggle).
+                </p>
+              </div>
+            )}
+
+            {/* In-app messages keep the customer in the loop even without SMS setup */}
+            {ticket.notifications && ticket.notifications.length > 0 && (
+              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-brand-grey-200 shadow-sm space-y-4">
+                <h3 className="text-sm font-extrabold text-brand-grey-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <MessageSquare className="w-4 h-4 text-brand-teal-700" />
+                  <span>Messages</span>
+                </h3>
+                <div className="space-y-2.5">
+                  {ticket.notifications.map((note) => (
+                    <div
+                      key={note.id}
+                      className="p-3.5 rounded-2xl bg-brand-grey-50 border border-brand-grey-200 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-xs font-extrabold text-brand-grey-900">
+                          {note.title}
+                        </span>
+                        <span className="text-[10px] text-brand-grey-500 shrink-0">
+                          {new Date(note.created_at).toLocaleString([], {
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                      <p className="text-xs text-brand-grey-700 leading-relaxed">{note.body}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Assigned Technician Card (If Pro is assigned) */}
             {ticket.pro && (
               <div className="bg-white rounded-3xl p-6 sm:p-7 border border-brand-grey-200 shadow-sm space-y-4">
@@ -468,6 +532,24 @@ export default function CustomerTrackingPage() {
               </div>
             )}
 
+            {/* Non-refundable platform booking fee */}
+            {ticket.platform_fee && (
+              <div className="bg-white rounded-3xl p-5 sm:p-6 border border-amber-200 shadow-sm space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-sm font-extrabold text-brand-grey-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-amber-600" />
+                    <span>Platform Booking Fee</span>
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold uppercase">
+                    {ticket.platform_fee.status === "paid" ? "Paid" : "Non-refundable"}
+                  </span>
+                </div>
+                <p className="text-xs text-brand-grey-700 leading-relaxed">
+                  ₹{ticket.platform_fee.amount} applies because a technician accepted your request. It is split as ₹{ticket.platform_fee.pro_amount} to the technician and ₹{ticket.platform_fee.platform_amount} to Tap &amp; Toggle. If you cancel after acceptance, this fee is not refundable.
+                </p>
+              </div>
+            )}
+
             {/* Transparent Bill Breakdown */}
             {(ticket.estimate_amount || ticket.final_amount) && (
               <div className="bg-white rounded-3xl p-6 sm:p-7 border border-brand-grey-200 shadow-sm space-y-4">
@@ -501,6 +583,14 @@ export default function CustomerTrackingPage() {
                       </span>
                     </div>
                   ) : null}
+                  {platformFeeAmount > 0 && (
+                    <div className="flex justify-between py-1.5">
+                      <span className="text-brand-grey-600">
+                        Platform Booking Fee (non-refundable)
+                      </span>
+                      <span className="font-bold text-amber-700">₹{platformFeeAmount}</span>
+                    </div>
+                  )}
 
                   {/* Itemized Parts List with Receipt Photos */}
                   {ticket.expenses && ticket.expenses.length > 0 && (
@@ -540,17 +630,44 @@ export default function CustomerTrackingPage() {
                   <div className="flex justify-between pt-3 text-sm">
                     <span className="font-extrabold text-brand-grey-900">Total Accountable Bill</span>
                     <span className="font-black text-emerald-700 text-base">
-                      ₹
-                      {ticket.final_amount ||
-                        (ticket.estimate_amount || 0) +
-                          (ticket.parts_amount || 0) +
-                          (ticket.handling_fee || 0)}
+                      ₹{billTotal}
                     </span>
                   </div>
                 </div>
 
                 <p className="text-[11px] text-brand-grey-500 italic">
                   One accountable bill. Pay only after work is completed and inspected.
+                </p>
+              </div>
+            )}
+
+            {/* Completion PIN is revealed to the customer only after work is done */}
+            {showCompletionPin && (
+              <div className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-emerald-300 shadow-md space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                    <KeyRound className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-extrabold text-brand-grey-950">
+                      Your Completion PIN
+                    </h3>
+                    <p className="text-xs text-brand-grey-600">
+                      Share this with your technician after inspecting the work.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-brand-grey-950 text-white">
+                  <span className="font-mono text-3xl font-black tracking-[0.45em]">
+                    {ticket.completion_pin}
+                  </span>
+                </div>
+
+                <p className="text-xs text-brand-grey-700 leading-relaxed">
+                  {ticket.completion_pin_confirmed
+                    ? "Confirmed. Your technician can now collect final payment."
+                    : "The technician enters this PIN to confirm the repair is complete before final settlement."}
                 </p>
               </div>
             )}
@@ -573,23 +690,14 @@ export default function CustomerTrackingPage() {
                     </div>
                   </div>
                   <span className="text-2xl font-black text-emerald-400">
-                    ₹
-                    {ticket.final_amount ||
-                      (ticket.estimate_amount || 0) +
-                        (ticket.parts_amount || 0) +
-                        (ticket.handling_fee || 0)}
+                    ₹{billTotal}
                   </span>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center gap-3">
                   {/* UPI Deep Link for Mobile Devices */}
                   <a
-                    href={`upi://pay?pa=tapandtoggle@okhdfcbank&pn=Tap%26Toggle&am=${
-                      ticket.final_amount ||
-                      (ticket.estimate_amount || 0) +
-                        (ticket.parts_amount || 0) +
-                        (ticket.handling_fee || 0)
-                    }&tn=TT_${ticket.id.slice(0, 8)}&cu=INR`}
+                    href={`upi://pay?pa=tapandtoggle@okhdfcbank&pn=Tap%26Toggle&am=${billTotal}&tn=TT_${ticket.id.slice(0, 8)}&cu=INR`}
                     className="w-full sm:w-auto flex-1 py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-brand-grey-950 font-black text-xs transition flex items-center justify-center gap-2 shadow-lg cursor-pointer"
                   >
                     <Zap className="w-4 h-4 fill-brand-grey-950" />

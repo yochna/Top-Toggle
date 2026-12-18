@@ -28,6 +28,7 @@ export interface DoorstepPaymentModalProps {
   estimateAmount: number;
   partsAmount: number;
   handlingFee: number;
+  platformFeeAmount?: number;
   onClose: () => void;
   recordPayment?: (input: RecordPaymentInput) => Promise<{
     success: boolean;
@@ -56,6 +57,7 @@ export function DoorstepPaymentModal({
   estimateAmount,
   partsAmount,
   handlingFee,
+  platformFeeAmount = 0,
   onClose,
   recordPayment = recordPaymentAction,
   isProMode = false,
@@ -73,7 +75,8 @@ export function DoorstepPaymentModal({
   const [smsNotice, setSmsNotice] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
-  const totalBill = Number(labor) + Number(parts) + Number(handling);
+  const platformFee = Number(platformFeeAmount) || 0;
+  const totalBill = Number(labor) + Number(parts) + Number(handling) + platformFee;
   const upiId = SITE_CONFIG.payments.upiId;
   const merchantName = SITE_CONFIG.payments.merchantName;
 
@@ -99,7 +102,7 @@ BILL BREAKDOWN:
 • Labor Charges: ₹${labor}
 • Parts (at actual cost): ₹${parts}
 • Procurement Handling: ₹${handling}
-━━━━━━━━━━━━━━━━━━━━━━━━━━
+${platformFee > 0 ? `• Platform Booking Fee (non-refundable): ₹${platformFee}\n` : ""}━━━━━━━━━━━━━━━━━━━━━━━━━━
 TOTAL PAYABLE: ₹${totalBill}
 
 Pay via UPI ID: ${upiId}
@@ -133,6 +136,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
       estimate_amount: labor,
       parts_amount: parts,
       handling_fee: handling,
+      platform_fee_amount: platformFee,
     });
 
     if (res.success && res.invoiceNo) {
@@ -253,6 +257,12 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                   />
                 </div>
               </div>
+
+              {platformFee > 0 && (
+                <p className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-200 leading-relaxed">
+                  Platform booking fee ₹{platformFee} is non-refundable once a technician accepts: ₹30 to the technician, ₹20 to Tap &amp; Toggle.
+                </p>
+              )}
 
               <div className="pt-2 border-t border-brand-grey-700 flex items-center justify-between text-xs">
                 <span className="text-brand-grey-300 font-semibold">Total Bill:</span>

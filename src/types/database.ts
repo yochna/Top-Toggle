@@ -57,6 +57,7 @@ export interface Pro {
   service: ServiceType;
   photo?: string | null;
   active: boolean;
+  accepting_requests?: boolean;
   base_rate: number;
   pin_hash?: string | null;
   pin_updated_at?: string | null;
@@ -133,7 +134,32 @@ export interface Job {
   final_amount?: number | null;
   parts_amount?: number | null;
   handling_fee?: number | null;
+  completion_pin_confirmed?: boolean;
   created_at: string;
+}
+
+export interface JobNotification {
+  id: string;
+  job_id: string;
+  recipient_role: "customer" | "pro";
+  recipient_id: string;
+  title: string;
+  body: string;
+  href?: string | null;
+  read_at?: string | null;
+  created_at: string;
+}
+
+export interface PlatformFee {
+  id: string;
+  job_id: string;
+  pro_id?: string | null;
+  amount: number;
+  pro_amount: number;
+  platform_amount: number;
+  status: "recorded" | "paid" | "waived";
+  created_at: string;
+  paid_at?: string | null;
 }
 
 export interface Payment {

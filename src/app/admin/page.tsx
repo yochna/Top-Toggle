@@ -45,6 +45,7 @@ import {
   resolveOperatorStatus,
   stepProgressLabel,
 } from "@/lib/jobs/workflow";
+import { PLATFORM_FEE } from "@/lib/jobs/fees";
 import { DoorstepPaymentModal } from "@/components/admin/DoorstepPaymentModal";
 
 export default function AdminDashboardPage() {
@@ -913,6 +914,7 @@ export default function AdminDashboardPage() {
           estimateAmount={paymentJob.estimate_amount || 0}
           partsAmount={paymentJob.parts_amount || 0}
           handlingFee={paymentJob.handling_fee || 30}
+          platformFeeAmount={paymentJob.pro_id ? PLATFORM_FEE : 0}
           onClose={() => setPaymentJob(null)}
           onPaymentSuccess={(invoiceNo, financials) => {
             setJobs((prev) =>

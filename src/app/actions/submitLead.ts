@@ -6,7 +6,7 @@ import { ServiceType } from "@/types/database";
 import { saveJobPhotos } from "@/lib/storage/jobPhotos";
 import { rateLimit, getClientKey } from "@/lib/rateLimit";
 import { headers } from "next/headers";
-import { sendSms } from "@/lib/sms";
+import { createJobNotification, ensureActiveOffer, PLATFORM_FEE } from "@/lib/jobs/dispatch";
 
 export interface SubmitLeadState {
   success: boolean;
@@ -156,19 +156,34 @@ export async function submitLeadAction(
       }
     }
 
-    // Best-effort automated SMS confirmation (if configured)
-    try {
-      const shortId = String(createdJobId).slice(0, 8);
-      const trackUrl = `${(process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://top-toggle.vercel.app").replace(/\/+$/, "")}/track/${createdJobId}`;
-      await sendSms({
-        toPhone: phone,
-        body: `Hi ${name}, your Tap & Toggle ${service} request (#${shortId}) for ${societyName || "your area"}${flatNo ? `, ${flatNo}` : ""} was received. We'll share a free estimate shortly. Track: ${trackUrl}`,
+    // Customer confirmation: in-app first, SMS only when Twilio is configured.
+    const shortId = String(createdJobId).slice(0, 8);
+    const trackUrl = `${(process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://top-toggle.vercel.app").replace(/\/+$/, "")}/track/${createdJobId}`;
+    const requestNotice = `Your ${service} request #${shortId} has been made. Please wait for the technician to accept it. We offer it to the highest-rated available technician first, for 5 minutes each, and you'll be notified as soon as one accepts.`;
+
+    if (customerId) {
+      await createJobNotification(supabase, {
+        jobId: createdJobId,
+        recipientRole: "customer",
+        recipientId: customerId,
+        title: "Request received — finding your technician",
+        body: requestNotice,
+        href: `/track/${createdJobId}`,
+        smsPhone: phone,
+        smsBody: `Hi ${name}, ${requestNotice} Track: ${trackUrl}`,
       });
-    } catch {}
+    }
+
+    // Offer immediately to the top-rated active technician (5-minute window).
+    try {
+      await ensureActiveOffer(supabase, createdJobId);
+    } catch (offerError: any) {
+      console.warn("Notice: initial offer warning:", offerError?.message || offerError);
+    }
 
     return {
       success: true,
-      message: `Thank you, ${name}! Your request has been logged. Our dispatch team will reach out at +91 ${phone} with your free estimate.`,
+      message: `Thank you, ${name}! Your request has been made. We’re offering it to our highest-rated available technicians; you’ll be notified the moment one accepts. A non-refundable ₹${PLATFORM_FEE} platform fee applies after acceptance.`,
       jobId: createdJobId,
     };
   } catch (error: any) {

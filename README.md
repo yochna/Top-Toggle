@@ -92,6 +92,9 @@ Run the SQL migration scripts in your Supabase SQL Editor:
 1. `supabase/migrations/20261001000000_p0_init.sql` (Tables, initial RLS, launch societies)
 2. `supabase/migrations/20261003000000_p1_ops.sql` (Pro bench, financials, payments)
 3. `supabase/migrations/20261004000000_fix_rls_lead_submission.sql` (Public RLS lead policies)
+4. `supabase/migrations/20261005000000_phase1_pro_portal_expenses.sql` (Technician portal expenses)
+5. `supabase/migrations/20261006000000_customer_fixture_photos.sql` (Customer fixture photos)
+6. `supabase/migrations/20261218000000_rating_dispatch_flow.sql` (5-minute rating offers, in-app messages, completion PIN, ₹50 platform fee split)
 
 ### 4. Run Development Server
 ```bash

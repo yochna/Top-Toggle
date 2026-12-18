@@ -29,12 +29,16 @@ import {
   fetchProJobDetailAction,
   updateProJobStatusAction,
   deleteJobExpenseAction,
+  claimProJobAction,
+  declineProOfferAction,
+  confirmCompletionPinAction,
   ProJobWithDetails,
 } from "@/app/actions/proJobActions";
 import { ExpenseModal } from "@/components/pro/ExpenseModal";
 import { IssueModal } from "@/components/pro/IssueModal";
 import { DoorstepPaymentModal } from "@/components/admin/DoorstepPaymentModal";
 import { recordProPaymentAction } from "@/app/actions/paymentActions";
+import { PLATFORM_FEE } from "@/lib/jobs/fees";
 import { JobStatus, JobExpense, JobIssue } from "@/types/database";
 import {
   JOB_STEPS,
@@ -60,6 +64,8 @@ export default function ProJobExecutionPage() {
   const [showIssueModal, setShowIssueModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
+  const [completionPin, setCompletionPin] = useState("");
+  const [pinLoading, setPinLoading] = useState(false);
 
   const loadJob = async () => {
     if (!jobId) return;
@@ -89,6 +95,36 @@ export default function ProJobExecutionPage() {
       setActionError(res.error || "Couldn't update the job stage. Please try again.");
     }
     setStatusLoading(false);
+  };
+
+  const handleOfferAction = async (accept: boolean) => {
+    if (!job) return;
+    setStatusLoading(true);
+    setActionError(null);
+    const res = accept
+      ? await claimProJobAction(job.id)
+      : await declineProOfferAction(job.id);
+    if (res.success) {
+      if (accept) await loadJob();
+      else router.push("/pro");
+    } else {
+      setActionError(res.error || "Could not update this request. Please try again.");
+    }
+    setStatusLoading(false);
+  };
+
+  const handleConfirmPin = async () => {
+    if (!job) return;
+    setPinLoading(true);
+    setActionError(null);
+    const res = await confirmCompletionPinAction(job.id, completionPin);
+    if (res.success) {
+      setJob({ ...job, completion_pin_confirmed: true });
+      setCompletionPin("");
+    } else {
+      setActionError(res.error || "Could not confirm the PIN. Please try again.");
+    }
+    setPinLoading(false);
   };
 
   const handleDeleteExpense = async (expenseId: string) => {
@@ -134,10 +170,86 @@ export default function ProJobExecutionPage() {
     );
   }
 
+  if (!job.pro_id && job.offer) {
+    const secondsLeft = Math.max(
+      0,
+      Math.ceil((new Date(job.offer.expires_at).getTime() - Date.now()) / 1000)
+    );
+    return (
+      <div className="max-w-3xl mx-auto space-y-5">
+        <Link
+          href="/pro"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-grey-400 hover:text-white transition"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to requests</span>
+        </Link>
+
+        {actionError && (
+          <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+            {actionError}
+          </div>
+        )}
+
+        <div className="p-6 sm:p-8 rounded-3xl bg-brand-grey-900 border-2 border-amber-500/60 space-y-5 shadow-xl shadow-amber-500/10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-black uppercase tracking-wider">
+                Offered to you
+              </span>
+              <h1 className="text-xl font-black text-white mt-2">
+                {job.service === "plumbing" ? "Plumbing" : "Electrical"} request #{job.id.slice(0, 8)}
+              </h1>
+            </div>
+            <span className="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5">
+              <Clock className="w-4 h-4" />
+              {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")} left
+            </span>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-brand-grey-950 border border-brand-grey-800 space-y-2 text-xs">
+            <div className="flex items-center gap-2 text-brand-grey-300">
+              <MapPin className="w-4 h-4 text-amber-400" />
+              <span>{job.society?.name || "Society"}</span>
+            </div>
+            <p className="text-brand-grey-200 leading-relaxed">{job.description}</p>
+            {job.is_emergency && (
+              <span className="inline-flex items-center gap-1.5 text-rose-300 font-bold">
+                <AlertTriangle className="w-3.5 h-3.5" /> Emergency request
+              </span>
+            )}
+          </div>
+
+          <p className="text-[11px] text-brand-grey-400 leading-relaxed">
+            Customer phone and exact address unlock only after you accept. Accepting adds a non-refundable ₹{PLATFORM_FEE} platform fee — ₹30 is credited to you and ₹20 stays with Tap &amp; Toggle.
+          </p>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              onClick={() => handleOfferAction(true)}
+              disabled={statusLoading || secondsLeft === 0}
+              className="py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm transition cursor-pointer disabled:opacity-50"
+            >
+              {statusLoading ? "Accepting..." : "Accept request"}
+            </button>
+            <button
+              onClick={() => handleOfferAction(false)}
+              disabled={statusLoading || secondsLeft === 0}
+              className="py-3.5 rounded-2xl bg-brand-grey-800 hover:bg-brand-grey-700 border border-brand-grey-700 text-brand-grey-300 font-bold text-sm transition cursor-pointer disabled:opacity-50"
+            >
+              Pass to next pro
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const laborCost = Number(job.estimate_amount) || 250;
   const partsCost = Number(job.parts_amount) || 0;
   const handlingCost = Number(job.handling_fee) || 30;
-  const totalBill = Number(job.final_amount) || laborCost + partsCost + handlingCost;
+  const totalBill =
+    Number(job.final_amount) || laborCost + partsCost + handlingCost + PLATFORM_FEE;
 
   const nextProStatus =
     allowedProStatuses(job.status).find(
@@ -384,6 +496,47 @@ export default function ProJobExecutionPage() {
         </div>
       </div>
 
+      {/* Completion PIN confirmation — customer sees the PIN on their tracker after Done */}
+      {getStepIndex(job.status) === 4 && (
+        <div className="p-5 rounded-3xl bg-brand-grey-900 border border-brand-grey-800 space-y-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <span className="text-xs font-bold text-white uppercase tracking-wider">
+              Customer Completion PIN
+            </span>
+          </div>
+
+          {job.completion_pin_confirmed ? (
+            <p className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-300 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" />
+              Customer confirmed the work is complete. You can collect final payment now.
+            </p>
+          ) : (
+            <>
+              <p className="text-xs text-brand-grey-400">
+                Ask the customer for the 4-digit PIN shown on their tracking page, then enter it below to unlock final settlement.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  value={completionPin}
+                  onChange={(e) => setCompletionPin(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))}
+                  inputMode="numeric"
+                  placeholder="4-digit PIN"
+                  className="flex-1 px-4 py-3 rounded-xl bg-brand-grey-950 border border-brand-grey-700 text-white text-sm font-mono tracking-widest"
+                />
+                <button
+                  onClick={handleConfirmPin}
+                  disabled={pinLoading || completionPin.length !== 4}
+                  className="px-5 py-3 rounded-xl bg-brand-teal-600 hover:bg-brand-teal-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                >
+                  {pinLoading ? "Confirming..." : "Confirm completion"}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* Spare Parts & Expenses Section */}
       <div className="p-5 rounded-3xl bg-brand-grey-900 border border-brand-grey-800 space-y-4">
         <div className="flex items-center justify-between">
@@ -522,6 +675,14 @@ export default function ProJobExecutionPage() {
             <span className="font-semibold text-brand-grey-300">₹{handlingCost}</span>
           </div>
 
+          <div className="flex justify-between text-brand-grey-300">
+            <span>Platform Booking Fee (non-refundable):</span>
+            <span className="font-semibold text-amber-400">₹{PLATFORM_FEE}</span>
+          </div>
+          <p className="text-[10px] text-brand-grey-500">
+            ₹30 credited to you · ₹20 kept by Tap &amp; Toggle
+          </p>
+
           <div className="pt-2 border-t border-brand-grey-800 flex justify-between items-center text-sm font-black">
             <span className="text-white">Amount to Collect:</span>
             <span className="text-xl text-emerald-400">₹{totalBill}</span>
@@ -531,10 +692,15 @@ export default function ProJobExecutionPage() {
         {/* Collect Payment CTA */}
         <button
           onClick={() => setShowPaymentModal(true)}
-          className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm shadow-xl shadow-emerald-500/20 transition flex items-center justify-center gap-2 cursor-pointer"
+          disabled={!job.completion_pin_confirmed}
+          className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm shadow-xl shadow-emerald-500/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
         >
           <QrCode className="w-5 h-5" />
-          <span>Present Doorstep UPI QR to Resident</span>
+          <span>
+            {job.completion_pin_confirmed
+              ? "Present Doorstep UPI QR to Resident"
+              : "Confirm customer PIN to enable payment"}
+          </span>
         </button>
       </div>
 
@@ -583,6 +749,7 @@ export default function ProJobExecutionPage() {
           estimateAmount={laborCost}
           partsAmount={partsCost}
           handlingFee={handlingCost}
+          platformFeeAmount={PLATFORM_FEE}
           recordPayment={recordProPaymentAction}
           isProMode
           onClose={() => setShowPaymentModal(false)}

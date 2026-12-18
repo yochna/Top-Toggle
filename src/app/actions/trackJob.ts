@@ -1,9 +1,10 @@
 "use server";
 
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
-import { JobStatus, ServiceType, JobPhoto } from "@/types/database";
+import { JobStatus, ServiceType, JobPhoto, JobNotification, PlatformFee } from "@/types/database";
 import { getJobPhotos } from "@/lib/storage/jobPhotos";
-import { isCancellable } from "@/lib/jobs/workflow";
+import { isCancellable, getStepIndex } from "@/lib/jobs/workflow";
+import { ensureActiveOffer, getCompletionPin, PLATFORM_FEE } from "@/lib/jobs/dispatch";
 
 export interface CustomerTrackingData {
   id: string;
@@ -35,6 +36,10 @@ export interface CustomerTrackingData {
     health_score?: number | null;
     gate_list_status?: string | null;
   } | null;
+  notifications?: JobNotification[];
+  platform_fee?: PlatformFee | null;
+  completion_pin?: string | null;
+  completion_pin_confirmed?: boolean;
 }
 
 export async function fetchCustomerTrackingAction(
@@ -42,6 +47,13 @@ export async function fetchCustomerTrackingAction(
 ): Promise<{ success: boolean; data?: CustomerTrackingData; error?: string }> {
   try {
     const supabase = getAdminSupabaseClient();
+
+    // Customer tracking also advances the queue if a technician's window expired.
+    try {
+      await ensureActiveOffer(supabase, jobId);
+    } catch {
+      // Tracking still works even if dispatch is not configured.
+    }
 
     const { data: job, error } = await supabase
       .from("job")
@@ -56,8 +68,10 @@ export async function fetchCustomerTrackingAction(
         final_amount,
         parts_amount,
         handling_fee,
+        completion_pin_confirmed,
         created_at,
         customer:customer_id (
+          id,
           flat_no,
           society:society_id (
             name
@@ -104,13 +118,47 @@ export async function fetchCustomerTrackingAction(
       // Ignored if table empty
     }
 
+    let notificationsList: JobNotification[] = [];
+    try {
+      const { data } = await (supabase.from("job_notification") as any)
+        .select("*")
+        .eq("job_id", jobId)
+        .eq("recipient_role", "customer")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (data) notificationsList = data as JobNotification[];
+    } catch {
+      // Messages are optional until the dispatch migration is applied.
+    }
+
+    let platformFee: PlatformFee | null = null;
+    try {
+      const { data } = await (supabase.from("platform_fee") as any)
+        .select("*")
+        .eq("job_id", jobId)
+        .maybeSingle();
+      platformFee = (data as PlatformFee) || null;
+    } catch {
+      // Fee ledger is optional until the dispatch migration is applied.
+    }
+
+    const status = jobData.status as JobStatus;
+    let completionPin: string | null = null;
+    if (getStepIndex(status) >= 4 && jobData.pro_id) {
+      try {
+        completionPin = getCompletionPin(jobId);
+      } catch {
+        completionPin = null;
+      }
+    }
+
     const jobPhotos = await getJobPhotos(jobId);
 
     return {
       success: true,
       data: {
         id: jobData.id,
-        status: jobData.status as JobStatus,
+        status,
         service: jobData.service as ServiceType,
         description: jobData.description,
         is_emergency: jobData.is_emergency ?? false,
@@ -124,6 +172,10 @@ export async function fetchCustomerTrackingAction(
         handling_fee: jobData.handling_fee,
         photos: jobPhotos,
         expenses: expensesList,
+        notifications: notificationsList,
+        platform_fee: platformFee,
+        completion_pin: completionPin,
+        completion_pin_confirmed: !!jobData.completion_pin_confirmed,
         pro: pro
           ? {
               name: pro.name,
@@ -170,7 +222,7 @@ export async function approveCustomerEstimateAction(
 
     return {
       success: true,
-      message: "Estimate approved! Dispatching the nearest vetted pro to your society.",
+      message: "Estimate approved! We’re matching you with the highest-rated available technician.",
     };
   } catch (err: any) {
     return {
@@ -198,6 +250,17 @@ export async function cancelCustomerJobAction(
       return { success: false, error: "This request can no longer be cancelled." };
     }
 
+    let hasFee = false;
+    try {
+      const { data: fee } = await (supabase.from("platform_fee") as any)
+        .select("id")
+        .eq("job_id", jobId)
+        .maybeSingle();
+      hasFee = !!fee;
+    } catch {
+      hasFee = false;
+    }
+
     const { error } = await (supabase.from("job") as any)
       .update({
         status: "Cancelled",
@@ -211,7 +274,9 @@ export async function cancelCustomerJobAction(
 
     return {
       success: true,
-      message: "Your service request has been cancelled.",
+      message: hasFee
+        ? `Request cancelled. The ₹${PLATFORM_FEE} platform booking fee is non-refundable once a technician has accepted.`
+        : "Your service request has been cancelled.",
     };
   } catch (err: any) {
     return {

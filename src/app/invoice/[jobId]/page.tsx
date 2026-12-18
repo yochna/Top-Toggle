@@ -67,7 +67,10 @@ export default function InvoicePage() {
   const laborCost = Number(ticket.estimate_amount) || 250;
   const partsCost = Number(ticket.parts_amount) || 0;
   const handlingCost = Number(ticket.handling_fee) || 30;
-  const totalAmount = Number(ticket.final_amount) || laborCost + partsCost + handlingCost;
+  const platformFeeAmount = Number(ticket.platform_fee?.amount || 0);
+  const totalAmount =
+    Number(ticket.final_amount) ||
+    laborCost + partsCost + handlingCost + platformFeeAmount;
 
   return (
     <div className="min-h-screen bg-brand-grey-100 py-8 px-4 sm:px-6 print:p-0 print:bg-white text-brand-grey-900">
@@ -203,6 +206,20 @@ export default function InvoicePage() {
                   </td>
                   <td className="py-3 px-4 text-center">Handling</td>
                   <td className="py-3 px-4 text-right font-semibold">₹{handlingCost}</td>
+                </tr>
+              )}
+
+              {platformFeeAmount > 0 && (
+                <tr>
+                  <td className="py-3 px-4">
+                    <span className="font-medium block">Platform Booking Fee</span>
+                    <span className="text-[10px] text-brand-grey-400">
+                      Non-refundable · ₹{ticket.platform_fee?.pro_amount || 30} technician / ₹
+                      {ticket.platform_fee?.platform_amount || 20} Tap &amp; Toggle
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 text-center">Platform</td>
+                  <td className="py-3 px-4 text-right font-semibold">₹{platformFeeAmount}</td>
                 </tr>
               )}
             </tbody>

@@ -22,6 +22,10 @@ import {
   fetchProAssignedJobsAction,
   fetchProOpenJobsAction,
   claimProJobAction,
+  declineProOfferAction,
+  fetchProAvailabilityAction,
+  setProAcceptingRequestsAction,
+  ProJobOffer,
   ProJobWithDetails,
 } from "@/app/actions/proJobActions";
 import { JobStatus } from "@/types/database";
@@ -34,14 +38,17 @@ export default function ProDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
+  const [dispatchError, setDispatchError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [activeTab, setActiveTab] = useState<"available" | "active" | "completed" | "issues">("available");
   const [isOnDuty, setIsOnDuty] = useState(true);
 
   const loadJobs = async () => {
     setLoading(true);
-    const [assignedRes, openRes] = await Promise.all([
+    const [assignedRes, openRes, availabilityRes] = await Promise.all([
       fetchProAssignedJobsAction(),
       fetchProOpenJobsAction(),
+      fetchProAvailabilityAction(),
     ]);
     if (assignedRes.success) {
       setJobs(assignedRes.jobs);
@@ -50,8 +57,14 @@ export default function ProDashboardPage() {
       setJobs([]);
       setError(assignedRes.error || "Could not load your assigned jobs. Please try again.");
     }
-    if (openRes.success) setOpenJobs(openRes.jobs);
-    else setOpenJobs([]);
+    if (openRes.success) {
+      setOpenJobs(openRes.jobs);
+      setDispatchError(null);
+    } else {
+      setOpenJobs([]);
+      setDispatchError(openRes.error || "Could not load your requests.");
+    }
+    if (availabilityRes.success) setIsOnDuty(availabilityRes.accepting);
     setLoading(false);
   };
 
@@ -60,7 +73,7 @@ export default function ProDashboardPage() {
     setClaimError(null);
     const res = await claimProJobAction(jobId);
     if (!res.success) {
-      setClaimError(res.error || "Couldn't claim this job. Please try again.");
+      setClaimError(res.error || "Couldn't accept this request. Please try again.");
     } else {
       await loadJobs();
       setActiveTab("active");
@@ -68,8 +81,36 @@ export default function ProDashboardPage() {
     setClaimingId(null);
   };
 
+  const handleDecline = async (jobId: string) => {
+    setClaimingId(jobId);
+    setClaimError(null);
+    const res = await declineProOfferAction(jobId);
+    if (!res.success) {
+      setClaimError(res.error || "Couldn't pass this request on. Please try again.");
+    } else {
+      await loadJobs();
+    }
+    setClaimingId(null);
+  };
+
+  const handleDutyToggle = async () => {
+    const next = !isOnDuty;
+    setIsOnDuty(next);
+    const res = await setProAcceptingRequestsAction(next);
+    if (!res.success) {
+      setIsOnDuty(!next);
+      setClaimError(res.error || "Couldn't update your availability.");
+    }
+  };
+
   useEffect(() => {
     loadJobs();
+    const refresh = setInterval(loadJobs, 15000);
+    const clock = setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      clearInterval(refresh);
+      clearInterval(clock);
+    };
   }, []);
 
   // Filter jobs by the shared 5-stage lifecycle
@@ -116,6 +157,11 @@ export default function ProDashboardPage() {
     );
   };
 
+  const secondsLeft = (offer?: ProJobOffer | null) => {
+    if (!offer?.expires_at) return 0;
+    return Math.max(0, Math.ceil((new Date(offer.expires_at).getTime() - now) / 1000));
+  };
+
   return (
     <div className="space-y-6">
       {/* Duty Status & Shift Toggle */}
@@ -132,14 +178,14 @@ export default function ProDashboardPage() {
             </span>
             <span className="text-[11px] text-brand-grey-400 block">
               {isOnDuty
-                ? "Claim a matching job from Available Jobs below"
-                : "Tap “Go On Duty” to see claim buttons again"}
+                ? "Highest-rated pros receive a 5-minute window to accept"
+                : "Tap “Go On Duty” to receive future requests"}
             </span>
           </div>
         </div>
 
         <button
-          onClick={() => setIsOnDuty(!isOnDuty)}
+          onClick={handleDutyToggle}
           className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
             isOnDuty
               ? "bg-brand-grey-800 text-brand-grey-300 border-brand-grey-700 hover:text-white"
@@ -227,7 +273,7 @@ export default function ProDashboardPage() {
               : "border-transparent text-brand-grey-400 hover:text-white"
           }`}
         >
-          <span>Available Jobs</span>
+          <span>Requests for You</span>
           <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px]">
             {openJobs.length}
           </span>
@@ -292,14 +338,20 @@ export default function ProDashboardPage() {
               </div>
             )}
 
+            {dispatchError && (
+              <div className="rounded-2xl border border-amber-500/40 bg-amber-950/40 px-4 py-3 text-sm text-amber-200">
+                {dispatchError}
+              </div>
+            )}
+
             {activeTab === "available" && (
               <>
                 {openJobs.length === 0 ? (
                   <div className="p-8 rounded-2xl bg-brand-grey-900 border border-brand-grey-800 text-center space-y-2">
                     <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
-                    <p className="text-sm font-bold text-white">No open requests right now</p>
+                    <p className="text-sm font-bold text-white">No request is waiting for you</p>
                     <p className="text-xs text-brand-grey-400">
-                      New {isOnDuty ? "matching" : ""} requests will appear here for you to claim.
+                      Requests are offered to the highest-rated available technicians first, for 5 minutes each.
                     </p>
                   </div>
                 ) : (
@@ -319,34 +371,50 @@ export default function ProDashboardPage() {
                           </div>
                           <div>
                             <span className="text-xs font-bold text-white">
-                              {job.customer?.flat_no || "Flat Entry"} · {job.society?.name || "NIBM Society"}
+                              {job.society?.name || "NIBM Society"}
                             </span>
                             <span className="text-[11px] text-brand-grey-400 block">
-                              {job.customer?.name || "Resident"} · {job.requested_slot || "ASAP / Flexible"}
+                              Anonymous request · {job.requested_slot || "ASAP / Flexible"}
                             </span>
                           </div>
                         </div>
-                        {job.is_emergency && (
-                          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[10px] font-bold flex items-center gap-1">
-                            <AlertTriangle className="w-3 h-3" /> Emergency
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[10px] font-bold flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {Math.floor(secondsLeft(job.offer) / 60)}:
+                            {String(secondsLeft(job.offer) % 60).padStart(2, "0")} left to accept
                           </span>
-                        )}
+                          {job.is_emergency && (
+                            <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[10px] font-bold flex items-center gap-1">
+                              <AlertTriangle className="w-3 h-3" /> Emergency
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <p className="text-xs text-brand-grey-300 line-clamp-2">{job.description}</p>
+                      <p className="text-[11px] text-brand-grey-500">
+                        Customer phone and address unlock only after you accept. Accepting adds a non-refundable ₹50 platform fee (₹30 to you).
+                      </p>
 
-                      <button
-                        type="button"
-                        onClick={() => handleClaim(job.id)}
-                        disabled={!isOnDuty || claimingId === job.id}
-                        className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition cursor-pointer disabled:opacity-50"
-                      >
-                        {claimingId === job.id
-                          ? "Claiming..."
-                          : isOnDuty
-                          ? "Claim this job"
-                          : "Go on duty to claim"}
-                      </button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleClaim(job.id)}
+                          disabled={claimingId === job.id || secondsLeft(job.offer) === 0}
+                          className="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition cursor-pointer disabled:opacity-50"
+                        >
+                          {claimingId === job.id ? "Accepting..." : "Accept request"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDecline(job.id)}
+                          disabled={claimingId === job.id || secondsLeft(job.offer) === 0}
+                          className="py-2.5 rounded-xl bg-brand-grey-800 hover:bg-brand-grey-700 border border-brand-grey-700 text-brand-grey-300 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                        >
+                          Pass to next
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}

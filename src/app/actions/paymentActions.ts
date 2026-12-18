@@ -5,6 +5,7 @@ import { verifyAdminSession } from "@/lib/auth/adminAuth";
 import { verifyProSession } from "@/lib/auth/proAuth";
 import { PaymentMethod, PaymentStatus, JobStatus } from "@/types/database";
 import { getStepIndex } from "@/lib/jobs/workflow";
+import { PLATFORM_FEE, PLATFORM_FEE_SHARE } from "@/lib/jobs/fees";
 
 export interface RecordPaymentInput {
   jobId: string;
@@ -16,6 +17,7 @@ export interface RecordPaymentInput {
   parts_amount?: number;
   handling_fee?: number;
   estimate_amount?: number;
+  platform_fee_amount?: number;
 }
 
 type PaymentResult = {
@@ -31,6 +33,13 @@ async function recordSettlement(
   supabase: NonNullable<ReturnType<typeof getAdminSupabaseClient>>
 ): Promise<PaymentResult> {
   const invoiceNo = `TT-INV-${Date.now().toString().slice(-6)}`;
+  const hasPlatformFee = Number(input.platform_fee_amount || 0) > 0;
+  // With the ₹50 booking fee included, ₹20 stays on the platform and ₹30 goes to the pro.
+  const platformCut = hasPlatformFee ? PLATFORM_FEE_SHARE : 10;
+  const settledToPro =
+    input.settled_to_pro_amount !== undefined
+      ? input.settled_to_pro_amount
+      : Math.max(0, Number(input.amount) - platformCut);
 
   const { data: payment, error: paymentError } = await (supabase
     .from("payment") as any)
@@ -42,7 +51,7 @@ async function recordSettlement(
       upi_ref_no: input.upi_ref_no || null,
       invoice_no: invoiceNo,
       notes: input.notes || note,
-      settled_to_pro_amount: input.settled_to_pro_amount || 0,
+      settled_to_pro_amount: settledToPro,
       settled_at: new Date().toISOString(),
     })
     .select("id")
@@ -68,6 +77,13 @@ async function recordSettlement(
 
   if (jobUpdateError) {
     console.error("Error updating job status to Paid:", jobUpdateError);
+  }
+
+  if (hasPlatformFee) {
+    const { error: feeError } = await (supabase.from("platform_fee") as any)
+      .update({ status: "paid", paid_at: new Date().toISOString() })
+      .eq("job_id", input.jobId);
+    if (feeError) console.warn("Could not mark platform fee paid:", feeError.message);
   }
 
   return { success: true, paymentId: payment.id, invoiceNo };
@@ -125,7 +141,7 @@ export async function recordProPaymentAction(
 
     const { data: job, error: jobError } = await supabase
       .from("job")
-      .select("pro_id, status")
+      .select("pro_id, status, completion_pin_confirmed")
       .eq("id", input.jobId)
       .maybeSingle();
 
@@ -136,17 +152,23 @@ export async function recordProPaymentAction(
     if (!rawJob.pro_id || !ownIds.has(rawJob.pro_id)) {
       return { success: false, error: "This job is not assigned to you." };
     }
-    if (getStepIndex(rawJob.status as JobStatus) < 3) {
-      return { success: false, error: "Payment can only be recorded after work has started." };
+    if (getStepIndex(rawJob.status as JobStatus) < 4) {
+      return { success: false, error: "Mark the work as Done first." };
+    }
+    if (!rawJob.completion_pin_confirmed) {
+      return { success: false, error: "Ask the customer for the completion PIN before settling payment." };
     }
 
-    // Rs 10 platform fee per completed transaction; the rest is the technician's settlement.
-    const platformFee = 10;
     const amount = Math.max(0, Number(input.amount) || 0);
-    const settledToPro = Math.max(0, amount - platformFee);
+    const settledToPro = Math.max(0, amount - PLATFORM_FEE_SHARE);
 
     return await recordSettlement(
-      { ...input, amount, settled_to_pro_amount: settledToPro },
+      {
+        ...input,
+        amount,
+        settled_to_pro_amount: settledToPro,
+        platform_fee_amount: PLATFORM_FEE,
+      },
       "Doorstep settlement confirmed by technician",
       supabase
     );

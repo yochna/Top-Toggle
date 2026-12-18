@@ -100,6 +100,7 @@ export async function registerProAction(formData: FormData): Promise<ProAuthActi
         pin_hash: pinHash,
         pin_updated_at: new Date().toISOString(),
         active: true,
+        accepting_requests: true,
         gate_list_status: "approved",
         health_score: 5.0,
         vetting_docs_ref: "Self-registered technician",

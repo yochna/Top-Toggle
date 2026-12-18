@@ -205,14 +205,14 @@ export function BookingForm() {
             Request a Free Visit &amp; Estimate
           </h2>
           <p className="text-sm sm:text-base text-brand-grey-600 mt-2">
-            Tell us what needs attention. We'll confirm by message/call with a free estimate before dispatching a vetted pro.
+            Tell us what needs attention. We&apos;ll offer your request to the highest-rated available technician, then message you the moment they accept.
           </p>
 
           {/* Service Platform Transparency Notice */}
           <div className="mt-4 p-3.5 rounded-2xl bg-brand-teal-50/80 border border-brand-teal-200 text-xs text-brand-teal-950 flex items-start sm:items-center justify-center gap-2.5 text-left sm:text-center shadow-sm">
             <Info className="w-4 h-4 text-brand-teal-700 shrink-0 mt-0.5 sm:mt-0" />
             <span>
-              <strong>Platform Notice:</strong> Tap &amp; Toggle connects you with vetted independent technicians. We coordinate estimate, dispatch, and a 7-day workmanship guarantee.
+              <strong>Platform Notice:</strong> Tap &amp; Toggle connects you with vetted independent technicians. A non-refundable ₹50 platform booking fee applies only after a technician accepts (₹30 technician / ₹20 Tap &amp; Toggle). Free estimate and 7-day workmanship guarantee included.
             </span>
           </div>
         </div>
@@ -535,6 +535,14 @@ export function BookingForm() {
               </p>
             </div>
 
+            {/* Clear fee disclosure before submission */}
+            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed flex items-start gap-2.5">
+              <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <span>
+                <strong>How booking works:</strong> After you submit, we offer the request to the highest-rated available technicians, giving each 5 minutes to accept. Once one accepts, a non-refundable ₹50 platform fee applies — ₹30 goes to the technician and ₹20 to Tap &amp; Toggle, even if you later cancel. You only pay the final work bill after the job is done.
+              </span>
+            </div>
+
             {/* Platform Role & DPDP Act 2023 Mandatory Consent Checkbox (Strictly Unticked) */}
             <div className="pt-2">
               <label className="flex items-start gap-3 p-4 rounded-xl bg-brand-teal-50/60 border border-brand-teal-200 cursor-pointer hover:bg-brand-teal-50 transition">
@@ -583,7 +591,7 @@ export function BookingForm() {
             </button>
 
             <p className="text-center text-xs text-brand-grey-500">
-              Free upfront estimate • 7-day workmanship warranty • Pay after work is done
+              Free upfront estimate • ₹50 non-refundable platform fee after acceptance • 7-day workmanship warranty
             </p>
           </form>
         )}

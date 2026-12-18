@@ -4,7 +4,8 @@ import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { verifyAdminSession } from "@/lib/auth/adminAuth";
 import { JobStatus, ServiceType, JobExpense, JobIssue, JobPhoto } from "@/types/database";
 import { getJobPhotos } from "@/lib/storage/jobPhotos";
-import { resolveOperatorStatus, isAllowedStatusChange } from "@/lib/jobs/workflow";
+import { resolveOperatorStatus, isAllowedStatusChange, getStepIndex } from "@/lib/jobs/workflow";
+import { notifyCustomerJobDone } from "@/lib/jobs/dispatch";
 
 export interface AdminJobView {
   id: string;
@@ -161,6 +162,10 @@ export async function updateJobStatusAction(
       return { success: false, error: error.message };
     }
 
+    if (getStepIndex(newStatus) >= 4 && getStepIndex(currentStatus) < 4) {
+      await notifyCustomerJobDone(supabase, jobId);
+    }
+
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || "Could not update job status." };
@@ -221,6 +226,10 @@ export async function updateJobDetailsAction(
 
     if (error) {
       return { success: false, error: error.message };
+    }
+
+    if (getStepIndex(newStatus) >= 4 && getStepIndex(currentStatus) < 4) {
+      await notifyCustomerJobDone(supabase, jobId);
     }
 
     return { success: true };

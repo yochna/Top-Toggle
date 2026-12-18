@@ -14,7 +14,24 @@ import {
   JobPhoto,
 } from "@/types/database";
 import { getJobPhotos } from "@/lib/storage/jobPhotos";
-import { allowedProStatuses, autoStatusFromDetails, isAllowedStatusChange } from "@/lib/jobs/workflow";
+import { allowedProStatuses, getStepIndex, isAllowedStatusChange } from "@/lib/jobs/workflow";
+import {
+  acceptOfferForPro,
+  CLAIMABLE_STATUSES,
+  createJobNotification,
+  declineOfferForPro,
+  ensureActiveOffer,
+  getCompletionPin,
+  notifyCustomerJobDone,
+  PLATFORM_FEE,
+} from "@/lib/jobs/dispatch";
+
+export interface ProJobOffer {
+  id: string;
+  pro_id: string;
+  status: string;
+  expires_at: string;
+}
 
 export interface ProJobWithDetails extends Job {
   customer?: Customer;
@@ -22,16 +39,8 @@ export interface ProJobWithDetails extends Job {
   expenses?: JobExpense[];
   issues?: JobIssue[];
   photos?: JobPhoto[];
+  offer?: ProJobOffer | null;
 }
-
-const CLAIMABLE_STATUSES: JobStatus[] = [
-  "New",
-  "Contacted",
-  "Estimated",
-  "Approved",
-  "Scheduled",
-  "Rescheduled",
-];
 
 /** IDs that belong to the signed-in technician (session ID + exact phone match). */
 async function resolveOwnProIds(
@@ -132,8 +141,8 @@ export async function fetchProAssignedJobsAction(): Promise<{
   }
 }
 /**
- * Unassigned jobs a technician can claim directly — no admin dispatch needed.
- * Only jobs matching the technician's service are shown.
+ * Requests currently offered to this technician. Offers are made highest-rated
+ * first for 5 minutes each; expired/declined offers automatically move on.
  */
 export async function fetchProOpenJobsAction(): Promise<{
   success: boolean;
@@ -147,10 +156,56 @@ export async function fetchProOpenJobsAction(): Promise<{
     }
 
     const supabase = getAdminSupabaseClient();
-    const service = auth.pro.service;
+    const ownIds = await resolveOwnProIds(supabase, auth.pro);
 
-    const { data: dbJobs, error } = await supabase
+    // Advance any stale offers and any jobs created before the queue existed.
+    const { data: unassigned, error: unassignedError } = await supabase
       .from("job")
+      .select("id")
+      .is("pro_id", null)
+      .in("status", CLAIMABLE_STATUSES)
+      .order("created_at", { ascending: true })
+      .limit(20);
+
+    if (!unassignedError) {
+      for (const row of (unassigned || []) as any[]) {
+        try {
+          await ensureActiveOffer(supabase, row.id);
+        } catch {
+          // Keep loading the rest of the queue.
+        }
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const offersResult = await (supabase.from("job_offer") as any)
+      .select("id, job_id, pro_id, status, expires_at")
+      .in("pro_id", ownIds)
+      .eq("status", "pending")
+      .gt("expires_at", nowIso)
+      .order("expires_at", { ascending: true });
+
+    if (offersResult.error) {
+      if (String(offersResult.error.code) === "42P01") {
+        return {
+          success: false,
+          jobs: [],
+          error: "Dispatch queue is not set up yet. Please run the latest database migration.",
+        };
+      }
+      console.error("fetchProOpenJobsAction offer query failed:", offersResult.error);
+      return { success: false, jobs: [], error: "Could not load your requests. Please try again." };
+    }
+
+    const offers = (offersResult.data || []) as any[];
+    const offerByJob = new Map<string, ProJobOffer>(
+      offers.map((offer) => [offer.job_id, offer as ProJobOffer])
+    );
+    const jobIds = offers.map((offer) => offer.job_id);
+
+    if (jobIds.length === 0) return { success: true, jobs: [] };
+
+    const { data: dbJobs, error } = await (supabase.from("job") as any)
       .select(`
         *,
         customer:customer_id (
@@ -159,16 +214,13 @@ export async function fetchProOpenJobsAction(): Promise<{
         ),
         photos:job_photo (*)
       `)
-      .is("pro_id", null)
-      .eq("service", service)
-      .in("status", CLAIMABLE_STATUSES)
+      .in("id", jobIds)
       .order("is_emergency", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(50);
+      .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("fetchProOpenJobsAction query failed:", error);
-      return { success: false, jobs: [], error: "Could not load available jobs. Please try again." };
+      console.error("fetchProOpenJobsAction job query failed:", error);
+      return { success: false, jobs: [], error: "Could not load your requests. Please try again." };
     }
 
     const enriched: ProJobWithDetails[] = await Promise.all(
@@ -179,9 +231,11 @@ export async function fetchProOpenJobsAction(): Promise<{
         if (jobPhotos.length === 0) jobPhotos = await getJobPhotos(job.id);
         return {
           ...job,
-          customer: cust,
+          // Offered jobs stay anonymous until the technician accepts.
+          customer: undefined,
           society: soc,
           photos: jobPhotos,
+          offer: offerByJob.get(job.id) || null,
         };
       })
     );
@@ -193,7 +247,7 @@ export async function fetchProOpenJobsAction(): Promise<{
   }
 }
 
-/** Claims an unassigned job for the signed-in technician (self-serve assignment). */
+/** Accepts the 5-minute offer currently shown to this technician. */
 export async function claimProJobAction(
   jobId: string
 ): Promise<{ success: boolean; error?: string }> {
@@ -212,7 +266,7 @@ export async function claimProJobAction(
 
     const { data: pros } = await supabase
       .from("pro")
-      .select("id, service, active")
+      .select("id, service, active, accepting_requests")
       .in("id", ownIds);
     const eligible = ((pros || []) as any[]).find(
       (p: any) => p.active === true && p.service === sessionPro.service
@@ -221,45 +275,150 @@ export async function claimProJobAction(
       return { success: false, error: "Your account is inactive or not registered for this service." };
     }
 
-    const { data: jobData, error: jobErr } = await supabase
-      .from("job")
-      .select("id, service, status, pro_id")
-      .eq("id", jobId)
-      .maybeSingle();
-
-    if (jobErr || !jobData) {
-      return { success: false, error: "This job is no longer available." };
-    }
-    const job = jobData as any;
-
-    if (job.pro_id) {
-      return { success: false, error: "Someone else already took this job." };
-    }
-    if (job.service !== sessionPro.service) {
-      return { success: false, error: "This job is for a different service." };
-    }
-    if (!CLAIMABLE_STATUSES.includes(job.status as JobStatus)) {
-      return { success: false, error: "This job can no longer be claimed." };
-    }
-
     const claimedProId = String(eligible.id);
-    const nextStatus = autoStatusFromDetails(job.status as JobStatus, { proId: claimedProId });
+    return await acceptOfferForPro(supabase, jobId, claimedProId);
+  } catch {
+    return { success: false, error: "Couldn't accept this request right now. Please try again." };
+  }
+}
 
-    // The .is("pro_id", null) guard makes the claim atomic across concurrent clicks.
-    const { data: updated, error: updateError } = await (supabase.from("job") as any)
-      .update({ pro_id: claimedProId, status: nextStatus })
-      .eq("id", jobId)
-      .is("pro_id", null)
-      .select("id")
-      .maybeSingle();
-
-    if (updateError || !updated) {
-      return { success: false, error: "Someone else already took this job." };
+/** Passes the current request to the next highest-rated technician. */
+export async function declineProOfferAction(
+  jobId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const auth = await verifyProSession();
+    if (!auth.authenticated || !auth.pro) {
+      return { success: false, error: "Unauthorized technician session." };
     }
+    const supabase = getAdminSupabaseClient();
+    const ownIds = await resolveOwnProIds(supabase, auth.pro);
+    if (ownIds.length === 0) {
+      return { success: false, error: "Could not verify your technician record." };
+    }
+    const claimedProId = ownIds[0];
+    return await declineOfferForPro(supabase, jobId, claimedProId);
+  } catch {
+    return { success: false, error: "Couldn't decline this request right now." };
+  }
+}
 
+/** Reads the technician's persisted availability for the duty toggle. */
+export async function fetchProAvailabilityAction(): Promise<{
+  success: boolean;
+  accepting: boolean;
+}> {
+  try {
+    const auth = await verifyProSession();
+    if (!auth.authenticated || !auth.pro) return { success: false, accepting: true };
+
+    const supabase = getAdminSupabaseClient();
+    const ownIds = await resolveOwnProIds(supabase, auth.pro);
+    if (ownIds.length === 0) return { success: false, accepting: true };
+
+    const { data, error } = await (supabase.from("pro") as any)
+      .select("accepting_requests")
+      .in("id", ownIds);
+
+    if (error && String(error.code) !== "42703") return { success: false, accepting: true };
+    const rows = (data || []) as any[];
+    return {
+      success: true,
+      accepting: rows.length === 0 ? true : rows.some((row) => row.accepting_requests !== false),
+    };
+  } catch {
+    return { success: false, accepting: true };
+  }
+}
+
+/** Persists the technician's availability so dispatch skips paused technicians. */
+export async function setProAcceptingRequestsAction(
+  accepting: boolean
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const auth = await verifyProSession();
+    if (!auth.authenticated || !auth.pro) {
+      return { success: false, error: "Unauthorized technician session." };
+    }
+    const supabase = getAdminSupabaseClient();
+    const ownIds = await resolveOwnProIds(supabase, auth.pro);
+    if (ownIds.length === 0) return { success: false, error: "Technician record not found." };
+
+    const { error } = await (supabase.from("pro") as any)
+      .update({ accepting_requests: accepting })
+      .in("id", ownIds);
+    if (error) {
+      return {
+        success: false,
+        error:
+          String(error.code) === "42703"
+            ? "Availability settings are not set up yet. Please run the latest database migration."
+            : "Could not update your availability. Please try again.",
+      };
+    }
     return { success: true };
   } catch {
-    return { success: false, error: "Couldn't claim this job right now. Please try again." };
+    return { success: false, error: "Could not update your availability. Please try again." };
+  }
+}
+
+/** Customer PIN confirms the work is done before final settlement. */
+export async function confirmCompletionPinAction(
+  jobId: string,
+  pin: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const auth = await verifyProSession();
+    if (!auth.authenticated || !auth.pro) {
+      return { success: false, error: "Unauthorized technician session." };
+    }
+    const supabase = getAdminSupabaseClient();
+    const ownership = await assertOwnedJob(supabase, auth.pro, jobId);
+    if (!ownership.ok) return { success: false, error: ownership.error };
+
+    const { data: jobData, error: jobErr } = await (supabase.from("job") as any)
+      .select("status, customer_id, completion_pin_confirmed")
+      .eq("id", jobId)
+      .maybeSingle();
+    if (jobErr || !jobData) return { success: false, error: "This job no longer exists." };
+
+    const status = (jobData as any).status as JobStatus;
+    if (getStepIndex(status) < 4) {
+      return { success: false, error: "Mark the work as Done before entering the completion PIN." };
+    }
+    if ((jobData as any).completion_pin_confirmed) {
+      return { success: true };
+    }
+    if (String(pin).trim() !== getCompletionPin(jobId)) {
+      return { success: false, error: "That PIN doesn't match the customer's completion PIN." };
+    }
+
+    const { error: updateError } = await (supabase.from("job") as any)
+      .update({ completion_pin_confirmed: true })
+      .eq("id", jobId);
+    if (updateError) {
+      return {
+        success: false,
+        error:
+          String(updateError.code) === "42703"
+            ? "Completion PIN is not set up yet. Please run the latest database migration."
+            : "Could not save completion confirmation. Please try again.",
+      };
+    }
+
+    await createJobNotification(supabase, {
+      jobId,
+      recipientRole: "customer",
+      recipientId: (jobData as any).customer_id,
+      title: "Work completion confirmed",
+      body: "Your technician entered the completion PIN you shared. You can now review the final bill and settle payment.",
+      href: `/track/${jobId}`,
+    });
+
+    return { success: true };
+  } catch (error: any) {
+    console.error("confirmCompletionPinAction failed:", error?.message || error);
+    return { success: false, error: "Could not confirm the PIN right now. Please try again." };
   }
 }
 
@@ -301,12 +460,27 @@ export async function fetchProJobDetailAction(jobId: string): Promise<{
     }
 
     const rawJob = jobData as any;
-    if (!rawJob.pro_id || !allowedProIds.has(rawJob.pro_id)) {
-      return { success: false, error: "Claim this job from Available Jobs before opening it." };
+    const offerResult = await (supabase.from("job_offer") as any)
+      .select("id, pro_id, status, expires_at")
+      .eq("job_id", jobId)
+      .eq("status", "pending")
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const activeOffer = offerResult.error ? null : (offerResult.data as any);
+    const isOfferedToMe = !!activeOffer && allowedProIds.has(activeOffer.pro_id);
+    const isAssignedToMe = !!rawJob.pro_id && allowedProIds.has(rawJob.pro_id);
+
+    if (!isAssignedToMe && !isOfferedToMe) {
+      return {
+        success: false,
+        error: "This request is not available to you. Accept it from Requests for You first.",
+      };
     }
 
-    const cust = rawJob.customer || undefined;
-    const soc = cust?.society || undefined;
+    const soc = rawJob.customer?.society || undefined;
     let jobPhotos = (rawJob.photos || []) as JobPhoto[];
     if (jobPhotos.length === 0) {
       jobPhotos = await getJobPhotos(rawJob.id);
@@ -316,11 +490,13 @@ export async function fetchProJobDetailAction(jobId: string): Promise<{
       success: true,
       job: {
         ...rawJob,
-        customer: cust,
+        // An offered request never exposes the customer's name, number or flat.
+        customer: isAssignedToMe ? rawJob.customer || undefined : undefined,
         society: soc,
         photos: jobPhotos,
         expenses: (rawJob.expenses || []) as JobExpense[],
         issues: (rawJob.issues || []) as JobIssue[],
+        offer: activeOffer as ProJobOffer | null,
       },
     };
   } catch (err: any) {
@@ -373,6 +549,10 @@ export async function updateProJobStatusAction(
 
     if (error) {
       return { success: false, error: "Could not update the job status. Please try again." };
+    }
+
+    if (newStatus === "Done" && getStepIndex(currentStatus) < 4) {
+      await notifyCustomerJobDone(supabase, jobId);
     }
 
     return { success: true };
@@ -454,7 +634,7 @@ export async function addJobExpenseAction(
       const rawJobRow = jobRow as any;
       const labor = Number(rawJobRow?.estimate_amount) || 250;
       const handling = Number(rawJobRow?.handling_fee) || 30;
-      const finalAmount = labor + newPartsTotal + handling;
+      const finalAmount = labor + newPartsTotal + handling + PLATFORM_FEE;
 
       await (supabase.from("job") as any)
         .update({
@@ -512,7 +692,7 @@ export async function deleteJobExpenseAction(
       const rawJobRow = jobRow as any;
       const labor = Number(rawJobRow?.estimate_amount) || 250;
       const handling = Number(rawJobRow?.handling_fee) || 30;
-      const finalAmount = labor + newPartsTotal + handling;
+      const finalAmount = labor + newPartsTotal + handling + PLATFORM_FEE;
 
       await (supabase.from("job") as any)
         .update({
