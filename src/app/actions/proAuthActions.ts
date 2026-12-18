@@ -11,7 +11,6 @@ import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { Pro } from "@/types/database";
 import { rateLimit, getClientKey } from "@/lib/rateLimit";
 import { headers } from "next/headers";
-import { sendSms } from "@/lib/sms";
 
 export interface ProAuthActionResult {
   success: boolean;
@@ -26,10 +25,6 @@ export interface ProAuthActionResult {
 
 function cleanPhone(phone: string): string {
   return phone.replace(/[^0-9]/g, "").slice(-10);
-}
-
-function generatePin(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
 }
 
 export async function resetOwnProPinAction(formData: FormData): Promise<ProAuthActionResult> {
@@ -134,34 +129,10 @@ export async function proLoginAction(
   try {
     const rawPhone = (formData.get("phone") as string)?.trim();
     const pin = (formData.get("pin") as string)?.trim();
-    const isDemo = formData.get("demo") === "true";
     const ip = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const rl = rateLimit(getClientKey("pro_login", ip, rawPhone), 10, 15 * 60 * 1000);
     if (!rl.ok) {
       return { success: false, error: `Too many login attempts. Try again in ${rl.retryAfterSec} seconds.` };
-    }
-    const allowDemo = process.env.ALLOW_DEMO_LOGIN === "true" || process.env.NODE_ENV !== "production";
-
-    if (isDemo) {
-      if (!allowDemo) return { success: false, error: "Demo mode is disabled." };
-      try {
-        const supabase = getAdminSupabaseClient();
-        const { data: foundPros } = await supabase
-          .from("pro")
-          .select("*")
-          .or(`name.ilike.%Ramesh Shinde%,phone.ilike.%9822011111%`);
-        const demoPro = (foundPros?.[0]) as Pro | undefined;
-        if (!demoPro) {
-          return { success: false, error: "Demo technician is not configured in the database. Please contact operations dispatch." };
-        }
-        await createProSession(demoPro);
-        return {
-          success: true,
-          pro: { id: demoPro.id, name: demoPro.name, phone: demoPro.phone, service: demoPro.service },
-        };
-      } catch {
-        return { success: false, error: "Couldn't sign in right now. Please try again." };
-      }
     }
 
     if (!rawPhone || !pin) {
@@ -193,7 +164,7 @@ export async function proLoginAction(
     }
 
     if (!matchedPro) {
-      return { success: false, error: "Mobile number not recognized. Only verified technicians registered by Tap & Toggle dispatch can log in." };
+      return { success: false, error: "Mobile number not registered. Tap “New? Register” to create your technician account." };
     }
 
     if (!matchedPro.active) {
@@ -209,7 +180,7 @@ export async function proLoginAction(
     }
 
     if (!pinValid) {
-      return { success: false, error: "Incorrect PIN. Use 'Get PIN by SMS' to receive a new PIN." };
+      return { success: false, error: "Incorrect PIN. Set a new PIN below, or register if you are new." };
     }
 
     await createProSession(matchedPro);

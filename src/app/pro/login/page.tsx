@@ -82,24 +82,6 @@ function ProLoginInner() {
     }
   };
 
-  const handleDemoLogin = async () => {
-    setLoading(true);
-    setError(null);
-    setNotice(null);
-
-    const formData = new FormData();
-    formData.append("demo", "true");
-
-    const res = await proLoginAction(null, formData);
-
-    if (res.success) {
-      router.push(nextPath);
-    } else {
-      setError(res.error || "Demo login failed.");
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-brand-grey-950 flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden">
       {/* Background Glow */}
@@ -254,19 +236,6 @@ function ProLoginInner() {
               </button>
             )}
           </form>
-
-          {/* Quick Demo Bypass */}
-          <div className="pt-2 border-t border-brand-grey-800/80">
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-brand-grey-800/70 hover:bg-brand-grey-800 border border-brand-grey-700 text-brand-grey-300 hover:text-white text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>Instant Demo (Ramesh Shinde — Plumber)</span>
-            </button>
-          </div>
 
           {/* PIN Help */}
           <div className="p-3 rounded-xl bg-brand-grey-950/60 border border-brand-grey-800 text-[11px] text-brand-grey-400 space-y-1">

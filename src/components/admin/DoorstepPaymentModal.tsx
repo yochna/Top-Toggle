@@ -14,7 +14,7 @@ import {
   Banknote,
 } from "lucide-react";
 import { SITE_CONFIG } from "@/config/site";
-import { recordPaymentAction } from "@/app/actions/paymentActions";
+import { recordPaymentAction, RecordPaymentInput } from "@/app/actions/paymentActions";
 import { sendAdminSmsAction } from "@/app/actions/sendMessage";
 import { PaymentMethod } from "@/types/database";
 
@@ -29,6 +29,12 @@ export interface DoorstepPaymentModalProps {
   partsAmount: number;
   handlingFee: number;
   onClose: () => void;
+  recordPayment?: (input: RecordPaymentInput) => Promise<{
+    success: boolean;
+    invoiceNo?: string;
+    error?: string;
+  }>;
+  isProMode?: boolean;
   onPaymentSuccess?: (
     invoiceNo: string,
     financials?: {
@@ -51,6 +57,8 @@ export function DoorstepPaymentModal({
   partsAmount,
   handlingFee,
   onClose,
+  recordPayment = recordPaymentAction,
+  isProMode = false,
   onPaymentSuccess,
 }: DoorstepPaymentModalProps) {
   const [labor, setLabor] = useState<number>(estimateAmount || 0);
@@ -63,6 +71,7 @@ export function DoorstepPaymentModal({
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [smsSending, setSmsSending] = useState(false);
   const [smsNotice, setSmsNotice] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
 
   const totalBill = Number(labor) + Number(parts) + Number(handling);
   const upiId = SITE_CONFIG.payments.upiId;
@@ -114,12 +123,13 @@ Your 7-day workmanship warranty is activated upon settlement.`;
 
   const handleConfirmSettlement = async () => {
     setIsProcessing(true);
-    const res = await recordPaymentAction({
+    setPaymentError(null);
+    const res = await recordPayment({
       jobId,
       amount: totalBill,
       method: paymentMethod as PaymentMethod,
       upi_ref_no: upiRefNo,
-      notes: `Doorstep settlement confirmed via ${paymentMethod} by operator`,
+      notes: `Doorstep settlement confirmed via ${paymentMethod} by ${isProMode ? "technician" : "operator"}`,
       estimate_amount: labor,
       parts_amount: parts,
       handling_fee: handling,
@@ -135,6 +145,8 @@ Your 7-day workmanship warranty is activated upon settlement.`;
           handling_fee: handling,
         });
       }
+    } else {
+      setPaymentError(res.error || "Couldn't record payment. Please try again.");
     }
     setIsProcessing(false);
   };
@@ -302,26 +314,30 @@ Your 7-day workmanship warranty is activated upon settlement.`;
               </div>
             </div>
 
-            {/* SMS Payment Request */}
-            {smsNotice && (
-              <p className="rounded-xl bg-brand-grey-800 border border-brand-grey-700 px-3 py-2 text-[11px] font-semibold text-brand-grey-200">
-                {smsNotice}
-              </p>
+            {/* SMS Payment Request (admin workspace only) */}
+            {!isProMode && (
+              <>
+                {smsNotice && (
+                  <p className="rounded-xl bg-brand-grey-800 border border-brand-grey-700 px-3 py-2 text-[11px] font-semibold text-brand-grey-200">
+                    {smsNotice}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSendBillSms}
+                  disabled={smsSending}
+                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  <MessageSquare className="w-4 h-4 text-emerald-400" />
+                  <span>{smsSending ? "Sending SMS..." : "Send bill by SMS"}</span>
+                </button>
+              </>
             )}
-            <button
-              type="button"
-              onClick={handleSendBillSms}
-              disabled={smsSending}
-              className="w-full py-2.5 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              <MessageSquare className="w-4 h-4 text-emerald-400" />
-              <span>{smsSending ? "Sending SMS..." : "Send bill by SMS"}</span>
-            </button>
 
             {/* Operator Settlement Confirmation */}
             <div className="pt-2 border-t border-brand-grey-800 space-y-3">
               <span className="text-xs font-bold text-white block">
-                Operator Settlement Action
+                {isProMode ? "Technician Settlement Action" : "Operator Settlement Action"}
               </span>
 
               <div className="grid grid-cols-2 gap-2">
@@ -364,6 +380,12 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                     className="w-full px-3 py-1.5 rounded-lg bg-brand-grey-800 border border-brand-grey-700 text-xs text-white"
                   />
                 </div>
+              )}
+
+              {paymentError && (
+                <p className="rounded-xl bg-rose-950/60 border border-rose-500/40 px-3 py-2 text-[11px] font-semibold text-rose-200">
+                  {paymentError}
+                </p>
               )}
 
               <button

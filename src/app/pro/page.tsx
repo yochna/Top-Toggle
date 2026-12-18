@@ -18,28 +18,54 @@ import {
   HardHat,
   Image as ImageIcon,
 } from "lucide-react";
-import { fetchProAssignedJobsAction, ProJobWithDetails } from "@/app/actions/proJobActions";
+import {
+  fetchProAssignedJobsAction,
+  fetchProOpenJobsAction,
+  claimProJobAction,
+  ProJobWithDetails,
+} from "@/app/actions/proJobActions";
 import { JobStatus } from "@/types/database";
 import { getStep, getStepIndex } from "@/lib/jobs/workflow";
 
 export default function ProDashboardPage() {
   const [jobs, setJobs] = useState<ProJobWithDetails[]>([]);
+  const [openJobs, setOpenJobs] = useState<ProJobWithDetails[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"active" | "completed" | "issues">("active");
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"available" | "active" | "completed" | "issues">("available");
   const [isOnDuty, setIsOnDuty] = useState(true);
 
   const loadJobs = async () => {
     setLoading(true);
-    const res = await fetchProAssignedJobsAction();
-    if (res.success) {
-      setJobs(res.jobs);
+    const [assignedRes, openRes] = await Promise.all([
+      fetchProAssignedJobsAction(),
+      fetchProOpenJobsAction(),
+    ]);
+    if (assignedRes.success) {
+      setJobs(assignedRes.jobs);
       setError(null);
     } else {
       setJobs([]);
-      setError(res.error || "Could not load your assigned jobs. Please try again.");
+      setError(assignedRes.error || "Could not load your assigned jobs. Please try again.");
     }
+    if (openRes.success) setOpenJobs(openRes.jobs);
+    else setOpenJobs([]);
     setLoading(false);
+  };
+
+  const handleClaim = async (jobId: string) => {
+    setClaimingId(jobId);
+    setClaimError(null);
+    const res = await claimProJobAction(jobId);
+    if (!res.success) {
+      setClaimError(res.error || "Couldn't claim this job. Please try again.");
+    } else {
+      await loadJobs();
+      setActiveTab("active");
+    }
+    setClaimingId(null);
   };
 
   useEffect(() => {
@@ -102,10 +128,12 @@ export default function ProDashboardPage() {
           />
           <div>
             <span className="text-xs font-bold text-white block">
-              {isOnDuty ? "On Duty · Accepting Dispatches" : "Off Duty / Shift Paused"}
+              {isOnDuty ? "Accepting new requests" : "Not accepting new requests"}
             </span>
             <span className="text-[11px] text-brand-grey-400 block">
-              {isOnDuty ? "GPS availability active in NIBM area" : "Tap toggle to resume shifts"}
+              {isOnDuty
+                ? "Claim a matching job from Available Jobs below"
+                : "Tap “Go On Duty” to see claim buttons again"}
             </span>
           </div>
         </div>
@@ -192,6 +220,20 @@ export default function ProDashboardPage() {
       {/* Tabs */}
       <div className="flex border-b border-brand-grey-800 gap-2">
         <button
+          onClick={() => setActiveTab("available")}
+          className={`pb-3 px-3 text-xs font-bold transition border-b-2 flex items-center gap-2 cursor-pointer ${
+            activeTab === "available"
+              ? "border-emerald-500 text-emerald-400"
+              : "border-transparent text-brand-grey-400 hover:text-white"
+          }`}
+        >
+          <span>Available Jobs</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px]">
+            {openJobs.length}
+          </span>
+        </button>
+
+        <button
           onClick={() => setActiveTab("active")}
           className={`pb-3 px-3 text-xs font-bold transition border-b-2 flex items-center gap-2 cursor-pointer ${
             activeTab === "active"
@@ -244,6 +286,73 @@ export default function ProDashboardPage() {
           </div>
         ) : (
           <>
+            {claimError && (
+              <div className="rounded-2xl border border-rose-500/40 bg-rose-950/60 px-4 py-3 text-sm text-rose-200">
+                {claimError}
+              </div>
+            )}
+
+            {activeTab === "available" && (
+              <>
+                {openJobs.length === 0 ? (
+                  <div className="p-8 rounded-2xl bg-brand-grey-900 border border-brand-grey-800 text-center space-y-2">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
+                    <p className="text-sm font-bold text-white">No open requests right now</p>
+                    <p className="text-xs text-brand-grey-400">
+                      New {isOnDuty ? "matching" : ""} requests will appear here for you to claim.
+                    </p>
+                  </div>
+                ) : (
+                  openJobs.map((job) => (
+                    <div
+                      key={job.id}
+                      className="p-4 sm:p-5 rounded-2xl bg-brand-grey-900 border border-emerald-500/30 space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+                            {job.service === "plumbing" ? (
+                              <Wrench className="w-4 h-4" />
+                            ) : (
+                              <Zap className="w-4 h-4" />
+                            )}
+                          </div>
+                          <div>
+                            <span className="text-xs font-bold text-white">
+                              {job.customer?.flat_no || "Flat Entry"} · {job.society?.name || "NIBM Society"}
+                            </span>
+                            <span className="text-[11px] text-brand-grey-400 block">
+                              {job.customer?.name || "Resident"} · {job.requested_slot || "ASAP / Flexible"}
+                            </span>
+                          </div>
+                        </div>
+                        {job.is_emergency && (
+                          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[10px] font-bold flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3" /> Emergency
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-xs text-brand-grey-300 line-clamp-2">{job.description}</p>
+
+                      <button
+                        type="button"
+                        onClick={() => handleClaim(job.id)}
+                        disabled={!isOnDuty || claimingId === job.id}
+                        className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition cursor-pointer disabled:opacity-50"
+                      >
+                        {claimingId === job.id
+                          ? "Claiming..."
+                          : isOnDuty
+                          ? "Claim this job"
+                          : "Go on duty to claim"}
+                      </button>
+                    </div>
+                  ))
+                )}
+              </>
+            )}
+
             {activeTab === "active" && (
               <>
                 {activeJobs.length === 0 ? (

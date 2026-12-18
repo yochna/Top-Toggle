@@ -34,6 +34,7 @@ import {
 import { ExpenseModal } from "@/components/pro/ExpenseModal";
 import { IssueModal } from "@/components/pro/IssueModal";
 import { DoorstepPaymentModal } from "@/components/admin/DoorstepPaymentModal";
+import { recordProPaymentAction } from "@/app/actions/paymentActions";
 import { JobStatus, JobExpense, JobIssue } from "@/types/database";
 import {
   JOB_STEPS,
@@ -582,6 +583,8 @@ export default function ProJobExecutionPage() {
           estimateAmount={laborCost}
           partsAmount={partsCost}
           handlingFee={handlingCost}
+          recordPayment={recordProPaymentAction}
+          isProMode
           onClose={() => setShowPaymentModal(false)}
           onPaymentSuccess={(invoiceNo) => {
             setJob({ ...job, status: "Paid" });
