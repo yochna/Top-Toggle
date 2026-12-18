@@ -15,6 +15,7 @@ import {
   Download,
 } from "lucide-react";
 import { fetchCustomerTrackingAction, CustomerTrackingData } from "@/app/actions/trackJob";
+import VerifyAccess from "@/components/customer/VerifyAccess";
 
 export default function InvoicePage() {
   const params = useParams();
@@ -23,21 +24,38 @@ export default function InvoicePage() {
 
   const [ticket, setTicket] = useState<CustomerTrackingData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [needsVerify, setNeedsVerify] = useState(false);
 
-  useEffect(() => {
+  const load = React.useCallback(() => {
     if (!jobId) return;
+    setLoading(true);
     fetchCustomerTrackingAction(jobId).then((res) => {
       if (res.success && res.data) {
         setTicket(res.data);
+        setNeedsVerify(false);
+      } else if (res.needsVerification) {
+        setNeedsVerify(true);
       }
       setLoading(false);
     });
   }, [jobId]);
 
+  useEffect(() => {
+    load();
+  }, [load]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-brand-grey-50 flex items-center justify-center text-xs text-brand-grey-500">
         Generating tax invoice &amp; warranty certificate...
+      </div>
+    );
+  }
+
+  if (!ticket && needsVerify) {
+    return (
+      <div className="min-h-screen bg-brand-grey-50 p-8 flex items-center justify-center">
+        <VerifyAccess jobId={jobId} onVerified={load} />
       </div>
     );
   }

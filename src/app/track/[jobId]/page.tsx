@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import VerifyAccess from "@/components/customer/VerifyAccess";
 import {
   CheckCircle2,
   Clock,
@@ -49,6 +50,7 @@ export default function CustomerTrackingPage() {
   const [loading, setLoading] = useState(true);
   const [ticket, setTicket] = useState<CustomerTrackingData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [needsVerify, setNeedsVerify] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -67,6 +69,11 @@ export default function CustomerTrackingPage() {
     if (res.success && res.data) {
       setTicket(res.data);
       setError(null);
+      setNeedsVerify(false);
+    } else if (res.needsVerification) {
+      setTicket(null);
+      setError(null);
+      setNeedsVerify(true);
     } else {
       if (!ticket) setError(res.error || "Unable to locate service ticket.");
     }
@@ -210,8 +217,13 @@ export default function CustomerTrackingPage() {
           </div>
         )}
 
+        {/* Verification gate */}
+        {needsVerify && !ticket && !loading && (
+          <VerifyAccess jobId={jobId} onVerified={() => loadTicket()} />
+        )}
+
         {/* Error State */}
-        {error && !ticket && (
+        {error && !ticket && !needsVerify && (
           <div className="p-8 text-center bg-white rounded-3xl border border-brand-grey-200 shadow-sm space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mx-auto">
               <AlertTriangle className="w-7 h-7 text-amber-600" />

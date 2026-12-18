@@ -1,5 +1,6 @@
 "use server";
 
+import { grantCustomerAccess } from "@/lib/auth/customerAccess";
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { SITE_CONFIG } from "@/config/site";
 import { ServiceType } from "@/types/database";
@@ -29,15 +30,17 @@ export async function submitLeadAction(
     const description = (formData.get("description") as string)?.trim();
     const isEmergency = formData.get("is_emergency") === "true" || formData.get("is_emergency") === "on";
     const dpdpConsent = formData.get("dpdp_consent") === "true" || formData.get("dpdp_consent") === "on";
-    const photoCount = parseInt((formData.get("photo_count") as string) || "0", 10);
+    const photoCount = Math.min(5, Math.max(0, parseInt((formData.get("photo_count") as string) || "0", 10) || 0));
     const photoNames = (formData.get("photo_names") as string)?.trim();
 
     const ip = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    const rl = rateLimit(getClientKey("lead", ip, phone), 5, 10 * 60 * 1000);
-    if (!rl.ok) {
+    const rl = await rateLimit(getClientKey("lead", ip, phone), 5, 10 * 60 * 1000);
+    // Second, IP-only limit: varying the phone number must not bypass throttling.
+    const rlIp = await rateLimit(getClientKey("lead_ip", ip), 20, 60 * 60 * 1000);
+    if (!rl.ok || !rlIp.ok) {
       return {
         success: false,
-        error: `Too many requests. Please try again in ${rl.retryAfterSec} seconds or try again shortly.`,
+        error: `Too many requests. Please try again in ${Math.max(rl.retryAfterSec, rlIp.retryAfterSec)} seconds or try again shortly.`,
       };
     }
 
@@ -147,7 +150,7 @@ export async function submitLeadAction(
         const dataUrl = formData.get(`photo_data_${i}`) as string;
         const pName = formData.get(`photo_name_${i}`) as string;
         const pSize = parseInt((formData.get(`photo_size_${i}`) as string) || "0", 10);
-        if (dataUrl && (dataUrl.startsWith("data:") || dataUrl.startsWith("http"))) {
+        if (dataUrl && /^data:image\/(jpeg|png|webp|gif|heic|heif);base64,/i.test(dataUrl) && dataUrl.length <= 7_500_000) {
           photosToSave.push({ dataUrl, name: pName || `photo_${i + 1}.jpg`, size: pSize || undefined, uploadedBy: "customer" });
         }
       }
@@ -155,6 +158,9 @@ export async function submitLeadAction(
         try { await saveJobPhotos(createdJobId, photosToSave); } catch (photoSaveErr: any) { console.warn("Notice: Non-blocking photo save error:", photoSaveErr?.message); }
       }
     }
+
+    // The browser that just booked may view/act on this job without re-verifying.
+    try { await grantCustomerAccess(createdJobId); } catch (accessErr: any) { console.warn("Notice: could not set customer access cookie:", accessErr?.message); }
 
     // Customer confirmation: in-app first, SMS only when Twilio is configured.
     const shortId = String(createdJobId).slice(0, 8);

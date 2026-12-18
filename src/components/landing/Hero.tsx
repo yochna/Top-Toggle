@@ -26,7 +26,7 @@ export function Hero() {
 
             {/* Core Promise Subtext (from Blueprint Section 4) */}
             <p className="text-base sm:text-xl text-brand-grey-600 font-medium max-w-2xl mx-auto leading-relaxed pt-2">
-              Verified local pros · Free estimate before work · Pay after it&apos;s fixed · 7-day warranty
+              Verified local pros · Free estimate before work · Pay the repair bill after it&apos;s fixed · 7-day warranty
             </p>
           </div>
 

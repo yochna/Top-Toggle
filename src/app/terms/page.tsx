@@ -78,10 +78,13 @@ export default function TermsPage() {
               <strong>Free Upfront Estimates:</strong> For all standard and variable tasks, an upfront price estimate is provided before repair work begins. Work starts only after your explicit approval.
             </li>
             <li>
-              <strong>Inspection Policy:</strong> Standard diagnostics and visits are covered under a nominal ₹199 inspection charge, which is <strong>100% waived/adjusted</strong> into your final invoice when you proceed with the repair.
+              <strong>Inspection Policy:</strong> Estimate-based jobs carry a nominal ₹199 visit/inspection charge, which is <strong>waived (adjusted against your final bill)</strong> when you proceed with the repair. If you do not proceed, any visit charge is confirmed with you before the technician is dispatched. Fixed-price jobs have no separate visit charge.
             </li>
             <li>
-              <strong>No Advance Payments:</strong> You pay only after the job is completed and inspected.
+              <strong>Platform Booking Fee:</strong> A non-refundable <strong>₹50</strong> booking fee applies once a technician accepts your request (₹30 goes to the technician, ₹20 to {SITE_CONFIG.name}). No fee is charged if no technician accepts or if you cancel before acceptance.
+            </li>
+            <li>
+              <strong>Repair Bill — Pay After Completion:</strong> Apart from the booking fee, you pay for the repair only after the job is completed and inspected. There are no advance payments for the repair itself.
             </li>
           </ul>
         </section>
@@ -97,7 +100,7 @@ export default function TermsPage() {
           <ol className="space-y-1.5 text-sm text-brand-grey-700 pl-4 list-decimal">
             <li>Standard labor service charge as per our rate card.</li>
             <li>Hardware/parts billed strictly at actual store receipt value.</li>
-            <li>A nominal arrangement/procurement fee (capped at ₹30).</li>
+            <li>A nominal arrangement/procurement fee of up to ₹30 per bill.</li>
           </ol>
           <p className="text-xs text-brand-grey-500 mt-1 italic">
             Note: Neither {SITE_CONFIG.name} nor the technician manufactures hardware components. Any warranty on parts, fixtures, or materials is provided solely by the respective manufacturer or retail vendor.
@@ -106,10 +109,10 @@ export default function TermsPage() {
 
         {/* 4. 7-Day Workmanship Rework Policy */}
         <section className="p-5 rounded-2xl bg-brand-teal-50/70 border border-brand-teal-200 space-y-2">
-          <div className="flex items-center gap-2 text-brand-teal-900 font-bold text-sm">
+          <h2 className="flex items-center gap-2 text-brand-teal-900 font-bold text-lg">
             <ShieldCheck className="w-5 h-5 text-brand-teal-700" />
             <span>4. 7-Day Workmanship Rework Policy</span>
-          </div>
+          </h2>
           <p className="text-xs sm:text-sm text-brand-teal-950 leading-relaxed">
             To ensure complete peace of mind, {SITE_CONFIG.name} coordinates a <strong>7-day workmanship labor rework guarantee</strong> on completed tickets. If the exact repair performed fails or leaks within 7 calendar days due to a workmanship defect, {SITE_CONFIG.name} will arrange a priority re-inspection and corrective repair by a technician at zero additional labor cost.
           </p>

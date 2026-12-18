@@ -5,8 +5,9 @@
  * Rules:
  * - Rate card prices live in one centralized config file.
  * - Hybrid display: fixed prices for standard visitable jobs; free estimate for variable jobs.
- * - Every job: visit/inspection charge (₹199) is waived when service is booked.
- * - Parts at actuals + small handling fee (₹20-50). 7-day workmanship warranty.
+ * - Estimate-based jobs: visit/inspection charge (₹199) is waived when the customer proceeds with the repair.
+ * - Parts at actuals + handling fee of up to ₹30 per bill. 7-day workmanship warranty.
+ * - A non-refundable ₹50 booking fee applies once a technician accepts (see src/lib/jobs/fees.ts).
  */
 
 export interface RateItem {
@@ -21,9 +22,9 @@ export interface RateItem {
 }
 
 export const RATE_CARD_POLICY = {
-  visitChargeText: "Free estimate · visit ₹199 (waived if you book)",
-  partsPolicy: "Parts at actuals + small handling fee (₹20–50). 7-day workmanship warranty.",
-  summaryNote: "Every job: visit/inspection charge is fully adjusted into your final bill.",
+  visitChargeText: "Free estimate · visit ₹199 (waived if you go ahead)",
+  partsPolicy: "Parts at actuals + handling fee of up to ₹30 per bill. 7-day workmanship warranty.",
+  summaryNote: "Estimate-based jobs: the ₹199 visit charge is adjusted into your final bill when you proceed.",
 };
 
 export const RATE_CARD_ITEMS: RateItem[] = [

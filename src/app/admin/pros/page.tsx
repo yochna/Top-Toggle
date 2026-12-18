@@ -39,9 +39,14 @@ export default function AdminProsPage() {
   const [newPhone, setNewPhone] = useState("");
   const [newService, setNewService] = useState<ServiceType>("plumbing");
   const [newBaseRate, setNewBaseRate] = useState<number>(350);
-  const [newPin, setNewPin] = useState("1234");
+  const randomPin = () => {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return String(100000 + (buf[0] % 900000));
+  };
+  const [newPin, setNewPin] = useState(() => randomPin());
   const [newUpiId, setNewUpiId] = useState("");
-  const [newVetting, setNewVetting] = useState("Aadhaar verified · Police verification on file");
+  const [newVetting, setNewVetting] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -67,7 +72,15 @@ const loadPros = async () => {
   const handleToggleStatus = async (proId: string, currentStatus: boolean) => {
     const nextStatus = !currentStatus;
     setPros((prev) =>
-      prev.map((p) => (p.id === proId ? { ...p, active: nextStatus } : p))
+      prev.map((p) =>
+        p.id === proId
+          ? {
+              ...p,
+              active: nextStatus,
+              gate_list_status: nextStatus && p.gate_list_status === "pending" ? "approved" : p.gate_list_status,
+            }
+          : p
+      )
     );
     await toggleProStatusAction(proId, nextStatus);
   };
@@ -82,7 +95,7 @@ const loadPros = async () => {
       phone: newPhone,
       service: newService,
       base_rate: Number(newBaseRate),
-      pin: newPin || "1234",
+      pin: newPin,
       bank_upi_id: newUpiId || undefined,
       vetting_docs_ref: newVetting,
     });
@@ -286,7 +299,13 @@ const loadPros = async () => {
                     pro.active ? "bg-emerald-400" : "bg-brand-grey-500"
                   }`}
                 />
-                <span>{pro.active ? "On Duty" : "Off Duty"}</span>
+                <span>
+                  {pro.gate_list_status === "pending" && !pro.active
+                    ? "Pending — tap to approve"
+                    : pro.active
+                    ? "On Duty"
+                    : "Off Duty"}
+                </span>
               </button>
             </div>
 
@@ -398,7 +417,7 @@ const loadPros = async () => {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (!newPinValue || newPinValue.length < 4) return;
+                  if (!newPinValue || newPinValue.length !== 6) return;
                   setResetLoading(true);
                   const res = await resetProPinAction(resetPinPro.id, newPinValue);
                   setResetLoading(false);

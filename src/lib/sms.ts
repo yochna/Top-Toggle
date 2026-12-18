@@ -12,6 +12,10 @@ function normalizeIndianPhone(phone: string): string {
  * Sends an SMS via Twilio if configured.
  * Required env vars: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_SMS_FROM
  */
+export function isSmsConfigured(): boolean {
+  return !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_SMS_FROM);
+}
+
 export async function sendSms(params: {
   toPhone: string;
   body: string;

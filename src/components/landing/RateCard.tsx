@@ -29,7 +29,7 @@ export function RateCard() {
             Know the labor cost before you book. Pick a service and book a visit — we confirm the estimate before any work starts.
           </p>
           <p className="text-xs text-brand-grey-500 mt-2">
-            Rs 10 per completed transaction for app maintenance. No hidden costs.{" "}
+            A non-refundable ₹50 booking fee applies once a technician accepts (₹30 to the technician, ₹20 to Tap & Toggle). No other hidden costs.{" "}
             <Link
               href="/society-partner"
               className="font-semibold text-brand-teal-700 underline underline-offset-2 hover:text-brand-teal-900"
@@ -126,7 +126,7 @@ export function RateCard() {
                     ) : (
                       <div>
                         <span className="text-[11px] text-brand-amber-700 font-bold block">Free Estimate</span>
-                        <span className="text-[11px] text-brand-grey-500">Visit ₹199 (waived on booking)</span>
+                        <span className="text-[11px] text-brand-grey-500">Visit ₹199 (waived when you go ahead)</span>
                       </div>
                     )}
                   </div>
@@ -160,7 +160,7 @@ export function RateCard() {
               </p>
               <div className="flex items-center gap-2 pt-1 text-[11px] text-brand-teal-800 font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5 text-brand-teal-600" />
-                <span>Zero markup on pro-sourced hardware receipts</span>
+                <span>Parts billed at actual receipt value — no markup</span>
               </div>
             </div>
           </div>

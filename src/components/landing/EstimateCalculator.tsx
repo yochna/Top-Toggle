@@ -190,7 +190,7 @@ export function EstimateCalculator() {
                 <div className="space-y-1.5 text-xs text-brand-teal-100">
                   <div className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Pay only after work is done and approved</span>
+                    <span>Pay the repair bill only after work is done and approved</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 text-emerald-400" />

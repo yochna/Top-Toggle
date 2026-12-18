@@ -11,7 +11,7 @@ export const SITE_CONFIG = {
   ).replace(/\/$/, ""),
   tagline: "Your building's plumber & electrician - one tap away.",
   description:
-    "NIBM's own, gate-cleared plumbers & electricians. Free upfront estimate, one accountable bill, and a 7-day workmanship warranty.",
+    "NIBM's own, gate-cleared plumbers & electricians. Free upfront estimate, one consolidated bill, and a 7-day workmanship rework guarantee.",
   serviceArea: "NIBM, Nyati, Sus & Phase 1-2, Pune",
   platformModel: {
     role: "Professional Service Facilitation Platform",
@@ -22,9 +22,9 @@ export const SITE_CONFIG = {
   trustBadges: [
     { title: "Same-day in NIBM", description: "Fast, local response in your neighborhood" },
     { title: "Upfront pricing", description: "Clear rates & free upfront estimates" },
-    { title: "7-day warranty", description: "Accountable workmanship guarantee on every job" },
+    { title: "7-day warranty", description: "Free rework if the same repair fails within 7 days" },
     { title: "Vetted local pros", description: "ID-verified plumbers and electricians on bench" },
-    { title: "No advance for estimate", description: "Pay only after the job is done and approved" },
+    { title: "No advance for repairs", description: "Pay the repair bill only after the job is done and approved" },
   ],
   dpdpConsent: {
     version: "v2.0-2026",
@@ -33,7 +33,7 @@ export const SITE_CONFIG = {
   payments: {
     upiId: "tapandtoggle@icici",
     merchantName: "Tap & Toggle Services",
-    platformFeePerJob: 10, // Rs 10 per completed transaction (platform maintenance fee)
+    platformFeePerJob: 50, // ₹50 booking fee once a technician accepts (₹30 technician / ₹20 platform) — mirrors src/lib/jobs/fees.ts
     razorpayEnabled: false,
   },
 } as const;

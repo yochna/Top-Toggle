@@ -309,6 +309,77 @@ assert(STATE_MACHINE_STAGES.includes("Warranty"), "Warranty state is present in 
 assert(STATE_MACHINE_STAGES.includes("Partial"), "Partial / Roadblock state is present in lifecycle");
 
 // ---------------------------------------------------------------------------
+console.log("\n\x1b[1m[GROUP 7] Security helpers (real module: src/lib/security/helpers.ts)\x1b[0m");
+// ---------------------------------------------------------------------------
+
+const H = await import("../src/lib/security/helpers.ts");
+const SECRET = "unit-test-secret-unit-test-secret-1234";
+
+// Key separation: a token minted for one purpose must never validate for another
+{
+  const custKey = H.deriveKey(SECRET, "customer-access");
+  const adminKey = H.deriveKey(SECRET, "admin-session");
+  const tok = H.signPayload({ jobId: "j1", exp: Date.now() + 60_000 }, custKey);
+  assert(H.verifyPayload(tok, custKey)?.jobId === "j1", "Customer token verifies with its own key");
+  assert(H.verifyPayload(tok, adminKey) === null, "Customer token is REJECTED under a different purpose key");
+  assert(H.verifyPayload(tok, SECRET) === null, "Customer token is rejected under the raw base secret");
+  const expired = H.signPayload({ jobId: "j1", exp: Date.now() - 1 }, custKey);
+  assert(H.verifyPayload(expired, custKey) === null, "Expired token is rejected");
+  const noExp = H.signPayload({ jobId: "j1" }, custKey);
+  assert(H.verifyPayload(noExp, custKey) === null, "Token without expiry is rejected");
+  assert(H.verifyPayload(tok.slice(0, -2) + "xx", custKey) === null, "Tampered signature is rejected");
+}
+
+// Customer phone verification
+assert(H.last4Matches("+91 98220 11111", "1111") === true, "last-4 matches phone with formatting");
+assert(H.last4Matches("9822011111", "1112") === false, "last-4 mismatch rejected");
+assert(H.last4Matches("9822011111", "111") === false, "last-4 of wrong length rejected");
+assert(H.last4Matches("", "1111") === false, "last-4 against empty phone rejected");
+
+// UUID guard
+assert(H.isUuid("123e4567-e89b-42d3-a456-426614174000") === true, "valid UUID accepted");
+assert(H.isUuid("123e4567' OR 1=1 --") === false, "non-UUID rejected");
+
+// OTP
+{
+  const code = H.generateOtp();
+  assert(/^\d{6}$/.test(code), "OTP is exactly 6 digits");
+  const h1 = H.hashOtp(code, SECRET, "pro-a");
+  assert(h1 === H.hashOtp(code, SECRET, "pro-a"), "OTP hash is deterministic");
+  assert(h1 !== H.hashOtp(code, SECRET, "pro-b"), "OTP hash is bound to the technician id");
+  assert(h1 !== H.hashOtp("000000", SECRET, "pro-a") || code === "000000", "Different OTP gives different hash");
+}
+
+// PIN policy
+for (const bad of ["1234", "123456", "654321", "111111", "000000", "121212", "123123", "12345a", ""]) {
+  assert(H.pinProblem(bad) !== null, `weak/invalid PIN rejected: "${bad}"`);
+}
+assert(H.pinProblem("482915") === null, "strong 6-digit PIN accepted");
+
+// Admin allow-list
+{
+  const list = H.parseAllowlist(" Admin@Example.com, ops@example.com ,, ");
+  assert(list.length === 2, "allow-list parses and trims entries");
+  assert(H.isAdminEmailAllowed("ADMIN@example.com", list) === true, "allow-list match is case-insensitive");
+  assert(H.isAdminEmailAllowed("stranger@example.com", list) === false, "non-listed email denied");
+  assert(H.isAdminEmailAllowed("admin@example.com", H.parseAllowlist("")) === false, "EMPTY allow-list denies everyone");
+}
+
+// Webhook amount check
+assert(H.amountMatches(450, 450) === true, "exact amount matches");
+assert(H.amountMatches(450.4, 450) === true, "sub-rupee rounding tolerated");
+assert(H.amountMatches(10, 450) === false, "underpayment rejected");
+assert(H.amountMatches(450, null) === false, "unknown expected amount is not auto-verified");
+
+// Invoice numbers must not collide
+{
+  const set = new Set(Array.from({ length: 5000 }, () => H.makeInvoiceNo()));
+  assert(set.size === 5000, "5,000 generated invoice numbers are all unique");
+}
+
+assert(H.safeEqual("abc", "abc") === true && H.safeEqual("abc", "abd") === false && H.safeEqual("abc", "abcd") === false, "safeEqual behaves for equal / different / different-length");
+
+// ---------------------------------------------------------------------------
 console.log("\n=======================================================");
 console.log(`📊 TEST RESULTS: \x1b[32m${passed} PASSED\x1b[0m, \x1b[31m${failed} FAILED\x1b[0m (${passed + failed} total tests)`);
 console.log("=======================================================\n");

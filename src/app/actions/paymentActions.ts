@@ -6,6 +6,7 @@ import { verifyProSession } from "@/lib/auth/proAuth";
 import { PaymentMethod, PaymentStatus, JobStatus } from "@/types/database";
 import { getStepIndex } from "@/lib/jobs/workflow";
 import { PLATFORM_FEE, PLATFORM_FEE_SHARE } from "@/lib/jobs/fees";
+import { makeInvoiceNo } from "@/lib/security/helpers";
 
 export interface RecordPaymentInput {
   jobId: string;
@@ -32,7 +33,7 @@ async function recordSettlement(
   note: string,
   supabase: NonNullable<ReturnType<typeof getAdminSupabaseClient>>
 ): Promise<PaymentResult> {
-  const invoiceNo = `TT-INV-${Date.now().toString().slice(-6)}`;
+  const invoiceNo = makeInvoiceNo();
   const hasPlatformFee = Number(input.platform_fee_amount || 0) > 0;
   // With the ₹50 booking fee included, ₹20 stays on the platform and ₹30 goes to the pro.
   const platformCut = hasPlatformFee ? PLATFORM_FEE_SHARE : 10;
@@ -105,7 +106,7 @@ export async function recordPaymentAction(
       return {
         success: true,
         paymentId: `demo-pay-${Date.now()}`,
-        invoiceNo: `TT-INV-${Date.now().toString().slice(-6)}`,
+        invoiceNo: makeInvoiceNo(),
       };
     }
 

@@ -36,7 +36,7 @@ export async function sendAdminSmsAction(
     }
 
     const ip = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    const rl = rateLimit(getClientKey("admin_sms", ip, digits), 20, 15 * 60 * 1000);
+    const rl = await rateLimit(getClientKey("admin_sms", ip, digits), 20, 15 * 60 * 1000);
     if (!rl.ok) {
       return { success: false, error: `Too many messages. Try again in ${rl.retryAfterSec} seconds.` };
     }

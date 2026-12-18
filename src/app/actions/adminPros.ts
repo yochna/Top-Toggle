@@ -3,6 +3,7 @@
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { verifyAdminSession } from "@/lib/auth/adminAuth";
 import { hashProPin } from "@/lib/auth/proAuth";
+import { pinProblem } from "@/lib/security/helpers";
 import { Pro, ServiceType } from "@/types/database";
 
 export async function fetchAdminProsAction(): Promise<{
@@ -47,8 +48,20 @@ export async function toggleProStatusAction(
 
     const supabase = getAdminSupabaseClient();
 
+    const update: Record<string, unknown> = { active };
+    if (active) {
+      // Activating a self-registered (pending) technician is the vetting sign-off.
+      const { data: current } = await (supabase.from("pro") as any)
+        .select("gate_list_status")
+        .eq("id", proId)
+        .maybeSingle();
+      if ((current as any)?.gate_list_status === "pending") {
+        update.gate_list_status = "approved";
+        update.accepting_requests = true;
+      }
+    }
     const { error } = await (supabase.from("pro") as any)
-      .update({ active })
+      .update(update)
       .eq("id", proId);
 
     if (error) {
@@ -76,7 +89,9 @@ export async function addProAction(proData: {
       return { success: false, error: auth.error || "Unauthorized" };
     }
 
-    const pinToSet = proData.pin?.trim() || "1234";
+    const pinToSet = (proData.pin || "").trim();
+    const weak = pinProblem(pinToSet);
+    if (weak) return { success: false, error: weak };
     const pinHash = hashProPin(pinToSet);
 
     const supabase = getAdminSupabaseClient();
@@ -93,7 +108,7 @@ export async function addProAction(proData: {
         active: true,
         gate_list_status: "approved",
         health_score: 5.0,
-        vetting_docs_ref: proData.vetting_docs_ref || "Aadhaar verified",
+        vetting_docs_ref: proData.vetting_docs_ref?.trim() || "Added by admin (vetting details not recorded)",
       })
       .select("*")
       .single();
@@ -118,9 +133,8 @@ export async function resetProPinAction(
       return { success: false, error: "Unauthorized" };
     }
 
-    if (!newPin || newPin.trim().length < 4 || newPin.trim().length > 6) {
-      return { success: false, error: "PIN must be 4 to 6 numerical digits." };
-    }
+    const weak = pinProblem((newPin || "").trim());
+    if (weak) return { success: false, error: weak };
 
     const pinHash = hashProPin(newPin.trim());
 

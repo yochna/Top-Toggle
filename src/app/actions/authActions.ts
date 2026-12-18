@@ -1,9 +1,15 @@
 ﻿"use server";
 
 import { createAdminSession, destroyAdminSession, verifyAdminSession } from "@/lib/auth/adminAuth";
-import { supabase } from "@/lib/supabase/client";
-import { rateLimit, getClientKey } from "@/lib/rateLimit";
-import { headers } from "next/headers";
+import { createClient } from "@supabase/supabase-js";
+import { rateLimit, getClientKey, getClientIp } from "@/lib/rateLimit";
+import { isAdminEmailAllowed, parseAllowlist, safeEqual } from "@/lib/security/helpers";
+
+/** True on a real production deployment (Vercel "production" env, or any prod build outside Vercel). */
+function isProductionDeployment(): boolean {
+  if (process.env.VERCEL_ENV) return process.env.VERCEL_ENV === "production";
+  return process.env.NODE_ENV === "production";
+}
 
 export interface AuthActionResult {
   success: boolean;
@@ -20,13 +26,21 @@ export async function adminLoginAction(
     const email = (formData.get("email") as string)?.trim().toLowerCase();
     const password = (formData.get("password") as string)?.trim();
     const isDemoMode = formData.get("demo") === "true";
-    const ip = headers().get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    const rl = rateLimit(getClientKey("admin_login", ip, email), 8, 15 * 60 * 1000);
-    if (!rl.ok) {
-      return { success: false, error: `Too many login attempts. Try again in ${rl.retryAfterSec} seconds.` };
+    const ip = getClientIp();
+    const rl = await rateLimit(getClientKey("admin_login", ip, email), 8, 15 * 60 * 1000);
+    // Per-account cap as well, so rotating IPs does not allow unlimited guesses.
+    const rlAccount = await rateLimit(getClientKey("admin_login_acct", email), 15, 60 * 60 * 1000);
+    if (!rl.ok || !rlAccount.ok) {
+      return {
+        success: false,
+        error: `Too many login attempts. Try again in ${Math.max(rl.retryAfterSec, rlAccount.retryAfterSec)} seconds.`,
+      };
     }
 
-    const allowDemo = process.env.ALLOW_DEMO_LOGIN === "true" || process.env.NODE_ENV !== "production";
+    // Demo login never works on a production deployment, regardless of env vars.
+    const allowDemo =
+      !isProductionDeployment() &&
+      (process.env.ALLOW_DEMO_LOGIN === "true" || process.env.NODE_ENV !== "production");
 
     if (isDemoMode) {
       if (!allowDemo) {
@@ -44,23 +58,33 @@ export async function adminLoginAction(
       };
     }
 
-    // 1. If live Supabase credentials configured, authenticate via Supabase Auth
+    // 1. If live Supabase credentials configured, authenticate via Supabase Auth,
+    //    then require the email to be on the ADMIN_EMAILS allow-list. Without the
+    //    allow-list, ANY Supabase Auth user (e.g. from open sign-up) could become admin.
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (supabaseUrl && !supabaseUrl.includes("placeholder") && !supabaseUrl.includes("your-project")) {
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (authError || !data.user) {
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (supabaseUrl && anonKey && !supabaseUrl.includes("placeholder") && !supabaseUrl.includes("your-project")) {
+      const allowlist = parseAllowlist(process.env.ADMIN_EMAILS);
+      if (allowlist.length === 0) {
         return {
           success: false,
-          error: "Invalid operator credentials.",
+          error: "Operator access is not configured. Set ADMIN_EMAILS in environment variables.",
         };
       }
 
-      await createAdminSession(data.user.email || email, "admin");
-      return { success: true, email: data.user.email || email, role: "admin" };
+      const authClient = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+      const { data, error: authError } = await authClient.auth.signInWithPassword({ email, password });
+
+      const signedInEmail = data?.user?.email || "";
+      if (authError || !data?.user || !isAdminEmailAllowed(signedInEmail, allowlist)) {
+        // Same message for bad credentials and for "valid user but not an operator".
+        return { success: false, error: "Invalid operator credentials." };
+      }
+
+      await createAdminSession(signedInEmail, "admin");
+      return { success: true, email: signedInEmail, role: "admin" };
     }
 
     // 2. Operator password verification via environment variable
@@ -71,7 +95,7 @@ export async function adminLoginAction(
         error: "Admin password is not configured. Set ADMIN_PASSWORD in environment variables.",
       };
     }
-    if (password === adminPassword) {
+    if (safeEqual(password, adminPassword)) {
       await createAdminSession(email, "dispatcher");
       return { success: true, email, role: "dispatcher" };
     }

@@ -11,12 +11,13 @@ import { Database } from "@/types/database";
 export function getAdminSupabaseClient() {
   const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
 
-  // Prefer service role key on the server. Fall back to anon only for local/dev
-  // setups where RLS allows the required operations (not recommended for production).
+  // Service-role key only. There is deliberately NO fallback to the anon key:
+  // the anon/authenticated roles have no table access (see the
+  // 20261219000000_security_hardening migration), so a fallback would only turn
+  // a clear configuration error into confusing permission failures.
   const serviceRoleKey = (
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_SECRET_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     ""
   ).trim();
 

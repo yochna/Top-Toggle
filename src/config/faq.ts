@@ -32,7 +32,7 @@ export const FAQS: FAQItem[] = [
   {
     question: "How does spare parts billing work? Are there hidden markups?",
     answer:
-      "Zero hidden markups, guaranteed. Technicians procure spare parts directly from neighborhood hardware stores at real store prices. They snap a photo of the physical shop receipt into your digital job sheet. We only apply a transparent flat ₹30 arrangement/procurement fee to cover the technician's market trip.",
+      "Zero hidden markups, guaranteed. Technicians procure spare parts directly from neighborhood hardware stores at real store prices. They snap a photo of the physical shop receipt into your digital job sheet. We add a transparent arrangement/procurement fee of up to ₹30 per bill to cover the technician's market trip.",
     category: "pricing",
   },
   {
@@ -44,7 +44,7 @@ export const FAQS: FAQItem[] = [
   {
     question: "When and how do I pay?",
     answer:
-      "You only pay after the repair is completed and tested in your presence. Tap & Toggle acts as the merchant of record — you can pay instantly via any UPI app (Google Pay, PhonePe, Paytm, BHIM) by scanning the technician's doorstep QR code or tapping the deep-link in your Live Tracker.",
+      "You pay the repair bill only after the work is completed and tested in your presence. (Separately, a non-refundable ₹50 booking fee applies once a technician accepts your request: ₹30 goes to the technician and ₹20 to Tap & Toggle.) You can pay the bill instantly via any UPI app (Google Pay, PhonePe, Paytm, BHIM) by scanning the technician's doorstep QR code or tapping the deep-link in your Live Tracker.",
     category: "pricing",
   },
   {

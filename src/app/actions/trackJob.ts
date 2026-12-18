@@ -5,6 +5,11 @@ import { JobStatus, ServiceType, JobPhoto, JobNotification, PlatformFee } from "
 import { getJobPhotos } from "@/lib/storage/jobPhotos";
 import { isCancellable, getStepIndex } from "@/lib/jobs/workflow";
 import { ensureActiveOffer, getCompletionPin, PLATFORM_FEE } from "@/lib/jobs/dispatch";
+import { grantCustomerAccess, hasCustomerAccess } from "@/lib/auth/customerAccess";
+import { rateLimit, getClientKey, getClientIp } from "@/lib/rateLimit";
+import { isUuid, last4Matches } from "@/lib/security/helpers";
+
+const NO_ACCESS = "Please verify the mobile number on this booking to continue.";
 
 export interface CustomerTrackingData {
   id: string;
@@ -44,8 +49,14 @@ export interface CustomerTrackingData {
 
 export async function fetchCustomerTrackingAction(
   jobId: string
-): Promise<{ success: boolean; data?: CustomerTrackingData; error?: string }> {
+): Promise<{ success: boolean; data?: CustomerTrackingData; error?: string; needsVerification?: boolean }> {
   try {
+    if (!isUuid(jobId)) {
+      return { success: false, error: "Ticket not found. Please verify your tracking link." };
+    }
+    if (!(await hasCustomerAccess(jobId))) {
+      return { success: false, needsVerification: true, error: NO_ACCESS };
+    }
     const supabase = getAdminSupabaseClient();
 
     // Customer tracking also advances the queue if a technician's window expired.
@@ -199,6 +210,7 @@ export async function approveCustomerEstimateAction(
   jobId: string
 ): Promise<{ success: boolean; message?: string; error?: string }> {
   try {
+    if (!(await hasCustomerAccess(jobId))) return { success: false, error: NO_ACCESS };
     const supabase = getAdminSupabaseClient();
     const { data: current, error: readError } = await (supabase.from("job") as any)
       .select("status")
@@ -237,6 +249,7 @@ export async function cancelCustomerJobAction(
   reason?: string
 ): Promise<{ success: boolean; message?: string; error?: string }> {
   try {
+    if (!(await hasCustomerAccess(jobId))) return { success: false, error: NO_ACCESS };
     const supabase = getAdminSupabaseClient();
     const { data: current, error: readError } = await (supabase.from("job") as any)
       .select("status")
@@ -264,7 +277,7 @@ export async function cancelCustomerJobAction(
     const { error } = await (supabase.from("job") as any)
       .update({
         status: "Cancelled",
-        description: reason ? `[Cancelled by Customer: ${reason}]` : undefined,
+        description: reason ? `[Cancelled by Customer: ${String(reason).slice(0, 200)}]` : undefined,
       })
       .eq("id", jobId);
 
@@ -291,6 +304,7 @@ export async function rescheduleCustomerJobAction(
   preferredSlot: string
 ): Promise<{ success: boolean; message?: string; error?: string }> {
   try {
+    if (!(await hasCustomerAccess(jobId))) return { success: false, error: NO_ACCESS };
     const supabase = getAdminSupabaseClient();
     const { data: current, error: readError } = await (supabase.from("job") as any)
       .select("status")
@@ -307,7 +321,7 @@ export async function rescheduleCustomerJobAction(
     const { error } = await (supabase.from("job") as any)
       .update({
         status: "Rescheduled",
-        requested_slot: preferredSlot,
+        requested_slot: String(preferredSlot || "").slice(0, 100),
       })
       .eq("id", jobId);
 
@@ -327,3 +341,44 @@ export async function rescheduleCustomerJobAction(
   }
 }
 
+
+
+/**
+ * Proves the caller knows the phone number on the booking (last 4 digits) and,
+ * if so, sets a signed access cookie for this job only.
+ */
+export async function verifyCustomerAccessAction(
+  jobId: string,
+  last4: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!isUuid(jobId)) return { success: false, error: "Ticket not found." };
+
+    const ip = getClientIp();
+    // Per job (any IP) caps total guesses against the 10,000 possible values;
+    // per IP slows one attacker hopping across many jobs.
+    const perJob = await rateLimit(getClientKey("cust_verify_job", jobId), 8, 60 * 60 * 1000);
+    const perIp = await rateLimit(getClientKey("cust_verify_ip", ip), 30, 60 * 60 * 1000);
+    if (!perJob.ok || !perIp.ok) {
+      const wait = Math.max(perJob.retryAfterSec, perIp.retryAfterSec);
+      return { success: false, error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} minutes.` };
+    }
+
+    const supabase = getAdminSupabaseClient();
+    const { data: job } = await (supabase.from("job") as any)
+      .select("id, customer:customer_id ( phone )")
+      .eq("id", jobId)
+      .maybeSingle();
+
+    const phone = (job as any)?.customer?.phone as string | undefined;
+    // Same message whether the job exists or not, so IDs cannot be probed.
+    if (!phone || !last4Matches(phone, last4)) {
+      return { success: false, error: "Those digits don't match this booking." };
+    }
+
+    await grantCustomerAccess(jobId);
+    return { success: true };
+  } catch {
+    return { success: false, error: "Couldn't verify right now. Please try again shortly." };
+  }
+}

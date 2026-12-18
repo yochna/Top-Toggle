@@ -7,7 +7,7 @@
     "build": "node ./node_modules/next/dist/bin/next build",
     "start": "node ./node_modules/next/dist/bin/next start",
     "lint": "node ./node_modules/next/dist/bin/next lint",
-    "test": "node scripts/run-tests.mjs"
+    "test": "node --experimental-strip-types --no-warnings scripts/run-tests.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",

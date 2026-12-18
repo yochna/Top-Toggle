@@ -7,7 +7,7 @@ const PRO_SESSION_COOKIE_NAME = "tt_pro_session";
 const PRO_SESSION_MAX_AGE = 60 * 60 * 24 * 14; // 14 days in seconds for mobile convenience
 const PIN_SALT = "tt_pro_pin_salt_nibm_pune_2026";
 
-function getSigningSecret(): string {
+export function getSigningSecret(): string {
   const secret =
     process.env.PRO_SESSION_SECRET ||
     process.env.ADMIN_SESSION_SECRET ||
