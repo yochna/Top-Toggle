@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   X,
   QrCode,
@@ -13,7 +13,8 @@ import {
   Smartphone,
   Banknote,
 } from "lucide-react";
-import { SITE_CONFIG } from "@/config/site";
+import { fetchProUpiIdAction, saveProUpiIdAction } from "@/app/actions/bookingFeeActions";
+import { buildUpiUri, upiQrImageUrl, UPI_ID_PATTERN } from "@/lib/jobs/fees";
 import { recordPaymentAction, RecordPaymentInput } from "@/app/actions/paymentActions";
 import { sendAdminSmsAction } from "@/app/actions/sendMessage";
 import { PaymentMethod } from "@/types/database";
@@ -75,21 +76,49 @@ export function DoorstepPaymentModal({
   const [smsNotice, setSmsNotice] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
-  const platformFee = Number(platformFeeAmount) || 0;
-  const totalBill = Number(labor) + Number(parts) + Number(handling) + platformFee;
-  const upiId = SITE_CONFIG.payments.upiId;
-  const merchantName = SITE_CONFIG.payments.merchantName;
+  // The ₹50 booking fee is paid upfront to Tap & Toggle, so the repair bill excludes it.
+  void platformFeeAmount;
+  const totalBill = Number(labor) + Number(parts) + Number(handling);
 
-  // Standard NPCI UPI URI
-  const upiUri = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(
-    merchantName
-  )}&am=${totalBill}&tn=${encodeURIComponent(
-    `TT ${societyName} ${flatNo} #${jobId.slice(0, 6)}`
-  )}&cu=INR`;
+  // The repair bill is paid to the TECHNICIAN's own UPI ID, shown only on the technician's screen.
+  const [payeeUpi, setPayeeUpi] = useState<string | null>(null);
+  const [upiLoaded, setUpiLoaded] = useState(!isProMode);
+  const [upiInput, setUpiInput] = useState("");
+  const [upiSaving, setUpiSaving] = useState(false);
+  const [upiError, setUpiError] = useState<string | null>(null);
 
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
-    upiUri
-  )}`;
+  useEffect(() => {
+    if (!isProMode) return;
+    fetchProUpiIdAction().then((r) => {
+      setPayeeUpi(r.upiId || null);
+      setUpiLoaded(true);
+    });
+  }, [isProMode]);
+
+  const handleSaveUpi = async () => {
+    setUpiError(null);
+    const id = upiInput.trim();
+    if (!UPI_ID_PATTERN.test(id)) {
+      setUpiError("Enter a valid UPI ID, like name@okhdfcbank.");
+      return;
+    }
+    setUpiSaving(true);
+    const res = await saveProUpiIdAction(id);
+    setUpiSaving(false);
+    if (res.success) setPayeeUpi(id);
+    else setUpiError(res.error || "Could not save your UPI ID.");
+  };
+
+  const upiId = payeeUpi || "";
+  const upiUri = payeeUpi
+    ? buildUpiUri({
+        upiId: payeeUpi,
+        name: "Tap & Toggle technician",
+        amount: totalBill,
+        note: `TT ${societyName} ${flatNo} #${jobId.slice(0, 6)}`,
+      })
+    : "";
+  const qrCodeUrl = upiUri ? upiQrImageUrl(upiUri, 220) : "";
 
   // SMS payment request message
   const smsPaymentText = `🧾 TAP & TOGGLE — SERVICE INVOICE
@@ -102,11 +131,10 @@ BILL BREAKDOWN:
 • Labor Charges: ₹${labor}
 • Parts (at actual cost): ₹${parts}
 • Procurement Handling: ₹${handling}
-${platformFee > 0 ? `• Platform Booking Fee (non-refundable): ₹${platformFee}\n` : ""}━━━━━━━━━━━━━━━━━━━━━━━━━━
-TOTAL PAYABLE: ₹${totalBill}
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+REPAIR BILL: ₹${totalBill}
 
-Pay via UPI ID: ${upiId}
-Or pay doorstep directly via Google Pay / PhonePe / Paytm / BHIM.
+Please pay your technician directly at the doorstep via UPI (Google Pay / PhonePe / Paytm / BHIM) or cash.
 
 Your 7-day workmanship warranty is activated upon settlement.`;
 
@@ -136,7 +164,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
       estimate_amount: labor,
       parts_amount: parts,
       handling_fee: handling,
-      platform_fee_amount: platformFee,
+      platform_fee_amount: 0,
     });
 
     if (res.success && res.invoiceNo) {
@@ -258,71 +286,73 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                 </div>
               </div>
 
-              {platformFee > 0 && (
-                <p className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-200 leading-relaxed">
-                  Platform booking fee ₹{platformFee} is non-refundable once a technician accepts: ₹30 to the technician, ₹20 to Tap &amp; Toggle.
-                </p>
-              )}
-
               <div className="pt-2 border-t border-brand-grey-700 flex items-center justify-between text-xs">
-                <span className="text-brand-grey-300 font-semibold">Total Bill:</span>
+                <span className="text-brand-grey-300 font-semibold">Repair bill:</span>
                 <span className="text-lg font-black text-emerald-400">
                   ₹{totalBill}
                 </span>
               </div>
             </div>
 
-            {/* Dynamic UPI QR Code Box */}
-            <div className="bg-white rounded-2xl p-5 text-center space-y-3 border border-brand-grey-300 text-brand-grey-900 shadow-sm">
-              <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-brand-teal-900 uppercase tracking-wider">
-                <QrCode className="w-4 h-4 text-brand-teal-700" />
-                <span>Instant Doorstep UPI QR</span>
-              </div>
-
-              <div className="w-[180px] h-[180px] mx-auto bg-white p-2 rounded-xl border border-brand-grey-200 shadow-xs flex items-center justify-center">
-                {/* Dynamic QR image generated with exact amount and note */}
-                <img
-                  src={qrCodeUrl}
-                  alt="UPI QR Code"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-
-              <div className="text-xs space-y-1">
-                <p className="font-extrabold text-brand-grey-950 text-sm">
-                  Amount: ₹{totalBill}
-                </p>
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-brand-grey-600">
-                  <span className="font-mono">{upiId}</span>
-                  <button
-                    type="button"
-                    onClick={handleCopyUpi}
-                    className="p-1 rounded hover:bg-brand-grey-100 text-brand-teal-700"
-                    title="Copy UPI ID"
-                  >
-                    {copiedUpi ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                  </button>
+            {/* Technician's own UPI QR — never shown in the admin workspace */}
+            {isProMode ? (
+              !upiLoaded ? (
+                <div className="rounded-2xl border border-brand-grey-700 bg-brand-grey-800/60 p-5 text-center text-xs text-brand-grey-400">
+                  Loading your UPI details…
                 </div>
-                <p className="text-[10px] text-brand-grey-500 pt-1">
-                  Supports GPay &bull; PhonePe &bull; Paytm &bull; BHIM &bull; Any Banking App
-                </p>
-              </div>
-
-              {/* Mobile Direct Pay Link */}
-              <div className="pt-1 sm:hidden">
-                <a
-                  href={upiUri}
-                  className="w-full py-2 px-3 rounded-xl bg-brand-teal-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow"
-                >
-                  <Smartphone className="w-3.5 h-3.5" />
-                  <span>Open in UPI App</span>
-                </a>
-              </div>
-            </div>
+              ) : payeeUpi ? (
+                <div className="bg-white rounded-2xl p-5 text-center space-y-3 border border-brand-grey-300 text-brand-grey-900 shadow-sm">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-brand-teal-900 uppercase tracking-wider">
+                    <QrCode className="w-4 h-4 text-brand-teal-700" />
+                    <span>Show this QR to the customer</span>
+                  </div>
+                  <div className="w-[180px] h-[180px] mx-auto bg-white p-2 rounded-xl border border-brand-grey-200 flex items-center justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={qrCodeUrl} alt="UPI QR code for the repair bill" className="w-full h-full object-contain" />
+                  </div>
+                  <div className="text-xs space-y-1">
+                    <p className="font-extrabold text-brand-grey-950 text-sm">Amount: ₹{totalBill}</p>
+                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-brand-grey-600">
+                      <span className="font-mono">{upiId}</span>
+                      <button type="button" onClick={handleCopyUpi} className="p-1 rounded hover:bg-brand-grey-100 text-brand-teal-700" title="Copy UPI ID">
+                        {copiedUpi ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-brand-grey-500 pt-1">Money goes straight to your account. Works with GPay, PhonePe, Paytm and BHIM.</p>
+                  </div>
+                  <div className="pt-1 sm:hidden">
+                    <a href={upiUri} className="w-full py-2 px-3 rounded-xl bg-brand-teal-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow">
+                      <Smartphone className="w-3.5 h-3.5" />
+                      <span>Open in UPI App</span>
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2">
+                  <p className="text-xs font-bold text-amber-200">Add your UPI ID to show a payment QR</p>
+                  <p className="text-[11px] text-amber-100/80">Customers will pay the repair bill straight into this account.</p>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={upiInput}
+                      onChange={(e) => setUpiInput(e.target.value)}
+                      placeholder="yourname@okhdfcbank"
+                      autoCapitalize="none"
+                      className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-brand-grey-900 border border-brand-grey-700 text-xs text-white"
+                    />
+                    <button type="button" onClick={handleSaveUpi} disabled={upiSaving} className="px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-brand-grey-950 text-xs font-bold disabled:opacity-60">
+                      {upiSaving ? "Saving…" : "Save"}
+                    </button>
+                  </div>
+                  {upiError && <p className="text-[11px] text-rose-300">{upiError}</p>}
+                </div>
+              )
+            ) : (
+              <p className="rounded-2xl border border-brand-grey-700 bg-brand-grey-800/60 px-4 py-3 text-[11px] text-brand-grey-300 leading-relaxed">
+                The customer pays the repair bill directly to the technician (the QR appears on the technician&apos;s screen).
+                Use this only to <strong>record a payment that was already received</strong>.
+              </p>
+            )}
 
             {/* SMS Payment Request (admin workspace only) */}
             {!isProMode && (
@@ -347,7 +377,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
             {/* Operator Settlement Confirmation */}
             <div className="pt-2 border-t border-brand-grey-800 space-y-3">
               <span className="text-xs font-bold text-white block">
-                {isProMode ? "Technician Settlement Action" : "Operator Settlement Action"}
+                {isProMode ? "After the customer has paid: how did they pay?" : "Record how the customer paid"}
               </span>
 
               <div className="grid grid-cols-2 gap-2">
@@ -361,7 +391,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                   }`}
                 >
                   <Smartphone className="w-3.5 h-3.5" />
-                  <span>Paid via UPI</span>
+                  <span>UPI</span>
                 </button>
                 <button
                   type="button"
@@ -373,14 +403,14 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                   }`}
                 >
                   <Banknote className="w-3.5 h-3.5" />
-                  <span>Paid via Cash</span>
+                  <span>Cash</span>
                 </button>
               </div>
 
               {paymentMethod === "UPI" && (
                 <div>
                   <label className="text-[10px] text-brand-grey-400 block mb-1">
-                    Optional UPI Transaction ID / UTR
+                    UPI reference / UTR (optional)
                   </label>
                   <input
                     type="text"
@@ -409,7 +439,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Confirm Payment of ₹{totalBill} &amp; Activate Warranty</span>
+                    <span>Yes, I received ₹{totalBill} — mark as paid</span>
                   </>
                 )}
               </button>

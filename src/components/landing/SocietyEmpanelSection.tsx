@@ -33,7 +33,7 @@ export function SocietyEmpanelSection() {
                 </div>
                 <div className="p-3 rounded-xl bg-white border border-brand-grey-200 flex items-start gap-2">
                   <IndianRupee className="w-4 h-4 text-brand-teal-700 mt-0.5" />
-                  <span><strong>Simple pricing</strong><br /><span className="text-brand-grey-600 text-xs">₹50 booking fee per accepted job (₹30 to the technician, ₹20 to Tap & Toggle) — no subscription for societies</span></span>
+                  <span><strong>Simple pricing</strong><br /><span className="text-brand-grey-600 text-xs">Flat ₹50 booking fee per accepted job — no subscription for societies</span></span>
                 </div>
                 <div className="p-3 rounded-xl bg-white border border-brand-grey-200 flex items-start gap-2">
                   <Star className="w-4 h-4 text-brand-amber-500 mt-0.5" />

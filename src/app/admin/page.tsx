@@ -592,7 +592,7 @@ export default function AdminDashboardPage() {
                     </select>
                   </div>
 
-                  {/* Collect UPI Payment Button */}
+                  {/* Record a payment that was already received (QR lives on the technician's screen) */}
                   {job.status === "Paid" || job.status === "Warranty" || job.status === "Closed" ? (
                     <span className="px-2.5 py-1 rounded-xl bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-bold flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3 text-emerald-400" />
@@ -603,10 +603,10 @@ export default function AdminDashboardPage() {
                       type="button"
                       onClick={() => setPaymentJob(job)}
                       className="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-                      title="Collect Doorstep UPI Payment"
+                      title="Record a payment the technician already received"
                     >
                       <QrCode className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Collect UPI</span>
+                      <span className="hidden sm:inline">Record payment</span>
                     </button>
                   )}
 

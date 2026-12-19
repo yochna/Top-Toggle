@@ -14,7 +14,7 @@ import {
   JobPhoto,
 } from "@/types/database";
 import { getJobPhotos } from "@/lib/storage/jobPhotos";
-import { allowedProStatuses, getStepIndex, isAllowedStatusChange } from "@/lib/jobs/workflow";
+import { allowedProStatuses, getStepIndex, isAllowedStatusChange, isCancelled } from "@/lib/jobs/workflow";
 import {
   acceptOfferForPro,
   CLAIMABLE_STATUSES,
@@ -543,6 +543,20 @@ export async function updateProJobStatusAction(
       return { success: false, error: "That step is not allowed from the current stage." };
     }
 
+    // The customer must have paid the booking fee before the technician starts the visit.
+    if (getStepIndex(newStatus) > getStepIndex(currentStatus) && !isCancelled(newStatus)) {
+      const { data: fee } = await (supabase.from("platform_fee") as any)
+        .select("status")
+        .eq("job_id", jobId)
+        .maybeSingle();
+      if (fee && (fee as any).status === "recorded") {
+        return {
+          success: false,
+          error: "Waiting for the customer to pay the ₹50 booking fee. You can start once it is paid.",
+        };
+      }
+    }
+
     const { error } = await (supabase.from("job") as any)
       .update({ status: newStatus })
       .eq("id", jobId);
@@ -634,7 +648,7 @@ export async function addJobExpenseAction(
       const rawJobRow = jobRow as any;
       const labor = Number(rawJobRow?.estimate_amount) || 250;
       const handling = Number(rawJobRow?.handling_fee) || 30;
-      const finalAmount = labor + newPartsTotal + handling + PLATFORM_FEE;
+      const finalAmount = labor + newPartsTotal + handling; // booking fee is paid separately, upfront
 
       await (supabase.from("job") as any)
         .update({
@@ -692,7 +706,7 @@ export async function deleteJobExpenseAction(
       const rawJobRow = jobRow as any;
       const labor = Number(rawJobRow?.estimate_amount) || 250;
       const handling = Number(rawJobRow?.handling_fee) || 30;
-      const finalAmount = labor + newPartsTotal + handling + PLATFORM_FEE;
+      const finalAmount = labor + newPartsTotal + handling; // booking fee is paid separately, upfront
 
       await (supabase.from("job") as any)
         .update({

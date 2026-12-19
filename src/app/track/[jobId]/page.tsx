@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import VerifyAccess from "@/components/customer/VerifyAccess";
+import BookingFeePanel from "@/components/customer/BookingFeePanel";
 import {
   CheckCircle2,
   Clock,
@@ -140,12 +141,10 @@ export default function CustomerTrackingPage() {
   };
 
   const currentStage = ticket ? getStepIndex(ticket.status) + 1 : 1;
-  const platformFeeAmount = Number(ticket?.platform_fee?.amount || 0);
   const calculatedBill =
     (Number(ticket?.estimate_amount) || 0) +
     (Number(ticket?.parts_amount) || 0) +
-    (Number(ticket?.handling_fee) || 0) +
-    platformFeeAmount;
+    (Number(ticket?.handling_fee) || 0);
   const billTotal = Number(ticket?.final_amount) || calculatedBill;
   const showCompletionPin =
     !!ticket?.completion_pin && getStepIndex(ticket.status) >= 4;
@@ -453,7 +452,7 @@ export default function CustomerTrackingPage() {
                   We offer each matching request to the highest-rated available technician first, for 5 minutes each. As soon as one accepts, their name and call button appear here automatically.
                 </p>
                 <p className="text-[11px] text-brand-teal-800 font-semibold">
-                  Once accepted, a non-refundable ₹50 platform booking fee applies (₹30 technician / ₹20 Tap &amp; Toggle).
+                  Once a technician accepts, you pay a non-refundable ₹50 booking fee by UPI to confirm the visit.
                 </p>
               </div>
             )}
@@ -544,22 +543,9 @@ export default function CustomerTrackingPage() {
               </div>
             )}
 
-            {/* Non-refundable platform booking fee */}
+            {/* Booking fee: pay upfront once a technician has accepted */}
             {ticket.platform_fee && (
-              <div className="bg-white rounded-3xl p-5 sm:p-6 border border-amber-200 shadow-sm space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-sm font-extrabold text-brand-grey-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-amber-600" />
-                    <span>Platform Booking Fee</span>
-                  </h3>
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold uppercase">
-                    {ticket.platform_fee.status === "paid" ? "Paid" : "Non-refundable"}
-                  </span>
-                </div>
-                <p className="text-xs text-brand-grey-700 leading-relaxed">
-                  ₹{ticket.platform_fee.amount} applies because a technician accepted your request. It is split as ₹{ticket.platform_fee.pro_amount} to the technician and ₹{ticket.platform_fee.platform_amount} to Tap &amp; Toggle. If you cancel after acceptance, this fee is not refundable.
-                </p>
-              </div>
+              <BookingFeePanel jobId={jobId} ticketRef={`#${ticket.id.slice(0, 8)}`} />
             )}
 
             {/* Transparent Bill Breakdown */}
@@ -595,15 +581,6 @@ export default function CustomerTrackingPage() {
                       </span>
                     </div>
                   ) : null}
-                  {platformFeeAmount > 0 && (
-                    <div className="flex justify-between py-1.5">
-                      <span className="text-brand-grey-600">
-                        Platform Booking Fee (non-refundable)
-                      </span>
-                      <span className="font-bold text-amber-700">₹{platformFeeAmount}</span>
-                    </div>
-                  )}
-
                   {/* Itemized Parts List with Receipt Photos */}
                   {ticket.expenses && ticket.expenses.length > 0 && (
                     <div className="py-2.5 space-y-2 border-t border-brand-grey-100">

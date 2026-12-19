@@ -31,9 +31,10 @@ export const SITE_CONFIG = {
     text: "I understand that Tap & Toggle is a professional service facilitation platform connecting me with independent, vetted trade technicians who perform the on-site work. I agree to the Terms of Service & Privacy Policy, and consent to service communication (SMS/call) under the DPDP Act 2023.",
   },
   payments: {
-    upiId: "tapandtoggle@icici",
+    // Set NEXT_PUBLIC_PLATFORM_UPI_ID in Vercel to your real business UPI ID.
+    upiId: process.env.NEXT_PUBLIC_PLATFORM_UPI_ID || "tapandtoggle@icici",
     merchantName: "Tap & Toggle Services",
-    platformFeePerJob: 50, // ₹50 booking fee once a technician accepts (₹30 technician / ₹20 platform) — mirrors src/lib/jobs/fees.ts
+    platformFeePerJob: 50, // ₹50 booking fee once a technician accepts — mirrors src/lib/jobs/fees.ts
     razorpayEnabled: false,
   },
 } as const;

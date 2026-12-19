@@ -85,10 +85,10 @@ export default function InvoicePage() {
   const laborCost = Number(ticket.estimate_amount) || 250;
   const partsCost = Number(ticket.parts_amount) || 0;
   const handlingCost = Number(ticket.handling_fee) || 30;
-  const platformFeeAmount = Number(ticket.platform_fee?.amount || 0);
+  const bookingFeePaid = ticket.platform_fee?.status === "paid" ? Number(ticket.platform_fee.amount || 0) : 0;
   const totalAmount =
     Number(ticket.final_amount) ||
-    laborCost + partsCost + handlingCost + platformFeeAmount;
+    laborCost + partsCost + handlingCost;
 
   return (
     <div className="min-h-screen bg-brand-grey-100 py-8 px-4 sm:px-6 print:p-0 print:bg-white text-brand-grey-900">
@@ -227,29 +227,23 @@ export default function InvoicePage() {
                 </tr>
               )}
 
-              {platformFeeAmount > 0 && (
-                <tr>
-                  <td className="py-3 px-4">
-                    <span className="font-medium block">Platform Booking Fee</span>
-                    <span className="text-[10px] text-brand-grey-400">
-                      Non-refundable · ₹{ticket.platform_fee?.pro_amount || 30} technician / ₹
-                      {ticket.platform_fee?.platform_amount || 20} Tap &amp; Toggle
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-center">Platform</td>
-                  <td className="py-3 px-4 text-right font-semibold">₹{platformFeeAmount}</td>
-                </tr>
-              )}
             </tbody>
             <tfoot className="bg-brand-grey-50/80 border-t border-brand-grey-200 font-bold">
               <tr>
                 <td colSpan={2} className="py-3.5 px-4 text-sm text-brand-grey-900">
-                  Total Paid via UPI
+                  Repair bill
                 </td>
                 <td className="py-3.5 px-4 text-right text-base text-emerald-700 font-black">
                   ₹{totalAmount}
                 </td>
               </tr>
+              {bookingFeePaid > 0 && (
+                <tr>
+                  <td colSpan={3} className="py-2 px-4 text-[11px] font-normal text-brand-grey-500">
+                    The ₹{bookingFeePaid} booking fee was paid separately when your technician was confirmed and is not part of this bill.
+                  </td>
+                </tr>
+              )}
             </tfoot>
           </table>
         </div>
@@ -258,9 +252,9 @@ export default function InvoicePage() {
         <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2 text-emerald-900 font-bold">
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>PAYMENT STATUS: SETTLED IN FULL</span>
+            <span>REPAIR BILL: SETTLED IN FULL</span>
           </div>
-          <span className="text-[11px] text-emerald-800 font-mono">Merchant: Tap &amp; Toggle</span>
+          <span className="text-[11px] text-emerald-800 font-mono">Paid directly to your technician</span>
         </div>
 
         {/* Official 7-Day Workmanship Warranty Certificate */}

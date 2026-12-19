@@ -157,7 +157,7 @@ export interface PlatformFee {
   amount: number;
   pro_amount: number;
   platform_amount: number;
-  status: "recorded" | "paid" | "waived";
+  status: "recorded" | "submitted" | "paid" | "waived";
   created_at: string;
   paid_at?: string | null;
 }

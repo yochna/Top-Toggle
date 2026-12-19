@@ -212,7 +212,7 @@ export function BookingForm() {
           <div className="mt-4 p-3.5 rounded-2xl bg-brand-teal-50/80 border border-brand-teal-200 text-xs text-brand-teal-950 flex items-start sm:items-center justify-center gap-2.5 text-left sm:text-center shadow-sm">
             <Info className="w-4 h-4 text-brand-teal-700 shrink-0 mt-0.5 sm:mt-0" />
             <span>
-              <strong>Platform Notice:</strong> Tap &amp; Toggle connects you with vetted independent technicians. A non-refundable ₹50 platform booking fee applies only after a technician accepts (₹30 technician / ₹20 Tap &amp; Toggle). Free estimate and 7-day workmanship guarantee included.
+              <strong>Platform Notice:</strong> Tap &amp; Toggle connects you with vetted independent technicians. A non-refundable ₹50 booking fee is payable by UPI once a technician accepts your request. Free estimate and 7-day workmanship guarantee included.
             </span>
           </div>
         </div>
@@ -539,7 +539,7 @@ export function BookingForm() {
             <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed flex items-start gap-2.5">
               <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <span>
-                <strong>How booking works:</strong> After you submit, we offer the request to the highest-rated available technicians, giving each 5 minutes to accept. Once one accepts, a non-refundable ₹50 platform fee applies — ₹30 goes to the technician and ₹20 to Tap &amp; Toggle, even if you later cancel. You only pay the final work bill after the job is done.
+                <strong>How booking works:</strong> After you submit, we offer the request to the highest-rated available technicians, giving each 5 minutes to accept. Once one accepts, you pay a non-refundable ₹50 booking fee by UPI to confirm the visit — it is not returned even if you later decide not to proceed. You pay the repair bill directly to the technician after the job is done.
               </span>
             </div>
 

@@ -380,6 +380,31 @@ assert(H.amountMatches(450, null) === false, "unknown expected amount is not aut
 assert(H.safeEqual("abc", "abc") === true && H.safeEqual("abc", "abd") === false && H.safeEqual("abc", "abcd") === false, "safeEqual behaves for equal / different / different-length");
 
 // ---------------------------------------------------------------------------
+console.log("\n\x1b[1m[GROUP 8] Upfront booking fee: UPI helpers (real module: src/lib/jobs/fees.ts)\x1b[0m");
+// ---------------------------------------------------------------------------
+
+const F = await import("../src/lib/jobs/fees.ts");
+
+assert(F.PLATFORM_FEE === 50 && F.PRO_FEE_SHARE + F.PLATFORM_FEE_SHARE === F.PLATFORM_FEE, "Fee split adds up to the ₹50 booking fee");
+assert(F.UPI_REF_PATTERN.test("412345678901") === true, "12-digit UTR accepted");
+for (const bad of ["41234567890", "4123456789012", "41234567890a", "", "1234 5678 9012"]) {
+  assert(F.UPI_REF_PATTERN.test(bad) === false, `bad UTR rejected: "${bad}"`);
+}
+for (const good of ["raju@okhdfcbank", "tapandtoggle@icici", "9822011111@ybl", "a.b-c_d@paytm"]) {
+  assert(F.UPI_ID_PATTERN.test(good) === true, `valid UPI ID accepted: ${good}`);
+}
+for (const bad of ["raju", "raju@", "@ybl", "ra ju@ybl", "raju@ybl;DROP", "<script>@x"]) {
+  assert(F.UPI_ID_PATTERN.test(bad) === false, `invalid UPI ID rejected: ${bad}`);
+}
+{
+  const uri = F.buildUpiUri({ upiId: "raju@ybl", name: "Tap & Toggle", amount: 50, note: "Booking fee #ab12cd34" });
+  assert(uri.startsWith("upi://pay?pa=raju%40ybl"), "UPI link targets the payee");
+  assert(uri.includes("am=50.00") && uri.includes("cu=INR"), "UPI link carries amount and currency");
+  assert(!uri.includes(" ") && uri.includes("Tap%20%26%20Toggle"), "UPI link is URL-encoded");
+  assert(F.upiQrImageUrl(uri, 180).includes("size=180x180"), "QR image URL has the requested size");
+}
+
+// ---------------------------------------------------------------------------
 console.log("\n=======================================================");
 console.log(`📊 TEST RESULTS: \x1b[32m${passed} PASSED\x1b[0m, \x1b[31m${failed} FAILED\x1b[0m (${passed + failed} total tests)`);
 console.log("=======================================================\n");

@@ -145,10 +145,11 @@ export async function fetchCustomerTrackingAction(
     let platformFee: PlatformFee | null = null;
     try {
       const { data } = await (supabase.from("platform_fee") as any)
-        .select("*")
+        .select("id, job_id, amount, status, created_at, paid_at")
         .eq("job_id", jobId)
         .maybeSingle();
-      platformFee = (data as PlatformFee) || null;
+      // The internal split between technician and platform is never sent to customers.
+      platformFee = data ? ({ ...(data as any), pro_amount: 0, platform_amount: 0 } as PlatformFee) : null;
     } catch {
       // Fee ledger is optional until the dispatch migration is applied.
     }

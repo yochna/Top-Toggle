@@ -39,6 +39,7 @@ import { IssueModal } from "@/components/pro/IssueModal";
 import { DoorstepPaymentModal } from "@/components/admin/DoorstepPaymentModal";
 import { recordProPaymentAction } from "@/app/actions/paymentActions";
 import { PLATFORM_FEE } from "@/lib/jobs/fees";
+import { fetchProJobFeeStatusAction, BookingFeeStatus } from "@/app/actions/bookingFeeActions";
 import { JobStatus, JobExpense, JobIssue } from "@/types/database";
 import {
   JOB_STEPS,
@@ -66,6 +67,22 @@ export default function ProJobExecutionPage() {
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
   const [completionPin, setCompletionPin] = useState("");
   const [pinLoading, setPinLoading] = useState(false);
+  const [feeStatus, setFeeStatus] = useState<BookingFeeStatus | null>(null);
+
+  useEffect(() => {
+    if (!job?.id || !job.pro_id) return;
+    let alive = true;
+    const loadFee = () =>
+      fetchProJobFeeStatusAction(job.id).then((r) => {
+        if (alive && r.success) setFeeStatus(r.status || null);
+      });
+    loadFee();
+    const t = setInterval(loadFee, 20000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [job?.id, job?.pro_id]);
 
   const loadJob = async () => {
     if (!jobId) return;
@@ -221,7 +238,7 @@ export default function ProJobExecutionPage() {
           </div>
 
           <p className="text-[11px] text-brand-grey-400 leading-relaxed">
-            Customer phone and exact address unlock only after you accept. Accepting adds a non-refundable ₹{PLATFORM_FEE} platform fee — ₹30 is credited to you and ₹20 stays with Tap &amp; Toggle.
+            Customer phone and exact address unlock only after you accept. After you accept, the customer pays a ₹{PLATFORM_FEE} booking fee to Tap &amp; Toggle. You can start the visit once it is paid.
           </p>
 
           <div className="grid grid-cols-2 gap-3">
@@ -248,8 +265,8 @@ export default function ProJobExecutionPage() {
   const laborCost = Number(job.estimate_amount) || 250;
   const partsCost = Number(job.parts_amount) || 0;
   const handlingCost = Number(job.handling_fee) || 30;
-  const totalBill =
-    Number(job.final_amount) || laborCost + partsCost + handlingCost + PLATFORM_FEE;
+  // The ₹50 booking fee is paid upfront to Tap & Toggle, so it is not part of what you collect.
+  const totalBill = laborCost + partsCost + handlingCost;
 
   const nextProStatus =
     allowedProStatuses(job.status).find(
@@ -314,6 +331,19 @@ export default function ProJobExecutionPage() {
             <span>Map</span>
           </a>
         </div>
+
+        {/* Booking fee status (customer pays Tap & Toggle upfront) */}
+        {feeStatus === "recorded" && (
+          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs leading-relaxed">
+            <strong className="block text-amber-100">Waiting for the customer&apos;s ₹{PLATFORM_FEE} booking fee</strong>
+            You can start the visit as soon as the customer has paid. We&apos;ve already messaged them.
+          </div>
+        )}
+        {(feeStatus === "submitted" || feeStatus === "paid" || feeStatus === "waived") && (
+          <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+            ✓ Customer has paid the booking fee — you&apos;re clear to start.
+          </div>
+        )}
 
         {/* Resident Name & Contact Details */}
         <div className="p-3 rounded-2xl bg-brand-grey-950/70 border border-brand-grey-800 flex items-center justify-between text-xs">
@@ -675,12 +705,8 @@ export default function ProJobExecutionPage() {
             <span className="font-semibold text-brand-grey-300">₹{handlingCost}</span>
           </div>
 
-          <div className="flex justify-between text-brand-grey-300">
-            <span>Platform Booking Fee (non-refundable):</span>
-            <span className="font-semibold text-amber-400">₹{PLATFORM_FEE}</span>
-          </div>
           <p className="text-[10px] text-brand-grey-500">
-            ₹30 credited to you · ₹20 kept by Tap &amp; Toggle
+            The ₹{PLATFORM_FEE} booking fee is paid by the customer separately to Tap &amp; Toggle — it is not part of this amount.
           </p>
 
           <div className="pt-2 border-t border-brand-grey-800 flex justify-between items-center text-sm font-black">
@@ -749,7 +775,6 @@ export default function ProJobExecutionPage() {
           estimateAmount={laborCost}
           partsAmount={partsCost}
           handlingFee={handlingCost}
-          platformFeeAmount={PLATFORM_FEE}
           recordPayment={recordProPaymentAction}
           isProMode
           onClose={() => setShowPaymentModal(false)}

@@ -5,7 +5,6 @@ import { verifyAdminSession } from "@/lib/auth/adminAuth";
 import { verifyProSession } from "@/lib/auth/proAuth";
 import { PaymentMethod, PaymentStatus, JobStatus } from "@/types/database";
 import { getStepIndex } from "@/lib/jobs/workflow";
-import { PLATFORM_FEE, PLATFORM_FEE_SHARE } from "@/lib/jobs/fees";
 import { makeInvoiceNo } from "@/lib/security/helpers";
 
 export interface RecordPaymentInput {
@@ -34,13 +33,10 @@ async function recordSettlement(
   supabase: NonNullable<ReturnType<typeof getAdminSupabaseClient>>
 ): Promise<PaymentResult> {
   const invoiceNo = makeInvoiceNo();
-  const hasPlatformFee = Number(input.platform_fee_amount || 0) > 0;
-  // With the ₹50 booking fee included, ₹20 stays on the platform and ₹30 goes to the pro.
-  const platformCut = hasPlatformFee ? PLATFORM_FEE_SHARE : 10;
+  // The ₹50 booking fee is paid upfront to Tap & Toggle and tracked separately. The repair bill
+  // is collected by the technician directly, so the technician keeps all of it.
   const settledToPro =
-    input.settled_to_pro_amount !== undefined
-      ? input.settled_to_pro_amount
-      : Math.max(0, Number(input.amount) - platformCut);
+    input.settled_to_pro_amount !== undefined ? input.settled_to_pro_amount : Number(input.amount);
 
   const { data: payment, error: paymentError } = await (supabase
     .from("payment") as any)
@@ -78,13 +74,6 @@ async function recordSettlement(
 
   if (jobUpdateError) {
     console.error("Error updating job status to Paid:", jobUpdateError);
-  }
-
-  if (hasPlatformFee) {
-    const { error: feeError } = await (supabase.from("platform_fee") as any)
-      .update({ status: "paid", paid_at: new Date().toISOString() })
-      .eq("job_id", input.jobId);
-    if (feeError) console.warn("Could not mark platform fee paid:", feeError.message);
   }
 
   return { success: true, paymentId: payment.id, invoiceNo };
@@ -161,14 +150,14 @@ export async function recordProPaymentAction(
     }
 
     const amount = Math.max(0, Number(input.amount) || 0);
-    const settledToPro = Math.max(0, amount - PLATFORM_FEE_SHARE);
+    const settledToPro = amount;
 
     return await recordSettlement(
       {
         ...input,
         amount,
         settled_to_pro_amount: settledToPro,
-        platform_fee_amount: PLATFORM_FEE,
+        platform_fee_amount: 0,
       },
       "Doorstep settlement confirmed by technician",
       supabase

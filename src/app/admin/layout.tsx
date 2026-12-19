@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Menu,
   X,
+  Wallet,
 } from "lucide-react";
 
 interface AdminLayoutProps {
@@ -91,6 +92,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       name: "Pro Bench",
       href: "/admin/pros",
       icon: UserCheck,
+      exact: false,
+    },
+    {
+      name: "Booking Fees",
+      href: "/admin/fees",
+      icon: Wallet,
       exact: false,
     },
     {

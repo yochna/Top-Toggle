@@ -29,7 +29,7 @@ export function RateCard() {
             Know the labor cost before you book. Pick a service and book a visit — we confirm the estimate before any work starts.
           </p>
           <p className="text-xs text-brand-grey-500 mt-2">
-            A non-refundable ₹50 booking fee applies once a technician accepts (₹30 to the technician, ₹20 to Tap & Toggle). No other hidden costs.{" "}
+            A non-refundable ₹50 booking fee is paid once a technician accepts your request. No other hidden costs.{" "}
             <Link
               href="/society-partner"
               className="font-semibold text-brand-teal-700 underline underline-offset-2 hover:text-brand-teal-900"

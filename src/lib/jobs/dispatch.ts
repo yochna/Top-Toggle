@@ -138,7 +138,7 @@ async function getJobContacts(supabase: AdminSupabase, jobId: string, proId?: st
   };
 }
 
-/** Adds the non-refundable ₹50 booking fee (₹30 to pro, ₹20 to platform) once a pro accepts. */
+/** Records the ₹50 booking fee (internal split 30/20, never shown to customers) once a pro accepts. */
 export async function recordPlatformFee(
   supabase: AdminSupabase,
   jobId: string,
@@ -424,10 +424,10 @@ export async function acceptOfferForPro(
       recipientRole: "customer",
       recipientId: job.customer_id,
       title: "Technician accepted your request",
-      body: `${proName} accepted your ${job.service} request #${shortId(jobId)}. A non-refundable ₹${PLATFORM_FEE} platform booking fee now applies (₹${PRO_FEE_SHARE} to technician, ₹${PLATFORM_FEE_SHARE} to Tap & Toggle). Track here: ${getAppUrl()}/track/${jobId}`,
+      body: `${proName} accepted your ${job.service} request #${shortId(jobId)}. Please pay the non-refundable ₹${PLATFORM_FEE} booking fee on your tracking page to confirm the visit. Your completion PIN will appear there once the work is done. Track here: ${getAppUrl()}/track/${jobId}`,
       href: `/track/${jobId}`,
       smsPhone: customer?.phone,
-      smsBody: `Tap & Toggle: ${proName} accepted your ${job.service} request #${shortId(jobId)} at ${societyName}. A non-refundable ₹${PLATFORM_FEE} platform fee applies. Track: ${getAppUrl()}/track/${jobId}`,
+      smsBody: `Tap & Toggle: ${proName} accepted your ${job.service} request #${shortId(jobId)} at ${societyName}. Pay the ₹${PLATFORM_FEE} booking fee here to confirm the visit: ${getAppUrl()}/track/${jobId}`,
     });
 
     await createJobNotification(supabase, {
@@ -435,7 +435,7 @@ export async function acceptOfferForPro(
       recipientRole: "pro",
       recipientId: proId,
       title: "Request accepted — customer details unlocked",
-      body: `${customerName} at ${societyName}${customer?.flat_no ? `, flat ${customer.flat_no}` : ""} is waiting for your visit. ₹${PRO_FEE_SHARE} of the ₹${PLATFORM_FEE} platform fee is credited to you.`,
+      body: `${customerName} at ${societyName}${customer?.flat_no ? `, flat ${customer.flat_no}` : ""} is waiting for your visit. You can start once the customer has paid the booking fee.`,
       href: `/pro/jobs/${jobId}`,
       smsPhone: pro?.phone,
       smsBody: `Tap & Toggle: you accepted job #${shortId(jobId)}. Customer details are now unlocked in the pro portal.`,

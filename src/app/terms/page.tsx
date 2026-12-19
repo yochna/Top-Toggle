@@ -81,7 +81,7 @@ export default function TermsPage() {
               <strong>Inspection Policy:</strong> Estimate-based jobs carry a nominal ₹199 visit/inspection charge, which is <strong>waived (adjusted against your final bill)</strong> when you proceed with the repair. If you do not proceed, any visit charge is confirmed with you before the technician is dispatched. Fixed-price jobs have no separate visit charge.
             </li>
             <li>
-              <strong>Platform Booking Fee:</strong> A non-refundable <strong>₹50</strong> booking fee applies once a technician accepts your request (₹30 goes to the technician, ₹20 to {SITE_CONFIG.name}). No fee is charged if no technician accepts or if you cancel before acceptance.
+              <strong>Platform Booking Fee:</strong> A non-refundable <strong>₹50</strong> booking fee is payable by UPI once a technician accepts your request, to confirm the visit. It is not refunded if you decide not to proceed after the technician arrives. No fee is charged if no technician accepts or if you cancel before acceptance.
             </li>
             <li>
               <strong>Repair Bill — Pay After Completion:</strong> Apart from the booking fee, you pay for the repair only after the job is completed and inspected. There are no advance payments for the repair itself.
