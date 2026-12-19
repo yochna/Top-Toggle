@@ -405,6 +405,46 @@ for (const bad of ["raju", "raju@", "@ybl", "ra ju@ybl", "raju@ybl;DROP", "<scri
 }
 
 // ---------------------------------------------------------------------------
+console.log("\n\x1b[1m[GROUP 9] Reviews + WhatsApp helpers (real modules)\x1b[0m");
+// ---------------------------------------------------------------------------
+
+const R = await import("../src/lib/reviews.ts");
+const WL = await import("../src/lib/waLinks.ts");
+const WT = await import("../src/lib/whatsappTemplates.ts");
+
+// Dispatch score
+assert(R.computeHealthScore([]) === 5, "No reviews keeps the default score of 5.0");
+assert(R.computeHealthScore([1]) === 4, "One 1-star review lowers a new technician to 4.0, not 1.0");
+assert(R.computeHealthScore([5, 5, 5, 5]) === 5, "All 5-star reviews stay at 5.0");
+assert(R.computeHealthScore([1, 1, 1, 1, 1, 1, 1, 1, 1, 1]) < 2.5, "Many bad reviews do pull the score down");
+assert(R.computeHealthScore([0, 9, NaN, 4]) === R.computeHealthScore([4]), "Out-of-range ratings are ignored");
+assert(R.averageRating([]) === null && R.averageRating([4, 5]) === 4.5, "Average rating handles empty and normal input");
+assert(R.cleanReviewTags(["On time", "<script>", "On time", "Late"]).join("|") === "On time|Late", "Only known tags kept, duplicates removed");
+assert(R.cleanReviewTags("nope").length === 0, "Non-array tags give an empty list");
+assert(R.cleanReviewComment("  great job \u0000 ") === "great job", "Comment trimmed and control characters removed");
+assert(R.cleanReviewComment("x".repeat(900)).length === 500, "Comment capped at 500 characters");
+assert(R.cleanReviewComment("   ") === null && R.cleanReviewComment(42) === null, "Blank or non-string comment becomes null");
+
+// wa.me links
+assert(WL.toWhatsAppNumber("98220 11111") === "919822011111", "10-digit number gets 91 prefix");
+assert(WL.toWhatsAppNumber("+91 98220-11111") === "919822011111", "+91 formatted number normalised");
+assert(WL.toWhatsAppNumber("09822011111") === "919822011111", "Leading-zero number normalised");
+assert(WL.toWhatsAppNumber("12345") === "" && WL.toWhatsAppNumber("") === "", "Unusable numbers give an empty string");
+assert(WL.waMeLink("9822011111", "Hi & bye") === "https://wa.me/919822011111?text=Hi%20%26%20bye", "wa.me link encodes the message");
+assert(WL.waMeLink("bad") === "", "Invalid number gives no link");
+assert(WL.waShareLink("a b").startsWith("https://wa.me/?text=a%20b"), "Share link has no recipient");
+
+// Template registry
+for (const t of Object.values(WT.WA_TEMPLATES)) {
+  const vars = (t.body.match(/\{\{\d+\}\}/g) || []).length;
+  assert(vars === t.paramCount, `Template ${t.name}: body variables (${vars}) match paramCount (${t.paramCount})`);
+  assert(/^[a-z0-9_]+$/.test(t.name), `Template ${t.name}: name is valid for WhatsApp`);
+}
+assert(WT.sanitizeTemplateParam("a\n\n  b\t c") === "a b c", "Template values have newlines/tabs/extra spaces collapsed");
+assert(WT.sanitizeTemplateParam("") === "-" && WT.sanitizeTemplateParam(null) === "-", "Empty template values get a placeholder");
+assert(WT.sanitizeTemplateParam("x".repeat(500)).length === 200, "Template values are length-capped");
+
+// ---------------------------------------------------------------------------
 console.log("\n=======================================================");
 console.log(`📊 TEST RESULTS: \x1b[32m${passed} PASSED\x1b[0m, \x1b[31m${failed} FAILED\x1b[0m (${passed + failed} total tests)`);
 console.log("=======================================================\n");

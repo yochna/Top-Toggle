@@ -6,6 +6,7 @@ import { verifyProSession } from "@/lib/auth/proAuth";
 import { PaymentMethod, PaymentStatus, JobStatus } from "@/types/database";
 import { getStepIndex } from "@/lib/jobs/workflow";
 import { makeInvoiceNo } from "@/lib/security/helpers";
+import { notifyCustomerReviewRequest } from "@/lib/jobs/dispatch";
 
 export interface RecordPaymentInput {
   jobId: string;
@@ -74,6 +75,9 @@ async function recordSettlement(
 
   if (jobUpdateError) {
     console.error("Error updating job status to Paid:", jobUpdateError);
+  } else {
+    // Invite the customer to rate the visit (WhatsApp/SMS/in-app; never blocks payment).
+    await notifyCustomerReviewRequest(supabase, input.jobId);
   }
 
   return { success: true, paymentId: payment.id, invoiceNo };

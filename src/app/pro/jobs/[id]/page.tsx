@@ -24,6 +24,7 @@ import {
   ChevronRight,
   ExternalLink,
   Image as ImageIcon,
+  MessageCircle,
 } from "lucide-react";
 import {
   fetchProJobDetailAction,
@@ -40,6 +41,7 @@ import { DoorstepPaymentModal } from "@/components/admin/DoorstepPaymentModal";
 import { recordProPaymentAction } from "@/app/actions/paymentActions";
 import { PLATFORM_FEE } from "@/lib/jobs/fees";
 import { fetchProJobFeeStatusAction, BookingFeeStatus } from "@/app/actions/bookingFeeActions";
+import { waMeLink } from "@/lib/waLinks";
 import { JobStatus, JobExpense, JobIssue } from "@/types/database";
 import {
   JOB_STEPS,
@@ -351,6 +353,22 @@ export default function ProJobExecutionPage() {
             <User className="w-4 h-4 text-brand-grey-400" />
             <span className="font-bold text-white">{job.customer?.name}</span>
           </div>
+
+          {job.customer?.phone && waMeLink(job.customer.phone) && (
+            <a
+              href={waMeLink(
+                job.customer.phone,
+                `Hi ${job.customer.name || ""}, this is your Tap & Toggle technician for request #${job.id.slice(0, 8)}.`
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-lg bg-brand-grey-800 hover:bg-brand-grey-700 text-[#25D366] font-bold flex items-center gap-1.5 transition"
+              aria-label="WhatsApp the customer"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>WhatsApp</span>
+            </a>
+          )}
 
           {job.customer?.phone && (
             <a

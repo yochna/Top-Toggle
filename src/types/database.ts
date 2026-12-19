@@ -68,6 +68,8 @@ export interface Pro {
   vetting_docs_ref?: string | null;
   gate_list_status?: string | null;
   health_score?: number | null;
+  review_count?: number | null;
+  review_avg?: number | null;
   personal_accident_doc?: string | null;
   created_at: string;
 }

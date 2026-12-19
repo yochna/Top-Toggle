@@ -315,7 +315,12 @@ const loadPros = async () => {
                 <span className="text-[10px] text-brand-grey-400 block">Quality Rating</span>
                 <span className="text-white font-bold flex items-center gap-1 mt-0.5">
                   <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  <span>{pro.health_score || 5.0} / 5.0</span>
+                  <span>
+                    {Number(pro.health_score || 5).toFixed(1)} / 5.0
+                    <span className="ml-1.5 font-normal text-brand-grey-400">
+                      ({pro.review_count || 0} review{(pro.review_count || 0) === 1 ? "" : "s"})
+                    </span>
+                  </span>
                 </span>
               </div>
               <div>

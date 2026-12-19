@@ -219,7 +219,7 @@ function ProLoginInner() {
             {mode === "forgot" && resetStep === "confirm" && (
               <div>
                 <label className="block text-xs font-semibold text-brand-grey-300 mb-1.5">
-                  6-digit code from SMS
+                  6-digit code we sent you
                 </label>
                 <input
                   type="text"
@@ -281,7 +281,7 @@ function ProLoginInner() {
                       ? "Submit for Verification"
                       : mode === "forgot"
                       ? resetStep === "request"
-                        ? "Send Code by SMS"
+                        ? "Send Code"
                         : "Set New PIN & Sign In"
                       : "Sign In to Dashboard"}
                   </span>
@@ -296,7 +296,7 @@ function ProLoginInner() {
                 onClick={() => switchMode("forgot")}
                 className="w-full py-2.5 rounded-xl bg-brand-grey-800/70 hover:bg-brand-grey-800 border border-brand-grey-700 text-brand-grey-200 text-xs font-semibold transition cursor-pointer"
               >
-                Forgot PIN? Reset with SMS code
+                Forgot PIN? Reset with a code
               </button>
             )}
           </form>

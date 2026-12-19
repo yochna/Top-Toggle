@@ -76,7 +76,7 @@ export default function AdminFeesPage() {
   const owedToPros = groups.payout.reduce((sum, r) => sum + r.pro_amount, 0);
 
   return (
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black text-white flex items-center gap-2">

@@ -12,6 +12,7 @@ import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { Pro } from "@/types/database";
 import { rateLimit, getClientKey, getClientIp } from "@/lib/rateLimit";
 import { sendSms, isSmsConfigured } from "@/lib/sms";
+import { sendWhatsAppTemplate, isWhatsAppConfigured } from "@/lib/whatsapp";
 import { cleanPhone, generateOtp, hashOtp, pinProblem, safeEqual } from "@/lib/security/helpers";
 
 export interface ProAuthActionResult {
@@ -55,12 +56,12 @@ async function findProByPhone(supabase: ReturnType<typeof getAdminSupabaseClient
 export async function requestProPinResetAction(formData: FormData): Promise<ProAuthActionResult> {
   const neutral: ProAuthActionResult = {
     success: true,
-    message: "If this number is registered, a 6-digit code has been sent by SMS. It is valid for 10 minutes.",
+    message: "If this number is registered, a 6-digit code has been sent by WhatsApp or SMS. It is valid for 10 minutes.",
   };
   try {
     // No SMS provider configured (production): everyone gets the same answer and nothing is stored,
     // so this reveals nothing about which numbers are registered. Dispatch resets PINs from Admin → Pros.
-    if (isProductionDeployment() && !isSmsConfigured()) {
+    if (isProductionDeployment() && !isSmsConfigured() && !isWhatsAppConfigured()) {
       return {
         success: true,
         manual: true,
@@ -106,10 +107,17 @@ export async function requestProPinResetAction(formData: FormData): Promise<ProA
       return { success: false, error: "Couldn't send a code right now. Please try again." };
     }
 
-    const sms = await sendSms({
-      toPhone: pro.phone,
-      body: `Tap & Toggle: your PIN reset code is ${code}. Valid for 10 minutes. Never share it with anyone.`,
-    });
+    // WhatsApp first (cheap, and technicians already use it), SMS as the fallback.
+    let sms: { ok: boolean; error?: string } = { ok: false, error: "no channel configured" };
+    if (isWhatsAppConfigured()) {
+      sms = await sendWhatsAppTemplate({ toPhone: pro.phone, template: "tt_pin_code", params: [code] });
+    }
+    if (!sms.ok) {
+      sms = await sendSms({
+        toPhone: pro.phone,
+        body: `Tap & Toggle: your PIN reset code is ${code}. Valid for 10 minutes. Never share it with anyone.`,
+      });
+    }
 
     if (!sms.ok) {
       if (!isProductionDeployment()) {
@@ -120,7 +128,7 @@ export async function requestProPinResetAction(formData: FormData): Promise<ProA
       console.error("PIN reset SMS failed:", sms.error);
       return {
         success: false,
-        error: "We couldn't send the SMS right now. Please contact Tap & Toggle dispatch to reset your PIN.",
+        error: "We couldn't send the code right now. Please contact Tap & Toggle dispatch to reset your PIN.",
       };
     }
     return neutral;

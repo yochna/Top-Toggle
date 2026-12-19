@@ -70,10 +70,11 @@ export default function PrivacyPage() {
           </p>
           <ul className="space-y-2 text-sm text-brand-grey-700 pl-4 list-disc">
             <li><strong>Full Name:</strong> To address you and coordinate gate entry permissions.</li>
-            <li><strong>Phone Number (SMS/Call):</strong> Our primary channel for diagnostic quotes, free estimates, dispatch updates, and billing.</li>
+            <li><strong>Phone Number (WhatsApp/SMS/Call):</strong> Our primary channel for diagnostic quotes, free estimates, dispatch updates, and billing. We send booking-related updates by WhatsApp, SMS and in the app; we do not use your number for unrelated marketing.</li>
             <li><strong>Flat / Unit Number & Housing Society:</strong> To route our vetted technician to your doorstep and comply with society security gates.</li>
             <li><strong>Repair Description:</strong> Technical details of the leak, electrical fault, or requested maintenance.</li>
             <li><strong>Optional Fixture Photos:</strong> Images submitted by you to assist diagnosis.</li>
+            <li><strong>Reviews:</strong> If you rate a visit, we store your star rating, any tags you choose and your optional comment, linked to that job and technician, to maintain service quality.</li>
           </ul>
         </section>
 

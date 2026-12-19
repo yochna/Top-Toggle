@@ -122,68 +122,43 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   return (
     <div className="min-h-screen bg-brand-grey-900 text-brand-grey-100 flex flex-col">
-      {/* Top Dispatch Navigation Bar */}
+      {/* Top Dispatch Navigation Bar: brand row + scrollable tab row (nothing wraps) */}
       <header className="sticky top-0 z-40 bg-brand-grey-950/95 backdrop-blur-md border-b border-brand-grey-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            {/* Left: Brand & Hub Info */}
-            <div className="flex items-center gap-4">
-              <Link href="/admin" className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-teal-500 to-brand-teal-700 flex items-center justify-center text-white font-black text-base shadow">
+          <div className="flex items-center justify-between h-14 gap-4">
+            {/* Left: Brand */}
+            <div className="flex items-center gap-4 min-w-0">
+              <Link href="/admin" className="flex items-center gap-2.5 shrink-0">
+                <div className="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-brand-teal-500 to-brand-teal-700 flex items-center justify-center text-white font-black text-base shadow">
                   T
                 </div>
-                <div>
+                <div className="leading-tight">
                   <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-white text-base tracking-tight">
+                    <span className="font-extrabold text-white text-base tracking-tight whitespace-nowrap">
                       Tap &amp; Toggle
                     </span>
                     <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-brand-teal-900/80 text-brand-teal-300 border border-brand-teal-700/50">
                       DISPATCH
                     </span>
                   </div>
-                  <p className="text-[10px] text-brand-grey-400 leading-none">
+                  <p className="hidden sm:block text-[10px] text-brand-grey-400 whitespace-nowrap">
                     NIBM Hyperlocal Operations Hub
                   </p>
                 </div>
               </Link>
 
-              {/* Status Pill */}
-              <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-800 text-[11px] text-emerald-300">
+              <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-800 text-[11px] text-emerald-300 whitespace-nowrap">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 <span>NIBMgaon · Nyati · Sus Active</span>
               </div>
             </div>
 
-            {/* Desktop Navigation Links */}
-            <nav className="hidden md:flex items-center gap-1">
-              {navItems.map((item) => {
-                const isActive = item.exact
-                  ? pathname === item.href
-                  : pathname.startsWith(item.href);
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
-                      isActive
-                        ? "bg-brand-teal-600/30 text-brand-teal-300 border border-brand-teal-500/30"
-                        : "text-brand-grey-400 hover:text-white hover:bg-brand-grey-800"
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{item.name}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-
             {/* Right: Actions & User Info */}
-            <div className="hidden md:flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-3 shrink-0">
               <Link
                 href="/"
                 target="_blank"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-brand-grey-400 hover:text-white hover:bg-brand-grey-800/80 transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-brand-grey-400 hover:text-white hover:bg-brand-grey-800/80 transition whitespace-nowrap"
               >
                 <span>Customer Site</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -204,6 +179,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                 type="button"
                 onClick={handleSignOut}
                 title="Sign Out"
+                aria-label="Sign out"
                 className="p-1.5 rounded-lg text-brand-grey-400 hover:text-red-400 hover:bg-red-950/40 transition cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
@@ -215,25 +191,46 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                aria-label="Toggle menu"
                 className="p-2 rounded-lg text-brand-grey-300 hover:bg-brand-grey-800"
               >
-                {mobileMenuOpen ? (
-                  <X className="w-5 h-5" />
-                ) : (
-                  <Menu className="w-5 h-5" />
-                )}
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
             </div>
           </div>
+
+          {/* Desktop tab row */}
+          <nav
+            aria-label="Operator navigation"
+            className="hidden md:flex items-center gap-1 -mb-px overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {navItems.map((item) => {
+              const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap border-b-2 transition ${
+                    isActive
+                      ? "border-brand-teal-400 text-brand-teal-300"
+                      : "border-transparent text-brand-grey-400 hover:text-white hover:border-brand-grey-600"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.name}</span>
+                </Link>
+              );
+            })}
+          </nav>
         </div>
 
         {/* Mobile Dropdown Navigation */}
         {mobileMenuOpen && (
           <div className="md:hidden px-4 pt-2 pb-4 space-y-1 bg-brand-grey-950 border-b border-brand-grey-800">
             {navItems.map((item) => {
-              const isActive = item.exact
-                ? pathname === item.href
-                : pathname.startsWith(item.href);
+              const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
               const Icon = item.icon;
               return (
                 <Link
@@ -241,9 +238,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold ${
-                    isActive
-                      ? "bg-brand-teal-600/30 text-brand-teal-300"
-                      : "text-brand-grey-400 hover:bg-brand-grey-900 text-white"
+                    isActive ? "bg-brand-teal-600/30 text-brand-teal-300" : "text-brand-grey-300 hover:bg-brand-grey-900 hover:text-white"
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -256,11 +251,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                 <span>Customer Site</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </Link>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="text-red-400 hover:text-red-300 flex items-center gap-1"
-              >
+              <button type="button" onClick={handleSignOut} className="text-red-400 hover:text-red-300 flex items-center gap-1">
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Sign Out</span>
               </button>

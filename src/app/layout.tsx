@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { SITE_CONFIG } from "@/config/site";
 import Link from "next/link";
+import SiteChrome from "@/components/layout/SiteChrome";
 import { Droplets, Zap, ShieldCheck, Lock, HardHat } from "lucide-react";
 
 const inter = Inter({
@@ -24,6 +25,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={inter.variable} style={{ scrollBehavior: "smooth" }}>
       <body className="min-h-screen flex flex-col bg-brand-grey-50 text-brand-grey-900 antialiased selection:bg-brand-teal-100 selection:text-brand-teal-900">
+        <SiteChrome
+          header={
+            <>
         {/* Header Navigation */}
         <header className="sticky top-0 z-50 w-full border-b border-brand-teal-900/10 bg-white/95 backdrop-blur-md">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
@@ -106,11 +110,10 @@ export default function RootLayout({
           </div>
         </header>
 
-        {/* Main Content */}
-        <main className="flex-1">
-          {children}
-        </main>
-
+            </>
+          }
+          footer={
+            <>
         {/* Footer */}
         <footer className="border-t border-brand-grey-200 bg-white">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -166,6 +169,11 @@ export default function RootLayout({
             </div>
           </div>
         </footer>
+            </>
+          }
+        >
+          {children}
+        </SiteChrome>
       </body>
     </html>
   );

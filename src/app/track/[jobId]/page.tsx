@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import VerifyAccess from "@/components/customer/VerifyAccess";
 import BookingFeePanel from "@/components/customer/BookingFeePanel";
+import { waMeLink, waShareLink, dispatchWhatsAppNumber } from "@/lib/waLinks";
+import ReviewPrompt from "@/components/customer/ReviewPrompt";
 import {
   CheckCircle2,
   Clock,
@@ -33,6 +35,7 @@ import {
   Image as ImageIcon,
   Maximize2,
   X,
+  MessageCircle,
 } from "lucide-react";
 import { SITE_CONFIG } from "@/config/site";
 import { JOB_STEPS, getStep, getStepIndex, isCancellable } from "@/lib/jobs/workflow";
@@ -124,6 +127,11 @@ export default function CustomerTrackingPage() {
     setActionLoading(false);
   };
 
+  const handleShareWhatsApp = () => {
+    const text = `Track our ${ticket?.service} service request (Tap & Toggle ticket #${ticket?.id.slice(0, 8)}): ${window.location.href}`;
+    window.open(waShareLink(text), "_blank", "noopener,noreferrer");
+  };
+
   const handleShareLink = () => {
     if (navigator.share) {
       navigator
@@ -163,6 +171,16 @@ export default function CustomerTrackingPage() {
           </Link>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleShareWhatsApp}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-brand-grey-200 text-xs font-semibold text-brand-grey-700 hover:bg-emerald-50 hover:border-emerald-300 transition shadow-xs cursor-pointer"
+              title="Share on WhatsApp"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
+              <span className="hidden sm:inline">WhatsApp</span>
+            </button>
+
             <button
               type="button"
               onClick={handleShareLink}
@@ -526,6 +544,22 @@ export default function CustomerTrackingPage() {
                     </div>
                   </div>
 
+                  {ticket.pro.phone && waMeLink(ticket.pro.phone) && (
+                    <a
+                      href={waMeLink(
+                        ticket.pro.phone,
+                        `Hi ${ticket.pro.name}, this is the customer for Tap & Toggle ticket #${ticket.id.slice(0, 8)}.`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-3 rounded-2xl bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition"
+                      title="WhatsApp Technician"
+                      aria-label="WhatsApp technician"
+                    >
+                      <MessageCircle className="w-5 h-5" />
+                    </a>
+                  )}
+
                   {ticket.pro.phone && (
                     <a
                       href={`tel:${ticket.pro.phone}`}
@@ -542,6 +576,9 @@ export default function CustomerTrackingPage() {
                 </div>
               </div>
             )}
+
+            {/* Review: appears once the technician has finished the work */}
+            {currentStage >= 5 && <ReviewPrompt jobId={jobId} />}
 
             {/* Booking fee: pay upfront once a technician has accepted */}
             {ticket.platform_fee && (
@@ -809,7 +846,19 @@ export default function CustomerTrackingPage() {
                   Our NIBM operations team is available directly on message
                 </p>
               </div>
-              <span className="text-xs text-brand-grey-500">Support is available through Tap &amp; Toggle dispatch.</span>
+              {dispatchWhatsAppNumber() ? (
+                <a
+                  href={waMeLink(dispatchWhatsAppNumber(), `Hi Tap & Toggle, I need help with ticket #${ticket.id.slice(0, 8)}.`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5b] text-white text-sm font-bold px-5 py-2.5 transition-colors whitespace-nowrap"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Chat on WhatsApp</span>
+                </a>
+              ) : (
+                <span className="text-xs text-brand-grey-500">Support is available through Tap &amp; Toggle dispatch.</span>
+              )}
             </div>
           </div>
         )}
