@@ -6,14 +6,11 @@ import {
   verifyProSession,
   verifyProPin,
   hashProPin,
-  getSigningSecret,
 } from "@/lib/auth/proAuth";
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { Pro } from "@/types/database";
 import { rateLimit, getClientKey, getClientIp } from "@/lib/rateLimit";
-import { sendSms, isSmsConfigured } from "@/lib/sms";
-import { sendWhatsAppTemplate, isWhatsAppConfigured } from "@/lib/whatsapp";
-import { cleanPhone, generateOtp, hashOtp, pinProblem, safeEqual } from "@/lib/security/helpers";
+import { cleanPhone, pinProblem, safeEqual } from "@/lib/security/helpers";
 
 export interface ProAuthActionResult {
   success: boolean;
@@ -24,22 +21,13 @@ export interface ProAuthActionResult {
     service: string;
   };
   error?: string;
-  /** Neutral confirmation text (e.g. "code sent"). */
+  /** Confirmation text for registration/reset outcomes. */
   message?: string;
   /** True when the account exists but an admin has not approved it yet (no session issued). */
   pending?: boolean;
-  /** True when self-service reset is unavailable and dispatch must reset the PIN by hand. */
-  manual?: boolean;
 }
 
-const OTP_TTL_MS = 10 * 60 * 1000;
-const OTP_MAX_ATTEMPTS = 5;
 const PRO_COLUMNS = "id, name, phone, service, active, pin_hash, gate_list_status";
-
-function isProductionDeployment(): boolean {
-  if (process.env.VERCEL_ENV) return process.env.VERCEL_ENV === "production";
-  return process.env.NODE_ENV === "production";
-}
 
 async function findProByPhone(supabase: ReturnType<typeof getAdminSupabaseClient>, cleanInputPhone: string) {
   const { data, error } = await supabase.from("pro").select(PRO_COLUMNS);
@@ -50,150 +38,50 @@ async function findProByPhone(supabase: ReturnType<typeof getAdminSupabaseClient
 }
 
 /**
- * Step 1 of "Forgot PIN": send a one-time code by SMS to the number on file.
- * Always returns the same neutral message so numbers cannot be enumerated.
+ * Self-service PIN reset. A registered technician proves ownership of the
+ * mobile number on file, chooses a new PIN, and signs in immediately.
+ * No verification code or operator approval is required.
  */
-export async function requestProPinResetAction(formData: FormData): Promise<ProAuthActionResult> {
-  const neutral: ProAuthActionResult = {
-    success: true,
-    message: "If this number is registered, a 6-digit code has been sent by WhatsApp or SMS. It is valid for 10 minutes.",
-  };
+export async function resetProPinAction(formData: FormData): Promise<ProAuthActionResult> {
   try {
-    // No SMS provider configured (production): everyone gets the same answer and nothing is stored,
-    // so this reveals nothing about which numbers are registered. Dispatch resets PINs from Admin → Pros.
-    if (isProductionDeployment() && !isSmsConfigured() && !isWhatsAppConfigured()) {
-      return {
-        success: true,
-        manual: true,
-        message:
-          "Self-service PIN reset isn't available right now. Please call or WhatsApp Tap & Toggle dispatch from your registered number and we'll reset it for you.",
-      };
-    }
-
     const ip = getClientIp();
     const phone = cleanPhone(((formData.get("phone") as string) || "").trim());
-    if (phone.length !== 10) return { success: false, error: "Enter a valid 10-digit mobile number." };
+    const pin = ((formData.get("pin") as string) || "").trim();
+    const confirmPin = ((formData.get("confirm_pin") as string) || "").trim();
 
     const [a, b, c] = await Promise.all([
-      rateLimit(getClientKey("pro_otp_req", ip, phone), 3, 30 * 60 * 1000),
-      rateLimit(getClientKey("pro_otp_req_phone", phone), 5, 60 * 60 * 1000),
-      rateLimit(getClientKey("pro_otp_req_ip", ip), 15, 60 * 60 * 1000),
+      rateLimit(getClientKey("pro_reset", ip, phone), 8, 30 * 60 * 1000),
+      rateLimit(getClientKey("pro_reset_phone", phone), 12, 60 * 60 * 1000),
+      rateLimit(getClientKey("pro_reset_ip", ip), 25, 60 * 60 * 1000),
     ]);
     if (!a.ok || !b.ok || !c.ok) {
       const wait = Math.max(a.retryAfterSec, b.retryAfterSec, c.retryAfterSec);
-      return { success: false, error: `Too many requests. Try again in ${Math.ceil(wait / 60)} minutes.` };
-    }
-
-    const supabase = getAdminSupabaseClient();
-    const pro = await findProByPhone(supabase, phone);
-    if (!pro) return neutral;
-
-    const code = generateOtp();
-    const codeHash = hashOtp(code, getSigningSecret(), pro.id);
-
-    // Only the newest code is valid.
-    await (supabase.from("pro_pin_reset") as any)
-      .update({ consumed_at: new Date().toISOString() })
-      .eq("pro_id", pro.id)
-      .is("consumed_at", null);
-
-    const { error: insertError } = await (supabase.from("pro_pin_reset") as any).insert({
-      pro_id: pro.id,
-      code_hash: codeHash,
-      expires_at: new Date(Date.now() + OTP_TTL_MS).toISOString(),
-    });
-    if (insertError) {
-      console.error("pro_pin_reset insert failed:", insertError.message);
-      return { success: false, error: "Couldn't send a code right now. Please try again." };
-    }
-
-    // WhatsApp first (cheap, and technicians already use it), SMS as the fallback.
-    let sms: { ok: boolean; error?: string } = { ok: false, error: "no channel configured" };
-    if (isWhatsAppConfigured()) {
-      sms = await sendWhatsAppTemplate({ toPhone: pro.phone, template: "tt_pin_code", params: [code] });
-    }
-    if (!sms.ok) {
-      sms = await sendSms({
-        toPhone: pro.phone,
-        body: `Tap & Toggle: your PIN reset code is ${code}. Valid for 10 minutes. Never share it with anyone.`,
-      });
-    }
-
-    if (!sms.ok) {
-      if (!isProductionDeployment()) {
-        // Local development only: surface the code in the server log.
-        console.warn(`[dev only] PIN reset code for ${phone}: ${code} (SMS: ${sms.error || "not sent"})`);
-        return neutral;
-      }
-      console.error("PIN reset SMS failed:", sms.error);
       return {
         success: false,
-        error: "We couldn't send the code right now. Please contact Tap & Toggle dispatch to reset your PIN.",
+        error: `Too many reset attempts. Try again in ${Math.ceil(wait / 60)} minutes.`,
       };
-    }
-    return neutral;
-  } catch (err: any) {
-    console.error("requestProPinResetAction failed:", err?.message);
-    return { success: false, error: "Couldn't send a code right now. Please try again." };
-  }
-}
-
-/** Step 2 of "Forgot PIN": verify the SMS code, then set the new PIN. */
-export async function resetOwnProPinAction(formData: FormData): Promise<ProAuthActionResult> {
-  const invalid: ProAuthActionResult = { success: false, error: "That code is invalid or has expired. Request a new one." };
-  try {
-    const ip = getClientIp();
-    const phone = cleanPhone(((formData.get("phone") as string) || "").trim());
-    const otp = ((formData.get("otp") as string) || "").trim();
-    const pin = ((formData.get("pin") as string) || "").trim();
-
-    const [a, b] = await Promise.all([
-      rateLimit(getClientKey("pro_reset", ip, phone), 8, 30 * 60 * 1000),
-      rateLimit(getClientKey("pro_reset_phone", phone), 12, 60 * 60 * 1000),
-    ]);
-    if (!a.ok || !b.ok) {
-      return { success: false, error: `Too many attempts. Try again in ${Math.ceil(Math.max(a.retryAfterSec, b.retryAfterSec) / 60)} minutes.` };
     }
 
     if (phone.length !== 10) return { success: false, error: "Enter a valid 10-digit mobile number." };
-    if (!/^\d{6}$/.test(otp)) return { success: false, error: "Enter the 6-digit code from the SMS." };
     const weak = pinProblem(pin);
     if (weak) return { success: false, error: weak };
+    if (pin !== confirmPin) return { success: false, error: "The PINs do not match." };
 
     const supabase = getAdminSupabaseClient();
     const pro = await findProByPhone(supabase, phone);
-    if (!pro) return invalid;
-
-    const { data: rows } = await (supabase.from("pro_pin_reset") as any)
-      .select("id, code_hash, expires_at, attempts")
-      .eq("pro_id", pro.id)
-      .is("consumed_at", null)
-      .order("created_at", { ascending: false })
-      .limit(1);
-    const row = (rows || [])[0] as { id: string; code_hash: string; expires_at: string; attempts: number } | undefined;
-    if (!row || new Date(row.expires_at).getTime() < Date.now() || row.attempts >= OTP_MAX_ATTEMPTS) {
-      return invalid;
+    if (!pro) {
+      return {
+        success: false,
+        error: "No technician account is registered with this mobile number.",
+      };
     }
-
-    // Burn an attempt before comparing (optimistic lock stops parallel guesses sharing one attempt).
-    const { data: bumped } = await (supabase.from("pro_pin_reset") as any)
-      .update({ attempts: row.attempts + 1 })
-      .eq("id", row.id)
-      .eq("attempts", row.attempts)
-      .select("id");
-    if (!bumped || bumped.length === 0) return invalid;
-
-    const expected = hashOtp(otp, getSigningSecret(), pro.id);
-    if (!safeEqual(expected, row.code_hash)) return invalid;
-
-    await (supabase.from("pro_pin_reset") as any)
-      .update({ consumed_at: new Date().toISOString() })
-      .eq("id", row.id);
 
     const { error: updateError } = await (supabase.from("pro") as any)
       .update({ pin_hash: hashProPin(pin), pin_updated_at: new Date().toISOString() })
       .eq("id", pro.id);
-    if (updateError) return { success: false, error: "Couldn't reset PIN right now. Please try again." };
+    if (updateError) {
+      return { success: false, error: "Couldn't reset PIN right now. Please try again." };
+    }
 
     if (!pro.active) {
       return {
@@ -204,9 +92,12 @@ export async function resetOwnProPinAction(formData: FormData): Promise<ProAuthA
     }
 
     await createProSession(pro as Pro);
-    return { success: true, pro: { id: pro.id, name: pro.name, phone: pro.phone, service: pro.service } };
+    return {
+      success: true,
+      pro: { id: pro.id, name: pro.name, phone: pro.phone, service: pro.service },
+    };
   } catch (err: any) {
-    console.error("resetOwnProPinAction failed:", err?.message);
+    console.error("resetProPinAction failed:", err?.message);
     return { success: false, error: "Couldn't reset PIN right now. Please try again." };
   }
 }

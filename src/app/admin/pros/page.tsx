@@ -253,7 +253,7 @@ const loadPros = async () => {
           >
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-grey-700 to-brand-grey-800 border border-brand-grey-600 flex items-center justify-center text-white font-bold text-lg shadow">
+                <div className="w-12 h-12 rounded-2xl bg-brand-grey-800 border border-brand-grey-600 flex items-center justify-center text-white font-bold text-lg shadow">
                   {pro.name.charAt(0)}
                 </div>
                 <div>

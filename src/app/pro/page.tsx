@@ -204,7 +204,7 @@ export default function ProDashboardPage() {
 
       {/* Persistent Active In-Field Job Alert */}
       {currentInFieldJob && (
-        <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-950/60 to-brand-grey-900 border-2 border-amber-500/70 shadow-xl shadow-amber-500/10 space-y-3 animate-in fade-in duration-300">
+        <div className="p-5 rounded-2xl bg-brand-grey-900 border-2 border-amber-500/70 shadow-lg space-y-3 animate-in fade-in duration-300">
           <div className="flex items-center justify-between">
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-black uppercase tracking-wider">
               Active Job in Progress

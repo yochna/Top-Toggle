@@ -157,7 +157,7 @@ export function EstimateCalculator() {
             </div>
 
             {/* Price Summary & Booking Column */}
-            <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between bg-gradient-to-br from-brand-teal-900 via-brand-teal-950 to-brand-grey-950 text-white space-y-6">
+            <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between bg-brand-teal-950 text-white space-y-6">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-brand-teal-300">

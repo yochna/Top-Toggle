@@ -83,9 +83,18 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-secret-key
 
 # Operator Portal Access
+ADMIN_EMAILS=dispatcher@tapandtoggle.in,admin@tapandtoggle.in
 ADMIN_PASSWORD=admin123
 ADMIN_SESSION_SECRET=your-32-char-random-secret-key-string
+PRO_SESSION_SECRET=your-32-char-random-technician-secret
 ```
+
+Operator password recovery:
+- With Supabase Auth configured, `/admin/login` → **Forgot password?** sends a reset link to allow-listed operator emails. Add `https://top-toggle.vercel.app/admin/reset-password` to Supabase Auth redirect URLs.
+- If the deployment uses only `ADMIN_PASSWORD`, the project owner must rotate that Vercel environment variable; the app does not fake an email reset.
+
+Technician PIN recovery:
+- `/pro/login` → **Forgot PIN?** lets a technician set a new PIN using the mobile number already registered on their profile. No code, SMS, or operator approval is needed.
 
 ### 3. Apply Database Migrations
 Run the SQL migration scripts in your Supabase SQL Editor:
@@ -104,7 +113,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the landing page.
 
 ---
 
-## 🔐 Operator Portal Credentials (Demo / Testing)
+## 🔐 Operator Portal Access
 
 | Route | Default Password | Role |
 |---|---|---|

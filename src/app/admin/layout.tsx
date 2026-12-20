@@ -28,11 +28,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const [userEmail, setUserEmail] = useState<string>("operator@tapandtoggle.in");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // If on login page, render children directly without admin shell
-  const isLoginPage = pathname === "/admin/login";
+  // Auth pages render directly without the authenticated admin shell.
+  const isAuthPage =
+    pathname === "/admin/login" || pathname === "/admin/reset-password";
 
   useEffect(() => {
-    if (isLoginPage) {
+    if (isAuthPage) {
       setIsAuthenticated(true);
       return;
     }
@@ -54,7 +55,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     };
 
     checkAuth();
-  }, [isLoginPage, router]);
+  }, [isAuthPage, router]);
 
   const handleSignOut = async () => {
     localStorage.removeItem("tt_admin_authenticated");
@@ -63,7 +64,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     router.push("/admin/login");
   };
 
-  if (isLoginPage) {
+  if (isAuthPage) {
     return <>{children}</>;
   }
 
@@ -129,7 +130,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             {/* Left: Brand */}
             <div className="flex items-center gap-4 min-w-0">
               <Link href="/admin" className="flex items-center gap-2.5 shrink-0">
-                <div className="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-brand-teal-500 to-brand-teal-700 flex items-center justify-center text-white font-black text-base shadow">
+                <div className="w-8 h-8 shrink-0 rounded-lg bg-brand-teal-600 flex items-center justify-center text-white font-black text-base shadow">
                   T
                 </div>
                 <div className="leading-tight">

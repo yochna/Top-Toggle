@@ -714,7 +714,7 @@ export default function AdminDashboardPage() {
                           (e.target as HTMLElement).style.display = "none";
                         }}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity" />
+                      <div className="absolute inset-0 bg-black/60 opacity-80 group-hover:opacity-90 transition-opacity" />
 
                       <div className="relative z-10 p-2 flex items-center justify-between gap-1">
                         <span className="text-[10px] text-brand-grey-200 font-semibold truncate max-w-[80px]">

@@ -24,7 +24,6 @@ import {
   ChevronRight,
   ExternalLink,
   Image as ImageIcon,
-  MessageCircle,
 } from "lucide-react";
 import {
   fetchProJobDetailAction,
@@ -41,7 +40,6 @@ import { DoorstepPaymentModal } from "@/components/admin/DoorstepPaymentModal";
 import { recordProPaymentAction } from "@/app/actions/paymentActions";
 import { PLATFORM_FEE } from "@/lib/jobs/fees";
 import { fetchProJobFeeStatusAction, BookingFeeStatus } from "@/app/actions/bookingFeeActions";
-import { waMeLink } from "@/lib/waLinks";
 import { JobStatus, JobExpense, JobIssue } from "@/types/database";
 import {
   JOB_STEPS,
@@ -354,22 +352,6 @@ export default function ProJobExecutionPage() {
             <span className="font-bold text-white">{job.customer?.name}</span>
           </div>
 
-          {job.customer?.phone && waMeLink(job.customer.phone) && (
-            <a
-              href={waMeLink(
-                job.customer.phone,
-                `Hi ${job.customer.name || ""}, this is your Tap & Toggle technician for request #${job.id.slice(0, 8)}.`
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-1.5 rounded-lg bg-brand-grey-800 hover:bg-brand-grey-700 text-[#25D366] font-bold flex items-center gap-1.5 transition"
-              aria-label="WhatsApp the customer"
-            >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>WhatsApp</span>
-            </a>
-          )}
-
           {job.customer?.phone && (
             <a
               href={`tel:${job.customer.phone}`}
@@ -428,7 +410,7 @@ export default function ProJobExecutionPage() {
                       (e.target as HTMLElement).style.display = "none";
                     }}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-70 group-hover:opacity-90 transition-opacity" />
+                  <div className="absolute inset-0 bg-black/60 opacity-70 group-hover:opacity-90 transition-opacity" />
                   <span className="absolute bottom-1.5 left-2 right-2 text-[10px] font-bold text-white truncate">
                     {photo.file_name || `Photo ${idx + 1}`}
                   </span>
@@ -445,7 +427,7 @@ export default function ProJobExecutionPage() {
       </div>
 
       {/* Shared 5-stage workflow & next action */}
-      <div className="p-5 rounded-3xl bg-gradient-to-b from-brand-grey-900 to-brand-grey-950 border border-brand-grey-800 space-y-4">
+      <div className="p-5 rounded-3xl bg-brand-grey-900 border border-brand-grey-800 space-y-4">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-brand-grey-300 uppercase tracking-wider">
             Job Progress · {getStep(job.status).label}

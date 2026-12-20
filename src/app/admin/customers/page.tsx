@@ -339,7 +339,7 @@ export default function AdminCustomersPage() {
                       {/* Name */}
                       <td className="py-3.5 px-4 font-bold text-white">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-brand-teal-700 to-brand-grey-800 text-brand-teal-200 flex items-center justify-center font-bold text-xs uppercase border border-brand-teal-600/30">
+                          <div className="w-8 h-8 rounded-full bg-brand-grey-800 text-brand-teal-200 flex items-center justify-center font-bold text-xs uppercase border border-brand-teal-600/30">
                             {customer.name.slice(0, 2)}
                           </div>
                           <div>
@@ -443,7 +443,7 @@ export default function AdminCustomersPage() {
             {/* Modal Header */}
             <div className="p-6 border-b border-brand-grey-800 flex items-start justify-between bg-brand-grey-950/70 sticky top-0 z-10">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-teal-600 to-brand-teal-900 text-white flex items-center justify-center font-bold text-base shadow">
+                <div className="w-12 h-12 rounded-2xl bg-brand-teal-700 text-white flex items-center justify-center font-bold text-base shadow">
                   {selectedCustomer.name.slice(0, 2).toUpperCase()}
                 </div>
                 <div>
