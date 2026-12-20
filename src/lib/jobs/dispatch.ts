@@ -386,7 +386,7 @@ export async function ensureActiveOffer(
       recipientRole: "pro",
       recipientId: candidate.id,
       title: "New request for you — accept within 5 minutes",
-      body: `${job.service} request #${shortId(jobId)} at ${societyName}. Anonymous request — customer contact details unlock after you accept.`,
+      body: `${job.service} request #${shortId(jobId)} at ${societyName}${customer?.flat_no ? `, flat ${customer.flat_no}` : ""}. Customer contact details unlock after you accept.`,
       href: `/pro/jobs/${jobId}`,
       smsPhone: candidate.phone,
       smsBody: `Tap & Toggle: new ${job.service} request #${shortId(jobId)} is offered to you. Open ${getAppUrl()}/pro and accept within ${OFFER_WINDOW_MINUTES} minutes.`,

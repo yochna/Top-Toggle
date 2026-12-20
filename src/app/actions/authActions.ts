@@ -2,173 +2,22 @@
 
 import { createAdminSession, destroyAdminSession, verifyAdminSession } from "@/lib/auth/adminAuth";
 import { createClient } from "@supabase/supabase-js";
-import { createHash } from "crypto";
 import { rateLimit, getClientKey, getClientIp } from "@/lib/rateLimit";
-import { isAdminEmailAllowed, parseAllowlist, safeEqual } from "@/lib/security/helpers";
-import { SITE_CONFIG } from "@/config/site";
+import { isAdminEmailAllowed, parseAllowlist, passwordProblem, safeEqual } from "@/lib/security/helpers";
+import { getAdminSupabaseClient } from "@/lib/supabase/server";
+import { headers } from "next/headers";
+
+/** True on a real production deployment (Vercel "production" env, or any prod build outside Vercel). */
+function isProductionDeployment(): boolean {
+  if (process.env.VERCEL_ENV) return process.env.VERCEL_ENV === "production";
+  return process.env.NODE_ENV === "production";
+}
 
 export interface AuthActionResult {
   success: boolean;
   email?: string;
   role?: string;
   error?: string;
-  message?: string;
-}
-
-function getSupabaseAuthClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (
-    !supabaseUrl ||
-    !anonKey ||
-    supabaseUrl.includes("placeholder") ||
-    supabaseUrl.includes("your-project")
-  ) {
-    return null;
-  }
-
-  return createClient(supabaseUrl, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-}
-
-/** Sends a Supabase Auth recovery link to an allow-listed operator email. */
-export async function adminForgotPasswordAction(
-  _prevState: AuthActionResult | null,
-  formData: FormData
-): Promise<AuthActionResult> {
-  try {
-    const email = (formData.get("email") as string)?.trim().toLowerCase();
-    if (!email) return { success: false, error: "Enter your operator email address." };
-
-    const ip = getClientIp();
-    const rlIp = await rateLimit(getClientKey("admin_forgot_ip", ip), 8, 60 * 60 * 1000);
-    const rlEmail = await rateLimit(
-      getClientKey("admin_forgot_email", email),
-      3,
-      15 * 60 * 1000
-    );
-    if (!rlIp.ok || !rlEmail.ok) {
-      return {
-        success: false,
-        error: `Too many requests. Try again in ${Math.ceil(
-          Math.max(rlIp.retryAfterSec, rlEmail.retryAfterSec) / 60
-        )} minutes.`,
-      };
-    }
-
-    const authClient = getSupabaseAuthClient();
-    if (!authClient) {
-      return {
-        success: false,
-        error:
-          "This deployment uses a single owner-managed operator password. Ask the project owner to rotate ADMIN_PASSWORD in Vercel, then sign in with the new password.",
-      };
-    }
-
-    const allowlist = parseAllowlist(process.env.ADMIN_EMAILS);
-    if (allowlist.length === 0) {
-      return {
-        success: false,
-        error: "Operator access is not configured. Set ADMIN_EMAILS in environment variables.",
-      };
-    }
-
-    // Always give the same neutral answer, whether or not the email is an operator.
-    if (!isAdminEmailAllowed(email, allowlist)) {
-      return {
-        success: true,
-        message: "If this email belongs to an operator account, a reset link has been sent.",
-      };
-    }
-
-    const redirectTo = `${SITE_CONFIG.APP_URL.replace(/\/+$/, "")}/admin/reset-password`;
-    const { error } = await authClient.auth.resetPasswordForEmail(email, { redirectTo });
-    if (error) {
-      console.error("adminForgotPasswordAction failed:", error.message);
-      return {
-        success: false,
-        error: "Couldn't send the reset email right now. Please try again shortly.",
-      };
-    }
-
-    return {
-      success: true,
-      message: "If this email belongs to an operator account, a reset link has been sent. Check your inbox.",
-    };
-  } catch {
-    return { success: false, error: "Couldn't request a reset right now. Please try again." };
-  }
-}
-
-/** Completes a Supabase Auth recovery link by setting a new operator password. */
-export async function adminSetPasswordAction(
-  _prevState: AuthActionResult | null,
-  formData: FormData
-): Promise<AuthActionResult> {
-  try {
-    const accessToken = (formData.get("access_token") as string) || "";
-    const refreshToken = (formData.get("refresh_token") as string) || "";
-    const password = (formData.get("password") as string) || "";
-    const confirmPassword = (formData.get("confirm_password") as string) || "";
-
-    if (!accessToken || !refreshToken) {
-      return { success: false, error: "This reset link is invalid or has expired. Request a new one." };
-    }
-    if (password.length < 8) {
-      return { success: false, error: "Use at least 8 characters for the new password." };
-    }
-    if (password !== confirmPassword) {
-      return { success: false, error: "The passwords do not match." };
-    }
-
-    const tokenKey = createHash("sha256").update(accessToken).digest("hex").slice(0, 24);
-    const rl = await rateLimit(getClientKey("admin_reset", tokenKey), 6, 60 * 60 * 1000);
-    if (!rl.ok) {
-      return {
-        success: false,
-        error: `Too many attempts. Try again in ${Math.ceil(rl.retryAfterSec / 60)} minutes.`,
-      };
-    }
-
-    const authClient = getSupabaseAuthClient();
-    if (!authClient) {
-      return {
-        success: false,
-        error: "Password reset is not configured for this deployment.",
-      };
-    }
-
-    const allowlist = parseAllowlist(process.env.ADMIN_EMAILS);
-    if (allowlist.length === 0) {
-      return {
-        success: false,
-        error: "Operator access is not configured. Set ADMIN_EMAILS in environment variables.",
-      };
-    }
-
-    const { data, error: sessionError } = await authClient.auth.setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken,
-    });
-    if (sessionError || !data?.user?.email) {
-      return { success: false, error: "This reset link is invalid or has expired. Request a new one." };
-    }
-    if (!isAdminEmailAllowed(data.user.email, allowlist)) {
-      return { success: false, error: "This account is not an operator account." };
-    }
-
-    const { error } = await authClient.auth.updateUser({ password });
-    if (error) {
-      console.error("adminSetPasswordAction failed:", error.message);
-      return { success: false, error: "Couldn't update the password. Request a new reset link." };
-    }
-
-    await authClient.auth.signOut();
-    return { success: true, message: "Password updated. Sign in with your new password." };
-  } catch {
-    return { success: false, error: "Couldn't update the password right now. Please try again." };
-  }
 }
 
 export async function adminLoginAction(
@@ -178,6 +27,7 @@ export async function adminLoginAction(
   try {
     const email = (formData.get("email") as string)?.trim().toLowerCase();
     const password = (formData.get("password") as string)?.trim();
+    const isDemoMode = formData.get("demo") === "true";
     const ip = getClientIp();
     const rl = await rateLimit(getClientKey("admin_login", ip, email), 8, 15 * 60 * 1000);
     // Per-account cap as well, so rotating IPs does not allow unlimited guesses.
@@ -187,6 +37,20 @@ export async function adminLoginAction(
         success: false,
         error: `Too many login attempts. Try again in ${Math.max(rl.retryAfterSec, rlAccount.retryAfterSec)} seconds.`,
       };
+    }
+
+    // Demo login never works on a production deployment, regardless of env vars.
+    const allowDemo =
+      !isProductionDeployment() &&
+      (process.env.ALLOW_DEMO_LOGIN === "true" || process.env.NODE_ENV !== "production");
+
+    if (isDemoMode) {
+      if (!allowDemo) {
+        return { success: false, error: "Demo mode is disabled." };
+      }
+      const demoEmail = email || "nibm_dispatcher@tapandtoggle.in";
+      await createAdminSession(demoEmail, "dispatcher");
+      return { success: true, email: demoEmail, role: "dispatcher" };
     }
 
     if (!email || !password) {
@@ -273,4 +137,108 @@ export async function checkAdminSessionAction(): Promise<{
     };
   }
   return { authenticated: false };
+}
+
+// ---------------------------------------------------------------------------
+// Operator "forgot password"
+// ---------------------------------------------------------------------------
+
+function appOrigin(): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  if (configured) return configured;
+  const h = headers();
+  const host = h.get("x-forwarded-host") || h.get("host") || "localhost:3000";
+  const proto = h.get("x-forwarded-proto") || (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+/**
+ * Sends a reset link to the operator's email. The answer is always the same so it
+ * cannot be used to find out which emails are operators; mail is only sent to
+ * addresses on the ADMIN_EMAILS allow-list.
+ */
+export async function requestAdminPasswordResetAction(
+  email: string
+): Promise<{ success: boolean; message?: string; error?: string }> {
+  const neutral = {
+    success: true,
+    message: "If that email belongs to an operator, a password reset link is on its way. It expires in about an hour.",
+  };
+  try {
+    const clean = (email || "").trim().toLowerCase();
+    if (!clean || clean.length > 254 || !clean.includes("@")) {
+      return { success: false, error: "Enter your operator email address." };
+    }
+
+    const ip = getClientIp();
+    const [a, b] = await Promise.all([
+      rateLimit(getClientKey("admin_reset_ip", ip), 5, 60 * 60 * 1000),
+      rateLimit(getClientKey("admin_reset_email", clean), 3, 60 * 60 * 1000),
+    ]);
+    if (!a.ok || !b.ok) {
+      return { success: false, error: "Too many requests. Please try again in a while." };
+    }
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !anonKey || supabaseUrl.includes("placeholder") || supabaseUrl.includes("your-project")) {
+      return { success: false, error: "Password reset is not available because Supabase Auth is not configured." };
+    }
+
+    if (isAdminEmailAllowed(clean, parseAllowlist(process.env.ADMIN_EMAILS))) {
+      const authClient = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+      const { error } = await authClient.auth.resetPasswordForEmail(clean, {
+        redirectTo: `${appOrigin()}/admin/reset-password`,
+      });
+      if (error) console.error("admin_reset: could not send email:", error.message);
+    }
+    return neutral;
+  } catch (err: any) {
+    console.error("requestAdminPasswordResetAction failed:", err?.message);
+    return { success: false, error: "Couldn't send the reset email right now. Please try again." };
+  }
+}
+
+/**
+ * Finishes the reset. The access token comes from the emailed link; we verify it
+ * with Supabase, require the owner to be an allow-listed operator, enforce the
+ * password policy on the server, and only then change the password.
+ */
+export async function completeAdminPasswordResetAction(
+  accessToken: string,
+  newPassword: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const ip = getClientIp();
+    const rl = await rateLimit(getClientKey("admin_reset_complete", ip), 10, 60 * 60 * 1000);
+    if (!rl.ok) return { success: false, error: "Too many attempts. Please try again later." };
+
+    const problem = passwordProblem(newPassword);
+    if (problem) return { success: false, error: problem };
+    if (!accessToken || accessToken.length > 4000) {
+      return { success: false, error: "This reset link is invalid. Request a new one." };
+    }
+
+    const supabase = getAdminSupabaseClient();
+    const { data, error } = await supabase.auth.getUser(accessToken);
+    const user = data?.user;
+    if (error || !user?.email) {
+      return { success: false, error: "This reset link is invalid or has expired. Request a new one." };
+    }
+    if (!isAdminEmailAllowed(user.email, parseAllowlist(process.env.ADMIN_EMAILS))) {
+      return { success: false, error: "This reset link is invalid or has expired. Request a new one." };
+    }
+
+    const { error: updateError } = await supabase.auth.admin.updateUserById(user.id, { password: newPassword });
+    if (updateError) {
+      console.error("admin_reset: update failed:", updateError.message);
+      return { success: false, error: "Couldn't set the new password. Please try again." };
+    }
+    return { success: true };
+  } catch (err: any) {
+    console.error("completeAdminPasswordResetAction failed:", err?.message);
+    return { success: false, error: "Couldn't set the new password. Please try again." };
+  }
 }

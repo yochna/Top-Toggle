@@ -106,3 +106,22 @@ export function pinProblem(pin: string): string | null {
   if (/^(\d\d)\1\1$/.test(pin) || /^(\d\d\d)\1$/.test(pin)) return "Choose a PIN without an obvious repeating pattern.";
   return null;
 }
+
+/** Operator passwords: at least 12 characters with a letter and a digit, not a single repeated character. */
+export function passwordProblem(pw: string): string | null {
+  const p = pw || "";
+  if (p.length < 12) return "Use at least 12 characters.";
+  if (p.length > 72) return "Use at most 72 characters.";
+  if (!/[A-Za-z]/.test(p) || !/\d/.test(p)) return "Include both letters and numbers.";
+  if (/^(.)\1+$/.test(p)) return "Choose a less repetitive password.";
+  return null;
+}
+
+/** A random 6-digit PIN that passes pinProblem (used for temporary PINs issued by an operator). */
+export function generateStrongPin(): string {
+  for (let i = 0; i < 50; i++) {
+    const pin = String(crypto.randomInt(100000, 1000000));
+    if (pinProblem(pin) === null) return pin;
+  }
+  return "482915";
+}

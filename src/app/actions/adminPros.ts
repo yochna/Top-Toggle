@@ -3,7 +3,7 @@
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { verifyAdminSession } from "@/lib/auth/adminAuth";
 import { hashProPin } from "@/lib/auth/proAuth";
-import { pinProblem } from "@/lib/security/helpers";
+import { generateStrongPin, pinProblem } from "@/lib/security/helpers";
 import { Pro, ServiceType } from "@/types/database";
 
 export async function fetchAdminProsAction(): Promise<{
@@ -151,9 +151,67 @@ export async function resetProPinAction(
       return { success: false, error: error.message };
     }
 
+    await (supabase.from("pro_reset_request") as any)
+      .update({ status: "done", handled_at: new Date().toISOString() })
+      .eq("pro_id", proId)
+      .eq("status", "pending");
+
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err.message };
   }
 }
 
+
+
+/** Technicians who asked dispatch to reset their PIN (not yet handled). */
+export async function fetchPinResetRequestsAction(): Promise<{
+  success: boolean;
+  proIds: string[];
+  error?: string;
+}> {
+  try {
+    const auth = await verifyAdminSession();
+    if (!auth.authenticated) return { success: false, proIds: [], error: "Unauthorized" };
+    const supabase = getAdminSupabaseClient();
+    const { data, error } = await (supabase.from("pro_reset_request") as any)
+      .select("pro_id")
+      .eq("status", "pending");
+    if (error) return { success: true, proIds: [] }; // table not created yet
+    return { success: true, proIds: Array.from(new Set(((data || []) as any[]).map((r) => r.pro_id))) };
+  } catch {
+    return { success: true, proIds: [] };
+  }
+}
+
+/**
+ * Sets a random strong PIN, closes any pending reset request for the technician
+ * and returns the PIN once so the operator can pass it on by phone or WhatsApp.
+ */
+export async function issueTemporaryPinAction(
+  proId: string
+): Promise<{ success: boolean; pin?: string; name?: string; phone?: string; error?: string }> {
+  try {
+    const auth = await verifyAdminSession();
+    if (!auth.authenticated) return { success: false, error: "Unauthorized" };
+    const supabase = getAdminSupabaseClient();
+
+    const { data: pro } = await (supabase.from("pro") as any).select("id, name, phone").eq("id", proId).maybeSingle();
+    if (!pro) return { success: false, error: "Technician not found." };
+
+    const pin = generateStrongPin();
+    const { error } = await (supabase.from("pro") as any)
+      .update({ pin_hash: hashProPin(pin), pin_updated_at: new Date().toISOString() })
+      .eq("id", proId);
+    if (error) return { success: false, error: "Could not set the temporary PIN." };
+
+    await (supabase.from("pro_reset_request") as any)
+      .update({ status: "done", handled_at: new Date().toISOString() })
+      .eq("pro_id", proId)
+      .eq("status", "pending");
+
+    return { success: true, pin, name: (pro as any).name, phone: (pro as any).phone };
+  } catch {
+    return { success: false, error: "Could not set the temporary PIN." };
+  }
+}

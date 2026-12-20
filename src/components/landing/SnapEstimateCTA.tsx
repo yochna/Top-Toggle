@@ -48,10 +48,8 @@ export function SnapEstimateCTA() {
   const activeCase = EXAMPLE_CASES[selectedCase];
 
   return (
-    <section className="py-16 bg-brand-grey-50 border-b border-brand-teal-900/10 relative overflow-hidden">
+    <section className="bg-brand-grey-50 py-16 border-b border-brand-teal-900/10 relative overflow-hidden">
       {/* Background ambient lighting */}
-      <div className="absolute top-1/2 left-0 -translate-y-1/2 w-72 h-72 bg-brand-teal-200/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-1/2 right-0 -translate-y-1/2 w-72 h-72 bg-brand-amber-200/20 rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
@@ -146,7 +144,7 @@ export function SnapEstimateCTA() {
             </div>
 
             {/* Right Column: Booking Action */}
-            <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between bg-brand-teal-950 text-white space-y-6">
+            <div className="bg-brand-teal-900 lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between text-white space-y-6">
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">

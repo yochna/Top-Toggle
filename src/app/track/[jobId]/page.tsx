@@ -385,7 +385,7 @@ export default function CustomerTrackingPage() {
                             (e.target as HTMLElement).style.display = "none";
                           }}
                         />
-                        <div className="absolute inset-0 bg-black/60 opacity-60 group-hover:opacity-80 transition-opacity" />
+                        <div className="bg-black/50 absolute inset-0 opacity-60 group-hover:opacity-80 transition-opacity" />
                         <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-white text-[10px] font-semibold">
                           <span className="truncate max-w-[90px]">
                             {photo.file_name || `Photo ${idx + 1}`}
@@ -522,7 +522,7 @@ export default function CustomerTrackingPage() {
                 </div>
 
                 <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-brand-teal-700 text-white font-extrabold text-xl flex items-center justify-center shadow-md">
+                  <div className="bg-brand-teal-600 w-14 h-14 rounded-2xl text-white font-extrabold text-xl flex items-center justify-center shadow-md">
                     {ticket.pro.name.charAt(0)}
                   </div>
                   <div className="flex-1">
@@ -700,7 +700,7 @@ export default function CustomerTrackingPage() {
 
             {/* Post-Service Instant Payment via UPI (When status is Done) */}
             {ticket.status === "Done" && (
-              <div className="bg-emerald-950 text-white rounded-3xl p-6 sm:p-8 shadow-lg border border-emerald-500/30 space-y-5 animate-in fade-in">
+              <div className="bg-emerald-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-emerald-500/30 space-y-5 animate-in fade-in">
                 <div className="flex items-center justify-between pb-4 border-b border-emerald-800/60">
                   <div className="flex items-center gap-2.5">
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400">
@@ -839,7 +839,7 @@ export default function CustomerTrackingPage() {
               )}
 
             {/* Help & Support CTA */}
-            <div className="bg-brand-grey-900 text-white rounded-3xl p-6 sm:p-7 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-brand-grey-900 text-white rounded-3xl p-6 sm:p-7 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h4 className="text-base font-extrabold">Need to speak with Dispatch?</h4>
                 <p className="text-xs text-brand-grey-400 mt-0.5">

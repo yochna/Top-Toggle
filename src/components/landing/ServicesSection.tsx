@@ -21,7 +21,7 @@ export function ServicesSection() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           
           {/* Plumbing Card ("Tap") */}
-          <div className="relative bg-brand-teal-50 rounded-3xl p-8 border-2 border-brand-teal-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+          <div className="bg-brand-teal-50 relative rounded-3xl p-8 border-2 border-brand-teal-200/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-6">
                 <div className="w-14 h-14 rounded-2xl bg-brand-teal-700 text-white flex items-center justify-center shadow-md">
@@ -71,7 +71,7 @@ export function ServicesSection() {
           </div>
 
           {/* Electrical Card ("Toggle") */}
-          <div className="relative bg-brand-amber-50 rounded-3xl p-8 border-2 border-brand-amber-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+          <div className="bg-brand-amber-50 relative rounded-3xl p-8 border-2 border-brand-amber-200/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-6">
                 <div className="w-14 h-14 rounded-2xl bg-brand-amber-500 text-white flex items-center justify-center shadow-md">

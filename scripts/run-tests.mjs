@@ -445,6 +445,27 @@ assert(WT.sanitizeTemplateParam("") === "-" && WT.sanitizeTemplateParam(null) ==
 assert(WT.sanitizeTemplateParam("x".repeat(500)).length === 200, "Template values are length-capped");
 
 // ---------------------------------------------------------------------------
+console.log("\n\x1b[1m[GROUP 10] Admin password policy + temporary PINs (real module)\x1b[0m");
+// ---------------------------------------------------------------------------
+
+for (const bad of ["", "short1", "alllettersnodigits", "123456789012", "aaaaaaaaaaaa", "a1".repeat(40)]) {
+  assert(H.passwordProblem(bad) !== null, `weak admin password rejected: "${bad.slice(0, 20)}"`);
+}
+assert(H.passwordProblem("river-Stone-47-lamp") === null, "strong admin password accepted");
+assert(H.passwordProblem("Correct1Horse9") === null, "12+ chars with letters and digits accepted");
+{
+  const seen = new Set();
+  let allStrong = true;
+  for (let i = 0; i < 300; i++) {
+    const pin = H.generateStrongPin();
+    seen.add(pin);
+    if (H.pinProblem(pin) !== null || !/^\d{6}$/.test(pin)) allStrong = false;
+  }
+  assert(allStrong, "300 generated temporary PINs are all valid 6-digit, non-trivial PINs");
+  assert(seen.size > 250, "Temporary PINs are random (not repeating)");
+}
+
+// ---------------------------------------------------------------------------
 console.log("\n=======================================================");
 console.log(`📊 TEST RESULTS: \x1b[32m${passed} PASSED\x1b[0m, \x1b[31m${failed} FAILED\x1b[0m (${passed + failed} total tests)`);
 console.log("=======================================================\n");

@@ -8,7 +8,7 @@ export function SocietyEmpanelSection() {
   return (
     <section className="py-14 bg-brand-grey-50 border-b border-brand-grey-200">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl border border-brand-teal-200 bg-white p-6 sm:p-8 shadow-sm">
+        <div className="bg-brand-teal-50 rounded-3xl border border-brand-teal-200 p-6 sm:p-8 shadow-sm">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-teal-100 text-brand-teal-900 text-xs font-bold uppercase tracking-wider mb-3">

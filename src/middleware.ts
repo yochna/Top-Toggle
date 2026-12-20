@@ -9,7 +9,7 @@ export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
 
   if (pathname.startsWith("/admin")) {
-    if (pathname === "/admin/login") return NextResponse.next();
+    if (pathname === "/admin/login" || pathname === "/admin/reset-password") return NextResponse.next();
     if (!hasCookie(req, "tt_admin_session")) {
       const url = req.nextUrl.clone();
       url.pathname = "/admin/login";

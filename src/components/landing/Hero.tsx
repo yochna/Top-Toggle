@@ -3,9 +3,8 @@ import { Droplets, Zap, ShieldCheck, ArrowRight, MapPin } from "lucide-react";
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden bg-white pt-10 pb-14 sm:pt-16 sm:pb-20 border-b border-brand-teal-900/5">
+    <section className="bg-brand-teal-50 relative overflow-hidden pt-10 pb-14 sm:pt-16 sm:pb-20 border-b border-brand-teal-900/5">
       {/* Subtle Background Glow Elements */}
-      
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto text-center space-y-6 sm:space-y-8">

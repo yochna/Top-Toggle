@@ -149,7 +149,7 @@ export function ComparisonTable() {
                 <th className="p-5 bg-brand-grey-50 text-xs font-extrabold text-brand-grey-600 uppercase tracking-wider w-1/4">
                   Feature / Guarantee
                 </th>
-                <th className="p-5 bg-brand-teal-900 text-white w-2/5 shadow-md relative">
+                <th className="bg-brand-teal-900 p-5 text-white w-2/5 shadow-md relative">
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-widest text-brand-amber-300 block">

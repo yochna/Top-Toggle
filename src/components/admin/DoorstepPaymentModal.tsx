@@ -184,23 +184,23 @@ Your 7-day workmanship warranty is activated upon settlement.`;
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-brand-grey-900 border border-brand-grey-700 rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl p-6 sm:p-7 space-y-6">
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+      <div className="bg-white border border-brand-grey-300 rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-sm p-6 sm:p-7 space-y-6">
         {/* Header */}
-        <div className="flex items-start justify-between pb-3 border-b border-brand-grey-800">
+        <div className="flex items-start justify-between pb-3 border-b border-brand-grey-200">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-950 text-emerald-300 border border-emerald-800">
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-50 text-emerald-800 border border-emerald-200">
                 Doorstep Payment
               </span>
-              <span className="text-xs text-brand-grey-400 font-mono">
+              <span className="text-xs text-brand-grey-600 font-mono">
                 #{jobId.slice(0, 8)}
               </span>
             </div>
-            <h3 className="text-lg font-black text-white mt-1">
+            <h3 className="text-lg font-black text-brand-grey-900 mt-1">
               Direct UPI &amp; Cash Settlement
             </h3>
-            <p className="text-xs text-brand-grey-400">
+            <p className="text-xs text-brand-grey-600">
               {customerName} &bull; {societyName} (Flat {flatNo})
             </p>
           </div>
@@ -208,7 +208,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-brand-grey-400 hover:text-white hover:bg-brand-grey-800"
+            className="p-1.5 rounded-lg text-brand-grey-600 hover:text-brand-grey-900 hover:bg-brand-grey-100"
           >
             <X className="w-5 h-5" />
           </button>
@@ -217,19 +217,19 @@ Your 7-day workmanship warranty is activated upon settlement.`;
         {/* Success View */}
         {successInvoice ? (
           <div className="text-center py-6 space-y-4 animate-in fade-in duration-300">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-lg">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-sm">
               <CheckCircle2 className="w-9 h-9" />
             </div>
-            <h4 className="text-xl font-extrabold text-white">Payment Confirmed!</h4>
-            <p className="text-xs text-emerald-300 font-mono">
+            <h4 className="text-xl font-extrabold text-brand-grey-900">Payment Confirmed!</h4>
+            <p className="text-xs text-emerald-800 font-mono">
               Invoice #{successInvoice} &bull; ₹{totalBill}
             </p>
-            <div className="p-4 rounded-2xl bg-emerald-950/70 border border-emerald-800 text-xs text-emerald-200 text-left space-y-1">
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 text-left space-y-1">
               <p className="font-bold flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <ShieldCheck className="w-4 h-4 text-emerald-700" />
                 <span>7-Day Workmanship Warranty Activated</span>
               </p>
-              <p className="text-[11px] text-emerald-300/80">
+              <p className="text-[11px] text-emerald-800">
                 Job marked as Paid in system. Customer receipt ready to share.
               </p>
             </div>
@@ -246,49 +246,49 @@ Your 7-day workmanship warranty is activated upon settlement.`;
         ) : (
           <div className="space-y-6">
             {/* Bill Breakdown Inputs */}
-            <div className="bg-brand-grey-800/60 p-4 rounded-2xl border border-brand-grey-700/80 space-y-3">
-              <span className="text-xs font-bold text-white block">
+            <div className="bg-white p-4 rounded-2xl border border-brand-grey-300 space-y-3">
+              <span className="text-xs font-bold text-brand-grey-900 block">
                 Itemized Bill Calculation
               </span>
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="text-[10px] text-brand-grey-400 block mb-1">
+                  <label className="text-[10px] text-brand-grey-600 block mb-1">
                     Labor (₹)
                   </label>
                   <input
                     type="number"
                     value={labor}
                     onChange={(e) => setLabor(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 rounded-lg bg-brand-grey-900 border border-brand-grey-700 text-xs text-white"
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-brand-grey-300 text-xs text-brand-grey-900"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-brand-grey-400 block mb-1">
+                  <label className="text-[10px] text-brand-grey-600 block mb-1">
                     Parts (₹)
                   </label>
                   <input
                     type="number"
                     value={parts}
                     onChange={(e) => setParts(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 rounded-lg bg-brand-grey-900 border border-brand-grey-700 text-xs text-white"
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-brand-grey-300 text-xs text-brand-grey-900"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-brand-grey-400 block mb-1">
+                  <label className="text-[10px] text-brand-grey-600 block mb-1">
                     Handling (₹)
                   </label>
                   <input
                     type="number"
                     value={handling}
                     onChange={(e) => setHandling(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 rounded-lg bg-brand-grey-900 border border-brand-grey-700 text-xs text-white"
+                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-brand-grey-300 text-xs text-brand-grey-900"
                   />
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-brand-grey-700 flex items-center justify-between text-xs">
-                <span className="text-brand-grey-300 font-semibold">Repair bill:</span>
-                <span className="text-lg font-black text-emerald-400">
+              <div className="pt-2 border-t border-brand-grey-300 flex items-center justify-between text-xs">
+                <span className="text-brand-grey-700 font-semibold">Repair bill:</span>
+                <span className="text-lg font-black text-emerald-700">
                   ₹{totalBill}
                 </span>
               </div>
@@ -297,7 +297,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
             {/* Technician's own UPI QR — never shown in the admin workspace */}
             {isProMode ? (
               !upiLoaded ? (
-                <div className="rounded-2xl border border-brand-grey-700 bg-brand-grey-800/60 p-5 text-center text-xs text-brand-grey-400">
+                <div className="rounded-2xl border border-brand-grey-300 bg-white p-5 text-center text-xs text-brand-grey-600">
                   Loading your UPI details…
                 </div>
               ) : payeeUpi ? (
@@ -328,9 +328,9 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2">
-                  <p className="text-xs font-bold text-amber-200">Add your UPI ID to show a payment QR</p>
-                  <p className="text-[11px] text-amber-100/80">Customers will pay the repair bill straight into this account.</p>
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2">
+                  <p className="text-xs font-bold text-amber-800">Add your UPI ID to show a payment QR</p>
+                  <p className="text-[11px] text-amber-900">Customers will pay the repair bill straight into this account.</p>
                   <div className="flex gap-2">
                     <input
                       type="text"
@@ -338,17 +338,17 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                       onChange={(e) => setUpiInput(e.target.value)}
                       placeholder="yourname@okhdfcbank"
                       autoCapitalize="none"
-                      className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-brand-grey-900 border border-brand-grey-700 text-xs text-white"
+                      className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-white border border-brand-grey-300 text-xs text-brand-grey-900"
                     />
                     <button type="button" onClick={handleSaveUpi} disabled={upiSaving} className="px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-brand-grey-950 text-xs font-bold disabled:opacity-60">
                       {upiSaving ? "Saving…" : "Save"}
                     </button>
                   </div>
-                  {upiError && <p className="text-[11px] text-rose-300">{upiError}</p>}
+                  {upiError && <p className="text-[11px] text-rose-800">{upiError}</p>}
                 </div>
               )
             ) : (
-              <p className="rounded-2xl border border-brand-grey-700 bg-brand-grey-800/60 px-4 py-3 text-[11px] text-brand-grey-300 leading-relaxed">
+              <p className="rounded-2xl border border-brand-grey-300 bg-white px-4 py-3 text-[11px] text-brand-grey-700 leading-relaxed">
                 The customer pays the repair bill directly to the technician (the QR appears on the technician&apos;s screen).
                 Use this only to <strong>record a payment that was already received</strong>.
               </p>
@@ -358,7 +358,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
             {!isProMode && (
               <>
                 {smsNotice && (
-                  <p className="rounded-xl bg-brand-grey-800 border border-brand-grey-700 px-3 py-2 text-[11px] font-semibold text-brand-grey-200">
+                  <p className="rounded-xl bg-brand-grey-100 border border-brand-grey-300 px-3 py-2 text-[11px] font-semibold text-brand-grey-800">
                     {smsNotice}
                   </p>
                 )}
@@ -366,17 +366,17 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                   type="button"
                   onClick={handleSendBillSms}
                   disabled={smsSending}
-                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs transition flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                  <MessageSquare className="w-4 h-4 text-emerald-400" />
+                  <MessageSquare className="w-4 h-4 text-emerald-700" />
                   <span>{smsSending ? "Sending SMS..." : "Send bill by SMS"}</span>
                 </button>
               </>
             )}
 
             {/* Operator Settlement Confirmation */}
-            <div className="pt-2 border-t border-brand-grey-800 space-y-3">
-              <span className="text-xs font-bold text-white block">
+            <div className="pt-2 border-t border-brand-grey-200 space-y-3">
+              <span className="text-xs font-bold text-brand-grey-900 block">
                 {isProMode ? "After the customer has paid: how did they pay?" : "Record how the customer paid"}
               </span>
 
@@ -386,8 +386,8 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                   onClick={() => setPaymentMethod("UPI")}
                   className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
                     paymentMethod === "UPI"
-                      ? "bg-brand-teal-600 text-white border-brand-teal-500"
-                      : "bg-brand-grey-800 text-brand-grey-400 border-brand-grey-700 hover:text-white"
+                      ? "bg-brand-teal-600 text-brand-grey-900 border-brand-teal-500"
+                      : "bg-brand-grey-100 text-brand-grey-600 border-brand-grey-300 hover:text-brand-grey-900"
                   }`}
                 >
                   <Smartphone className="w-3.5 h-3.5" />
@@ -398,8 +398,8 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                   onClick={() => setPaymentMethod("Cash")}
                   className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
                     paymentMethod === "Cash"
-                      ? "bg-emerald-600 text-white border-emerald-500"
-                      : "bg-brand-grey-800 text-brand-grey-400 border-brand-grey-700 hover:text-white"
+                      ? "bg-emerald-600 text-brand-grey-900 border-emerald-500"
+                      : "bg-brand-grey-100 text-brand-grey-600 border-brand-grey-300 hover:text-brand-grey-900"
                   }`}
                 >
                   <Banknote className="w-3.5 h-3.5" />
@@ -409,7 +409,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
 
               {paymentMethod === "UPI" && (
                 <div>
-                  <label className="text-[10px] text-brand-grey-400 block mb-1">
+                  <label className="text-[10px] text-brand-grey-600 block mb-1">
                     UPI reference / UTR (optional)
                   </label>
                   <input
@@ -417,13 +417,13 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                     value={upiRefNo}
                     onChange={(e) => setUpiRefNo(e.target.value)}
                     placeholder="e.g. 428190123849"
-                    className="w-full px-3 py-1.5 rounded-lg bg-brand-grey-800 border border-brand-grey-700 text-xs text-white"
+                    className="w-full px-3 py-1.5 rounded-lg bg-brand-grey-100 border border-brand-grey-300 text-xs text-brand-grey-900"
                   />
                 </div>
               )}
 
               {paymentError && (
-                <p className="rounded-xl bg-rose-950/60 border border-rose-500/40 px-3 py-2 text-[11px] font-semibold text-rose-200">
+                <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] font-semibold text-rose-800">
                   {paymentError}
                 </p>
               )}
@@ -432,7 +432,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
                 type="button"
                 onClick={handleConfirmSettlement}
                 disabled={isProcessing || totalBill <= 0}
-                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {isProcessing ? (
                   <span>Recording Settlement...</span>

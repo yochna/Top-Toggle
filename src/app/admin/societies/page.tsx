@@ -127,14 +127,14 @@ export default function AdminSocietiesPage() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-teal-900/60 border border-brand-teal-700/50 text-brand-teal-300 text-xs font-semibold mb-1">
-            <Building className="w-3.5 h-3.5 text-brand-teal-400" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-teal-50 border border-brand-teal-200 text-brand-teal-800 text-xs font-semibold mb-1">
+            <Building className="w-3.5 h-3.5 text-brand-teal-700" />
             <span>Hyperlocal Society Coverage Directory</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-black text-brand-grey-900 tracking-tight">
             Society Roster &amp; RWA Partnerships
           </h1>
-          <p className="text-xs sm:text-sm text-brand-grey-400 mt-1">
+          <p className="text-xs sm:text-sm text-brand-grey-600 mt-1">
             Manage gated society pre-clearances, RWA committee MOUs, and local community outreach across NIBM.
           </p>
         </div>
@@ -142,7 +142,7 @@ export default function AdminSocietiesPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={loadSocieties}
-            className="p-2.5 rounded-xl bg-brand-grey-800 hover:bg-brand-grey-700 text-brand-grey-300 transition-colors"
+            className="p-2.5 rounded-xl bg-brand-grey-100 hover:bg-brand-grey-200 text-brand-grey-700 transition-colors"
             title="Refresh Society Directory"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
@@ -150,7 +150,7 @@ export default function AdminSocietiesPage() {
 
           <button
             onClick={() => setShowAddModal(true)}
-            className="px-4 py-2.5 rounded-xl bg-brand-teal-600 hover:bg-brand-teal-500 text-white text-xs font-bold shadow-md shadow-brand-teal-600/30 transition-all flex items-center gap-2"
+            className="px-4 py-2.5 rounded-xl bg-brand-teal-600 hover:bg-brand-teal-500 text-white text-xs font-bold shadow-md transition-all flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
             <span>Add Housing Society</span>
@@ -160,49 +160,49 @@ export default function AdminSocietiesPage() {
 
       {/* Metrics Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 sm:p-5 rounded-2xl bg-brand-grey-800/80 border border-brand-grey-700 shadow-sm space-y-1">
-          <span className="text-xs font-bold text-brand-grey-400 block uppercase tracking-wider">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white border border-brand-grey-300 shadow-sm space-y-1">
+          <span className="text-xs font-bold text-brand-grey-600 block uppercase tracking-wider">
             Total Societies
           </span>
-          <span className="text-2xl sm:text-3xl font-black text-white">{totalSocieties}</span>
-          <span className="text-[11px] text-brand-teal-400 block">South Pune Corridor</span>
+          <span className="text-2xl sm:text-3xl font-black text-brand-grey-900">{totalSocieties}</span>
+          <span className="text-[11px] text-brand-teal-700 block">South Pune Corridor</span>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-brand-grey-800/80 border border-brand-grey-700 shadow-sm space-y-1">
-          <span className="text-xs font-bold text-brand-grey-400 block uppercase tracking-wider">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white border border-brand-grey-300 shadow-sm space-y-1">
+          <span className="text-xs font-bold text-brand-grey-600 block uppercase tracking-wider">
             Pre-Approved Gates
           </span>
-          <span className="text-2xl sm:text-3xl font-black text-emerald-400">{preApprovedCount}</span>
-          <span className="text-[11px] text-emerald-400/80 block">Aadhaar/Police Verified Entry</span>
+          <span className="text-2xl sm:text-3xl font-black text-emerald-700">{preApprovedCount}</span>
+          <span className="text-[11px] text-emerald-700 block">Aadhaar/Police Verified Entry</span>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-brand-grey-800/80 border border-brand-grey-700 shadow-sm space-y-1">
-          <span className="text-xs font-bold text-brand-grey-400 block uppercase tracking-wider">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white border border-brand-grey-300 shadow-sm space-y-1">
+          <span className="text-xs font-bold text-brand-grey-600 block uppercase tracking-wider">
             Active RWA MOUs
           </span>
-          <span className="text-2xl sm:text-3xl font-black text-brand-amber-400">{mouCount}</span>
-          <span className="text-[11px] text-brand-amber-300 block">Corpus Fund Partners</span>
+          <span className="text-2xl sm:text-3xl font-black text-brand-amber-700">{mouCount}</span>
+          <span className="text-[11px] text-brand-amber-800 block">Corpus Fund Partners</span>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-brand-grey-800/80 border border-brand-grey-700 shadow-sm space-y-1">
-          <span className="text-xs font-bold text-brand-grey-400 block uppercase tracking-wider">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white border border-brand-grey-300 shadow-sm space-y-1">
+          <span className="text-xs font-bold text-brand-grey-600 block uppercase tracking-wider">
             Covered Residents
           </span>
-          <span className="text-2xl sm:text-3xl font-black text-purple-400">{totalResidents}</span>
-          <span className="text-[11px] text-purple-300 block">Registered Flat Units</span>
+          <span className="text-2xl sm:text-3xl font-black text-purple-700">{totalResidents}</span>
+          <span className="text-[11px] text-purple-800 block">Registered Flat Units</span>
         </div>
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-brand-grey-800/60 rounded-2xl border border-brand-grey-700">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-white rounded-2xl border border-brand-grey-300">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-brand-grey-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-brand-grey-600 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search society, area, RWA contact..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-brand-grey-900 border border-brand-grey-700 text-xs text-white placeholder-brand-grey-500 focus:outline-none focus:border-brand-teal-500"
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-brand-grey-300 text-xs text-brand-grey-900 placeholder-brand-grey-500 focus:outline-none focus:border-brand-teal-500"
           />
         </div>
 
@@ -212,7 +212,7 @@ export default function AdminSocietiesPage() {
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               filter === "all"
                 ? "bg-brand-teal-700 text-white"
-                : "bg-brand-grey-900 text-brand-grey-400 hover:text-white"
+                : "bg-white text-brand-grey-600 hover:text-brand-grey-900"
             }`}
           >
             All ({societies.length})
@@ -222,7 +222,7 @@ export default function AdminSocietiesPage() {
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               filter === "pre_approved"
                 ? "bg-emerald-600 text-white"
-                : "bg-brand-grey-900 text-brand-grey-400 hover:text-white"
+                : "bg-white text-brand-grey-600 hover:text-brand-grey-900"
             }`}
           >
             Pre-Approved ({preApprovedCount})
@@ -232,7 +232,7 @@ export default function AdminSocietiesPage() {
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               filter === "mou"
                 ? "bg-brand-amber-500 text-brand-grey-950"
-                : "bg-brand-grey-900 text-brand-grey-400 hover:text-white"
+                : "bg-white text-brand-grey-600 hover:text-brand-grey-900"
             }`}
           >
             MOU Partners ({mouCount})
@@ -242,7 +242,7 @@ export default function AdminSocietiesPage() {
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               filter === "pending"
                 ? "bg-purple-600 text-white"
-                : "bg-brand-grey-900 text-brand-grey-400 hover:text-white"
+                : "bg-white text-brand-grey-600 hover:text-brand-grey-900"
             }`}
           >
             Nominations / Outreach
@@ -252,15 +252,15 @@ export default function AdminSocietiesPage() {
 
       {/* Society Directory Table / Cards */}
       {loading ? (
-        <div className="p-12 text-center bg-brand-grey-800/40 rounded-3xl border border-brand-grey-700">
+        <div className="p-12 text-center bg-white rounded-3xl border border-brand-grey-300">
           <div className="w-8 h-8 border-3 border-brand-teal-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-xs text-brand-grey-400">Loading Society Directory...</p>
+          <p className="text-xs text-brand-grey-600">Loading Society Directory...</p>
         </div>
       ) : filteredSocieties.length === 0 ? (
-        <div className="p-12 text-center bg-brand-grey-800/40 rounded-3xl border border-brand-grey-700 space-y-3">
+        <div className="p-12 text-center bg-white rounded-3xl border border-brand-grey-300 space-y-3">
           <Building className="w-10 h-10 text-brand-grey-600 mx-auto" />
-          <h3 className="text-base font-bold text-white">No Societies Found</h3>
-          <p className="text-xs text-brand-grey-400 max-w-sm mx-auto">
+          <h3 className="text-base font-bold text-brand-grey-900">No Societies Found</h3>
+          <p className="text-xs text-brand-grey-600 max-w-sm mx-auto">
             Try adjusting your search filter or add a new society to the directory.
           </p>
         </div>
@@ -270,34 +270,34 @@ export default function AdminSocietiesPage() {
             return (
               <div
                 key={soc.id}
-                className="p-5 rounded-3xl bg-brand-grey-800/90 border border-brand-grey-700 hover:border-brand-teal-500/50 transition-all flex flex-col justify-between space-y-4 shadow-sm"
+                className="p-5 rounded-3xl bg-white border border-brand-grey-300 hover:border-brand-teal-200 transition-all flex flex-col justify-between space-y-4 shadow-sm"
               >
                 <div className="space-y-3">
                   {/* Top Badges */}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 text-[11px] text-brand-grey-400 font-semibold">
-                      <MapPin className="w-3.5 h-3.5 text-brand-teal-400 shrink-0" />
+                    <span className="inline-flex items-center gap-1 text-[11px] text-brand-grey-600 font-semibold">
+                      <MapPin className="w-3.5 h-3.5 text-brand-teal-700 shrink-0" />
                       <span>{soc.area}</span>
                     </span>
 
                     <div className="flex items-center gap-1.5">
                       {soc.has_mou ? (
-                        <span className="px-2 py-0.5 rounded-full bg-brand-amber-500/20 text-brand-amber-300 border border-brand-amber-500/30 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-brand-amber-50 text-brand-amber-800 border border-brand-amber-200 text-[10px] font-bold">
                           MOU Active
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-brand-grey-700 text-brand-grey-400 text-[10px] font-medium">
+                        <span className="px-2 py-0.5 rounded-full bg-brand-grey-200 text-brand-grey-600 text-[10px] font-medium">
                           No MOU
                         </span>
                       )}
 
                       {soc.pre_approved ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold flex items-center gap-1">
                           <ShieldCheck className="w-3 h-3" />
                           Pre-Approved
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-bold">
                           Nominated
                         </span>
                       )}
@@ -306,34 +306,34 @@ export default function AdminSocietiesPage() {
 
                   {/* Title & Notes */}
                   <div>
-                    <h3 className="text-base font-extrabold text-white tracking-tight">
+                    <h3 className="text-base font-extrabold text-brand-grey-900 tracking-tight">
                       {soc.name}
                     </h3>
                     {soc.notes && (
-                      <p className="text-xs text-brand-grey-400 mt-1 leading-relaxed line-clamp-2">
+                      <p className="text-xs text-brand-grey-600 mt-1 leading-relaxed line-clamp-2">
                         {soc.notes}
                       </p>
                     )}
                   </div>
 
                   {/* RWA Contact Details Box */}
-                  <div className="p-3 rounded-2xl bg-brand-grey-900/80 border border-brand-grey-700/60 text-xs text-brand-grey-300 space-y-1">
+                  <div className="p-3 rounded-2xl bg-white border border-brand-grey-300 text-xs text-brand-grey-700 space-y-1">
                     <div className="flex justify-between items-center text-[11px] text-brand-grey-500 font-bold uppercase">
                       <span>RWA Committee Contact</span>
                       <span>{soc.total_residents_count || 0} Flats</span>
                     </div>
-                    <p className="font-bold text-white">
+                    <p className="font-bold text-brand-grey-900">
                       {soc.contact_person || "RWA Office Desk"}
                       {soc.contact_role ? ` (${soc.contact_role})` : ""}
                     </p>
-                    <p className="font-mono text-brand-grey-400 text-[11px]">
+                    <p className="font-mono text-brand-grey-600 text-[11px]">
                       {soc.contact_phone || "Phone on file"}
                     </p>
                   </div>
                 </div>
 
                 {/* Bottom Actions */}
-                <div className="pt-3 border-t border-brand-grey-700/60 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-brand-grey-300 flex items-center justify-between gap-2">
                   {/* Status Toggle Buttons */}
                   <div className="flex items-center gap-1.5">
                     <button
@@ -341,8 +341,8 @@ export default function AdminSocietiesPage() {
                       onClick={() => handleToggleStatus(soc.id, "pre_approved", soc.pre_approved)}
                       className={`p-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                         soc.pre_approved
-                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30"
-                          : "bg-brand-grey-700 text-brand-grey-400 hover:text-white"
+                          ? "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-50"
+                          : "bg-brand-grey-200 text-brand-grey-600 hover:text-brand-grey-900"
                       }`}
                       title="Toggle Pre-Approved Gate Roster Status"
                     >
@@ -354,8 +354,8 @@ export default function AdminSocietiesPage() {
                       onClick={() => handleToggleStatus(soc.id, "has_mou", soc.has_mou)}
                       className={`p-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                         soc.has_mou
-                          ? "bg-brand-amber-500/20 text-brand-amber-300 border border-brand-amber-500/30 hover:bg-brand-amber-500/30"
-                          : "bg-brand-grey-700 text-brand-grey-400 hover:text-white"
+                          ? "bg-brand-amber-50 text-brand-amber-800 border border-brand-amber-200 hover:bg-brand-amber-50"
+                          : "bg-brand-grey-200 text-brand-grey-600 hover:text-brand-grey-900"
                       }`}
                       title="Toggle MOU Partnership Status"
                     >
@@ -372,16 +372,16 @@ export default function AdminSocietiesPage() {
 
       {/* Add Society Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-lg bg-brand-grey-900 border border-brand-grey-700 rounded-3xl p-6 sm:p-8 space-y-5 shadow-2xl text-white">
-            <div className="flex items-center justify-between border-b border-brand-grey-800 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-in fade-in duration-200">
+          <div className="w-full max-w-lg bg-white border border-brand-grey-300 rounded-3xl p-6 sm:p-8 space-y-5 shadow-sm text-brand-grey-900">
+            <div className="flex items-center justify-between border-b border-brand-grey-200 pb-3">
               <div className="flex items-center gap-2.5">
-                <Building className="w-5 h-5 text-brand-teal-400" />
+                <Building className="w-5 h-5 text-brand-teal-700" />
                 <h3 className="text-lg font-bold">Add Housing Society</h3>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="p-1 rounded-lg hover:bg-brand-grey-800 text-brand-grey-400 hover:text-white"
+                className="p-1 rounded-lg hover:bg-brand-grey-100 text-brand-grey-600 hover:text-brand-grey-900"
               >
                 ✕
               </button>
@@ -389,7 +389,7 @@ export default function AdminSocietiesPage() {
 
             <form onSubmit={handleAddSociety} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-brand-grey-300 mb-1">
+                <label className="block font-semibold text-brand-grey-700 mb-1">
                   Society / Condominium Name *
                 </label>
                 <input
@@ -398,18 +398,18 @@ export default function AdminSocietiesPage() {
                   placeholder="e.g. Nyati Esteban II"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-brand-grey-800 border border-brand-grey-700 text-white placeholder-brand-grey-500 focus:outline-none focus:border-brand-teal-500 text-xs"
+                  className="w-full p-2.5 rounded-xl bg-brand-grey-100 border border-brand-grey-300 text-brand-grey-900 placeholder-brand-grey-500 focus:outline-none focus:border-brand-teal-500 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-brand-grey-300 mb-1">
+                <label className="block font-semibold text-brand-grey-700 mb-1">
                   Locality / Area in South Pune *
                 </label>
                 <select
                   value={newArea}
                   onChange={(e) => setNewArea(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-brand-grey-800 border border-brand-grey-700 text-white focus:outline-none focus:border-brand-teal-500 text-xs"
+                  className="w-full p-2.5 rounded-xl bg-brand-grey-100 border border-brand-grey-300 text-brand-grey-900 focus:outline-none focus:border-brand-teal-500 text-xs"
                 >
                   <option value="NIBM Road">NIBM Road</option>
                   <option value="NIBM Undri Road">NIBM Undri Road</option>
@@ -423,7 +423,7 @@ export default function AdminSocietiesPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-brand-grey-300 mb-1">
+                  <label className="block font-semibold text-brand-grey-700 mb-1">
                     RWA Contact Person
                   </label>
                   <input
@@ -431,11 +431,11 @@ export default function AdminSocietiesPage() {
                     placeholder="e.g. Mr. Sharma"
                     value={newContactPerson}
                     onChange={(e) => setNewContactPerson(e.target.value)}
-                    className="w-full p-2.5 rounded-xl bg-brand-grey-800 border border-brand-grey-700 text-white placeholder-brand-grey-500 focus:outline-none focus:border-brand-teal-500 text-xs"
+                    className="w-full p-2.5 rounded-xl bg-brand-grey-100 border border-brand-grey-300 text-brand-grey-900 placeholder-brand-grey-500 focus:outline-none focus:border-brand-teal-500 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-brand-grey-300 mb-1">
+                  <label className="block font-semibold text-brand-grey-700 mb-1">
                     Contact Phone
                   </label>
                   <input
@@ -443,13 +443,13 @@ export default function AdminSocietiesPage() {
                     placeholder="e.g. 98220 12345"
                     value={newContactPhone}
                     onChange={(e) => setNewContactPhone(e.target.value)}
-                    className="w-full p-2.5 rounded-xl bg-brand-grey-800 border border-brand-grey-700 text-white placeholder-brand-grey-500 focus:outline-none focus:border-brand-teal-500 text-xs"
+                    className="w-full p-2.5 rounded-xl bg-brand-grey-100 border border-brand-grey-300 text-brand-grey-900 placeholder-brand-grey-500 focus:outline-none focus:border-brand-teal-500 text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-brand-grey-300 mb-1">
+                <label className="block font-semibold text-brand-grey-700 mb-1">
                   Gate Security Clearance &amp; Notes
                 </label>
                 <textarea
@@ -457,7 +457,7 @@ export default function AdminSocietiesPage() {
                   placeholder="e.g. MyGate / NoBrokerHood entry rules, gate cabin location..."
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-brand-grey-800 border border-brand-grey-700 text-white placeholder-brand-grey-500 focus:outline-none focus:border-brand-teal-500 text-xs resize-none"
+                  className="w-full p-2.5 rounded-xl bg-brand-grey-100 border border-brand-grey-300 text-brand-grey-900 placeholder-brand-grey-500 focus:outline-none focus:border-brand-teal-500 text-xs resize-none"
                 />
               </div>
 
@@ -469,7 +469,7 @@ export default function AdminSocietiesPage() {
                     onChange={(e) => setNewPreApproved(e.target.checked)}
                     className="w-4 h-4 rounded text-brand-teal-600 focus:ring-0"
                   />
-                  <span className="font-semibold text-white">Pre-Approved Gate Entry</span>
+                  <span className="font-semibold text-brand-grey-900">Pre-Approved Gate Entry</span>
                 </label>
 
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -477,17 +477,17 @@ export default function AdminSocietiesPage() {
                     type="checkbox"
                     checked={newHasMou}
                     onChange={(e) => setNewHasMou(e.target.checked)}
-                    className="w-4 h-4 rounded text-brand-amber-500 focus:ring-0"
+                    className="w-4 h-4 rounded text-brand-amber-700 focus:ring-0"
                   />
-                  <span className="font-semibold text-white">RWA MOU Signed</span>
+                  <span className="font-semibold text-brand-grey-900">RWA MOU Signed</span>
                 </label>
               </div>
 
-              <div className="pt-3 border-t border-brand-grey-800 flex justify-end gap-3">
+              <div className="pt-3 border-t border-brand-grey-200 flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2.5 rounded-xl bg-brand-grey-800 hover:bg-brand-grey-700 text-brand-grey-300 font-bold transition-colors"
+                  className="px-4 py-2.5 rounded-xl bg-brand-grey-100 hover:bg-brand-grey-200 text-brand-grey-700 font-bold transition-colors"
                 >
                   Cancel
                 </button>

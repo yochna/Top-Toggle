@@ -20,6 +20,8 @@ import {
   Check,
   AlertCircle,
   KeyRound,
+  MessageCircle,
+  Copy,
 } from "lucide-react";
 import { Pro, ServiceType } from "@/types/database";
 import {
@@ -27,7 +29,10 @@ import {
   toggleProStatusAction,
   addProAction,
   resetProPinAction,
+  fetchPinResetRequestsAction,
+  issueTemporaryPinAction,
 } from "@/app/actions/adminPros";
+import { waMeLink } from "@/lib/waLinks";
 export default function AdminProsPage() {
   const [pros, setPros] = useState<Pro[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,12 +61,17 @@ export default function AdminProsPage() {
   const [resetLoading, setResetLoading] = useState(false);
   const [resetSuccess, setResetSuccess] = useState(false);
   const [copiedPin, setCopiedPin] = useState(false);
+  const [resetRequested, setResetRequested] = useState<Set<string>>(new Set());
+  const [showOwnPin, setShowOwnPin] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
 const loadPros = async () => {
     setLoading(true);
     const res = await fetchAdminProsAction();
     if (res.success && res.pros) {
       setPros(res.pros);
     }
+    const reqs = await fetchPinResetRequestsAction();
+    if (reqs.success) setResetRequested(new Set(reqs.proIds));
     setLoading(false);
   };
 
@@ -124,15 +134,15 @@ const loadPros = async () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-brand-grey-800">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-brand-grey-200">
         <div>
-          <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-brand-grey-900 tracking-tight flex items-center gap-2">
             <span>Vetted Technician Bench</span>
-            <span className="px-2 py-0.5 rounded-full bg-brand-teal-900/80 border border-brand-teal-700 text-brand-teal-300 text-xs font-semibold">
+            <span className="px-2 py-0.5 rounded-full bg-brand-teal-50 border border-brand-teal-200 text-brand-teal-800 text-xs font-semibold">
               NIBM Roster
             </span>
           </h1>
-          <p className="text-xs text-brand-grey-400 mt-1">
+          <p className="text-xs text-brand-grey-600 mt-1">
             Gate-cleared local plumbers and electricians backed by Tap &amp; Toggle
           </p>
         </div>
@@ -150,7 +160,7 @@ const loadPros = async () => {
           <button
             type="button"
             onClick={loadPros}
-            className="p-2 rounded-xl bg-brand-grey-800 hover:bg-brand-grey-700 text-brand-grey-300 border border-brand-grey-700 transition cursor-pointer"
+            className="p-2 rounded-xl bg-brand-grey-100 hover:bg-brand-grey-200 text-brand-grey-700 border border-brand-grey-300 transition cursor-pointer"
             title="Refresh Bench"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
@@ -160,48 +170,48 @@ const loadPros = async () => {
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-brand-grey-800/80 border border-brand-grey-700">
+        <div className="p-4 rounded-2xl bg-white border border-brand-grey-300">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-brand-teal-300 uppercase tracking-wider">
+            <span className="text-xs font-bold text-brand-teal-800 uppercase tracking-wider">
               On Duty Active
             </span>
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           </div>
-          <div className="mt-2 text-2xl font-black text-white">{activeCount}</div>
-          <p className="text-[11px] text-brand-grey-400 mt-0.5">Available for instant dispatch</p>
+          <div className="mt-2 text-2xl font-black text-brand-grey-900">{activeCount}</div>
+          <p className="text-[11px] text-brand-grey-600 mt-0.5">Available for instant dispatch</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-brand-grey-800/80 border border-brand-grey-700">
+        <div className="p-4 rounded-2xl bg-white border border-brand-grey-300">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-sky-300 uppercase tracking-wider flex items-center gap-1">
+            <span className="text-xs font-bold text-sky-800 uppercase tracking-wider flex items-center gap-1">
               <Wrench className="w-3.5 h-3.5" />
               <span>Plumbers</span>
             </span>
           </div>
-          <div className="mt-2 text-2xl font-black text-white">{plumbersCount}</div>
-          <p className="text-[11px] text-brand-grey-400 mt-0.5">Leakage, valves, tanks &amp; pumps</p>
+          <div className="mt-2 text-2xl font-black text-brand-grey-900">{plumbersCount}</div>
+          <p className="text-[11px] text-brand-grey-600 mt-0.5">Leakage, valves, tanks &amp; pumps</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-brand-grey-800/80 border border-brand-grey-700">
+        <div className="p-4 rounded-2xl bg-white border border-brand-grey-300">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1">
+            <span className="text-xs font-bold text-amber-800 uppercase tracking-wider flex items-center gap-1">
               <Zap className="w-3.5 h-3.5" />
               <span>Electricians</span>
             </span>
           </div>
-          <div className="mt-2 text-2xl font-black text-white">{electriciansCount}</div>
-          <p className="text-[11px] text-brand-grey-400 mt-0.5">MCB, switches, wiring &amp; fans</p>
+          <div className="mt-2 text-2xl font-black text-brand-grey-900">{electriciansCount}</div>
+          <p className="text-[11px] text-brand-grey-600 mt-0.5">MCB, switches, wiring &amp; fans</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-brand-grey-800/80 border border-brand-grey-700">
+        <div className="p-4 rounded-2xl bg-white border border-brand-grey-300">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1">
+            <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Gate Clearance</span>
             </span>
           </div>
-          <div className="mt-2 text-2xl font-black text-white">100%</div>
-          <p className="text-[11px] text-brand-grey-400 mt-0.5">MyGate / NoBrokerHood pre-listed</p>
+          <div className="mt-2 text-2xl font-black text-brand-grey-900">{pros.length ? Math.round((pros.filter((p) => p.gate_list_status !== "pending").length / pros.length) * 100) : 0}%</div>
+          <p className="text-[11px] text-brand-grey-600 mt-0.5">MyGate / NoBrokerHood pre-listed</p>
         </div>
       </div>
 
@@ -213,7 +223,7 @@ const loadPros = async () => {
           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
             filterService === "all"
               ? "bg-brand-teal-600 text-white"
-              : "bg-brand-grey-800 text-brand-grey-400 hover:text-white"
+              : "bg-brand-grey-100 text-brand-grey-600 hover:text-brand-grey-900"
           }`}
         >
           All Technicians ({pros.length})
@@ -224,7 +234,7 @@ const loadPros = async () => {
           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
             filterService === "plumbing"
               ? "bg-brand-teal-700 text-white"
-              : "bg-brand-grey-800 text-brand-grey-400 hover:text-white"
+              : "bg-brand-grey-100 text-brand-grey-600 hover:text-brand-grey-900"
           }`}
         >
           <Wrench className="w-3.5 h-3.5" />
@@ -236,7 +246,7 @@ const loadPros = async () => {
           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
             filterService === "electrical"
               ? "bg-amber-600 text-white"
-              : "bg-brand-grey-800 text-brand-grey-400 hover:text-white"
+              : "bg-brand-grey-100 text-brand-grey-600 hover:text-brand-grey-900"
           }`}
         >
           <Zap className="w-3.5 h-3.5" />
@@ -249,21 +259,21 @@ const loadPros = async () => {
         {filteredPros.map((pro) => (
           <div
             key={pro.id}
-            className="p-5 rounded-2xl bg-brand-grey-800/60 border border-brand-grey-700/80 shadow-sm space-y-4 hover:border-brand-teal-600/50 transition"
+            className="p-5 rounded-2xl bg-white border border-brand-grey-300 shadow-sm space-y-4 hover:border-brand-teal-200 transition"
           >
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-brand-grey-800 border border-brand-grey-600 flex items-center justify-center text-white font-bold text-lg shadow">
+                <div className="bg-brand-grey-200 w-12 h-12 rounded-2xl border border-brand-grey-300 flex items-center justify-center text-brand-grey-900 font-bold text-lg shadow">
                   {pro.name.charAt(0)}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-extrabold text-white text-base">{pro.name}</h3>
+                    <h3 className="font-extrabold text-brand-grey-900 text-base">{pro.name}</h3>
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${
                         pro.service === "plumbing"
-                          ? "bg-brand-teal-950 text-brand-teal-300 border border-brand-teal-800"
-                          : "bg-amber-950 text-amber-300 border border-amber-800"
+                          ? "bg-brand-teal-50 text-brand-teal-800 border border-brand-teal-200"
+                          : "bg-amber-50 text-amber-800 border border-amber-200"
                       }`}
                     >
                       {pro.service === "plumbing" ? (
@@ -276,9 +286,9 @@ const loadPros = async () => {
                   </div>
                   <a
                     href={`tel:${pro.phone.replace(/\s+/g, "")}`}
-                    className="text-xs text-brand-grey-400 hover:text-brand-teal-300 flex items-center gap-1 mt-0.5"
+                    className="text-xs text-brand-grey-600 hover:text-brand-teal-800 flex items-center gap-1 mt-0.5"
                   >
-                    <Phone className="w-3 h-3 text-brand-teal-400" />
+                    <Phone className="w-3 h-3 text-brand-teal-700" />
                     <span>{pro.phone}</span>
                   </a>
                 </div>
@@ -290,8 +300,10 @@ const loadPros = async () => {
                 onClick={() => handleToggleStatus(pro.id, pro.active)}
                 className={`px-3 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer flex items-center gap-1.5 ${
                   pro.active
-                    ? "bg-emerald-950/80 text-emerald-300 border-emerald-700 hover:bg-emerald-900"
-                    : "bg-brand-grey-800 text-brand-grey-400 border-brand-grey-700 hover:bg-brand-grey-700"
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                    : pro.gate_list_status === "pending"
+                    ? "bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200"
+                    : "bg-brand-grey-100 text-brand-grey-600 border-brand-grey-300 hover:bg-brand-grey-200"
                 }`}
               >
                 <span
@@ -310,32 +322,32 @@ const loadPros = async () => {
             </div>
 
             {/* Quality & Vetting Specs */}
-            <div className="grid grid-cols-2 gap-2 text-xs bg-brand-grey-900/60 p-3 rounded-xl border border-brand-grey-800">
+            <div className="grid grid-cols-2 gap-2 text-xs bg-white p-3 rounded-xl border border-brand-grey-200">
               <div>
-                <span className="text-[10px] text-brand-grey-400 block">Quality Rating</span>
-                <span className="text-white font-bold flex items-center gap-1 mt-0.5">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                <span className="text-[10px] text-brand-grey-600 block">Quality Rating</span>
+                <span className="text-brand-grey-900 font-bold flex items-center gap-1 mt-0.5">
+                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-700" />
                   <span>
                     {Number(pro.health_score || 5).toFixed(1)} / 5.0
-                    <span className="ml-1.5 font-normal text-brand-grey-400">
+                    <span className="ml-1.5 font-normal text-brand-grey-600">
                       ({pro.review_count || 0} review{(pro.review_count || 0) === 1 ? "" : "s"})
                     </span>
                   </span>
                 </span>
               </div>
               <div>
-                <span className="text-[10px] text-brand-grey-400 block">Base Visit Rate</span>
-                <span className="text-white font-bold mt-0.5 block">
+                <span className="text-[10px] text-brand-grey-600 block">Base Visit Rate</span>
+                <span className="text-brand-grey-900 font-bold mt-0.5 block">
                   ₹{pro.base_rate}
                 </span>
               </div>
-              <div className="col-span-2 pt-2 border-t border-brand-grey-800/80 flex items-center justify-between text-[11px]">
-                <span className="text-brand-grey-400 flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-brand-teal-400 shrink-0" />
+              <div className="col-span-2 pt-2 border-t border-brand-grey-200 flex items-center justify-between text-[11px]">
+                <span className="text-brand-grey-600 flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-brand-teal-700 shrink-0" />
                   <span className="truncate max-w-[200px]">{pro.vetting_docs_ref}</span>
                 </span>
-                <span className="text-emerald-400 font-semibold">
-                  Gate Cleared
+                <span className={pro.gate_list_status === "pending" ? "text-amber-700 font-semibold" : "text-emerald-700 font-semibold"}>
+                  {pro.gate_list_status === "pending" ? "Awaiting vetting" : "Gate Cleared"}
                 </span>
               </div>
             </div>
@@ -348,52 +360,111 @@ const loadPros = async () => {
                   setResetPinPro(pro);
                   setNewPinValue("");
                   setResetSuccess(false);
+                  setShowOwnPin(false);
+                  setResetError(null);
                 }}
-                className="py-2 px-3 rounded-xl bg-brand-grey-800 hover:bg-brand-grey-700 border border-brand-grey-700 text-brand-grey-300 hover:text-amber-400 text-xs font-semibold transition flex items-center gap-1 cursor-pointer"
+                className={`py-2 px-3 rounded-xl border text-xs font-semibold transition flex items-center gap-1 cursor-pointer ${resetRequested.has(pro.id) ? "bg-amber-500 hover:bg-amber-600 border-amber-600 text-white" : "bg-brand-grey-100 hover:bg-brand-grey-200 border-brand-grey-300 text-brand-grey-700"}`}
                 title="Reset Technician Access PIN"
               >
-                <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-                <span>Reset PIN</span>
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>{resetRequested.has(pro.id) ? "Issue new PIN" : "Reset PIN"}</span>
               </button>
+              {resetRequested.has(pro.id) && (
+                <span className="px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold">
+                  PIN reset requested
+                </span>
+              )}
             </div>
           </div>
         ))}
       </div>
-      {/* Reset PIN Modal */}
-      {resetPinPro && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-brand-grey-900 border border-brand-grey-700 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-brand-grey-800">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-5 h-5 text-amber-400" />
-                <h3 className="text-base font-extrabold text-white">
-                  Reset Technician PIN
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setResetPinPro(null)}
-                className="p-1 rounded-lg text-brand-grey-400 hover:text-white"
-              >
+      {/* Onboard technician modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 bg-brand-grey-950/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="add-pro-title">
+          <form onSubmit={handleAddPro} className="bg-white border border-brand-grey-200 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-brand-grey-200">
+              <h3 id="add-pro-title" className="text-base font-extrabold text-brand-grey-900">Onboard a technician</h3>
+              <button type="button" onClick={() => setShowAddModal(false)} aria-label="Close" className="p-1 rounded-lg text-brand-grey-600 hover:text-brand-grey-900">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-xs text-brand-grey-300">
-              Set a new 4 to 6-digit access code for{" "}
-              <strong className="text-white">{resetPinPro.name}</strong> ({resetPinPro.phone}).
+            <div className="grid grid-cols-2 gap-3">
+              <label className="col-span-2 text-xs font-semibold text-brand-grey-800">
+                Full name
+                <input required value={newName} onChange={(e) => setNewName(e.target.value)} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-brand-grey-300 text-sm font-normal" />
+              </label>
+              <label className="text-xs font-semibold text-brand-grey-800">
+                Mobile number
+                <input required inputMode="numeric" maxLength={10} value={newPhone} onChange={(e) => setNewPhone(e.target.value.replace(/\D/g, ""))} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-brand-grey-300 text-sm font-normal" />
+              </label>
+              <label className="text-xs font-semibold text-brand-grey-800">
+                Service
+                <select value={newService} onChange={(e) => setNewService(e.target.value as ServiceType)} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-brand-grey-300 text-sm font-normal bg-white">
+                  <option value="plumbing">Plumbing</option>
+                  <option value="electrical">Electrical</option>
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-brand-grey-800">
+                Base visit rate (₹)
+                <input type="number" min={0} value={newBaseRate} onChange={(e) => setNewBaseRate(Number(e.target.value))} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-brand-grey-300 text-sm font-normal" />
+              </label>
+              <label className="text-xs font-semibold text-brand-grey-800">
+                Starting PIN (6 digits)
+                <input required inputMode="numeric" maxLength={6} value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-brand-grey-300 text-sm font-mono tracking-widest" />
+              </label>
+              <label className="col-span-2 text-xs font-semibold text-brand-grey-800">
+                UPI ID (optional)
+                <input value={newUpiId} onChange={(e) => setNewUpiId(e.target.value)} placeholder="name@okhdfcbank" className="mt-1 w-full px-3 py-2.5 rounded-xl border border-brand-grey-300 text-sm font-normal" />
+              </label>
+              <label className="col-span-2 text-xs font-semibold text-brand-grey-800">
+                Vetting notes (what you checked)
+                <input value={newVetting} onChange={(e) => setNewVetting(e.target.value)} placeholder="e.g. Aadhaar + police verification seen" className="mt-1 w-full px-3 py-2.5 rounded-xl border border-brand-grey-300 text-sm font-normal" />
+              </label>
+            </div>
+            <p className="text-[11px] text-brand-grey-600">Note the PIN and pass it to the technician. They can ask for a new one any time.</p>
+
+            {formError && <p className="text-xs font-semibold text-red-700" role="alert">{formError}</p>}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setShowAddModal(false)} className="px-4 py-2 rounded-xl text-xs font-semibold text-brand-grey-700 hover:bg-brand-grey-100">Cancel</button>
+              <button type="submit" disabled={isSubmitting} className="px-5 py-2.5 rounded-xl bg-brand-teal-700 hover:bg-brand-teal-800 disabled:opacity-60 text-white text-xs font-extrabold">
+                {isSubmitting ? "Adding…" : "Add technician"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Reset PIN modal: generate a temporary PIN, or choose one */}
+      {resetPinPro && (
+        <div className="fixed inset-0 z-50 bg-brand-grey-950/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="reset-pin-title">
+          <div className="bg-white border border-brand-grey-200 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between pb-3 border-b border-brand-grey-200">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-amber-700" />
+                <h3 id="reset-pin-title" className="text-base font-extrabold text-brand-grey-900">Reset technician PIN</h3>
+              </div>
+              <button type="button" onClick={() => setResetPinPro(null)} aria-label="Close" className="p-1 rounded-lg text-brand-grey-600 hover:text-brand-grey-900">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-brand-grey-700">
+              For <strong className="text-brand-grey-900">{resetPinPro.name}</strong> ({resetPinPro.phone}).
+              {resetRequested.has(resetPinPro.id) && <span className="ml-1 font-semibold text-amber-800">They asked for a reset.</span>}
             </p>
 
             {resetSuccess ? (
               <div className="space-y-3">
-                <div className="p-3.5 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-300 text-xs font-bold flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  <span>PIN updated. Share it with the technician directly (no SMS needed).</span>
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                  <span>New PIN is active. Send it to the technician now.</span>
                 </div>
-                <div className="p-3 rounded-xl bg-brand-grey-800 border border-brand-grey-700 flex items-center justify-between gap-3">
+                <div className="p-3 rounded-xl bg-brand-grey-100 border border-brand-grey-300 flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-brand-grey-400 font-bold">New PIN</div>
-                    <div className="text-xl font-mono font-black text-white tracking-widest">{newPinValue}</div>
+                    <div className="text-[10px] uppercase tracking-wider text-brand-grey-600 font-bold">New PIN</div>
+                    <div className="text-2xl font-mono font-black text-brand-grey-900 tracking-widest">{newPinValue}</div>
                   </div>
                   <button
                     type="button"
@@ -404,66 +475,88 @@ const loadPros = async () => {
                         setTimeout(() => setCopiedPin(false), 1500);
                       } catch {}
                     }}
-                    className="px-3 py-2 rounded-lg bg-brand-grey-700 hover:bg-brand-grey-600 text-xs font-semibold text-white cursor-pointer"
+                    className="px-3 py-2 rounded-lg bg-white border border-brand-grey-300 hover:bg-brand-grey-50 text-xs font-semibold text-brand-grey-900 flex items-center gap-1.5"
                   >
-                    {copiedPin ? "Copied" : "Copy PIN"}
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>{copiedPin ? "Copied" : "Copy"}</span>
                   </button>
                 </div>
-                <p className="text-[11px] text-brand-grey-400">Tell the technician to log in with their registered number and this PIN.</p>
+                {waMeLink(resetPinPro.phone) && (
+                  <a
+                    href={waMeLink(resetPinPro.phone, `Hi ${resetPinPro.name}, your Tap & Toggle PIN is ${newPinValue}. Log in with your registered mobile number. Please don't share this PIN with anyone.`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5b] text-white font-bold text-xs flex items-center justify-center gap-2"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Send on WhatsApp</span>
+                  </a>
+                )}
                 <button
                   type="button"
-                  onClick={() => { setResetPinPro(null); setCopiedPin(false); }}
-                  className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs cursor-pointer"
+                  onClick={() => { setResetPinPro(null); setCopiedPin(false); loadPros(); }}
+                  className="w-full py-2.5 rounded-xl bg-brand-grey-900 hover:bg-brand-grey-800 text-white font-bold text-xs"
                 >
                   Done
                 </button>
               </div>
             ) : (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!newPinValue || newPinValue.length !== 6) return;
-                  setResetLoading(true);
-                  const res = await resetProPinAction(resetPinPro.id, newPinValue);
-                  setResetLoading(false);
-                  if (res.success) {
-                    setResetSuccess(true);
-                  }
-                }}
-                className="space-y-4"
-              >
-                <div>
-                  <label className="text-xs font-semibold text-brand-grey-200 block mb-1">
-                    New Numerical PIN (4–6 Digits)
-                  </label>
-                  <input
-                    type="password"
-                    maxLength={6}
-                    required
-                    placeholder="••••"
-                    value={newPinValue}
-                    onChange={(e) => setNewPinValue(e.target.value.replace(/[^0-9]/g, ""))}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-brand-grey-800 border border-brand-grey-700 text-sm text-white font-mono tracking-widest text-center"
-                  />
-                </div>
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  disabled={resetLoading}
+                  onClick={async () => {
+                    setResetLoading(true);
+                    setResetError(null);
+                    const res = await issueTemporaryPinAction(resetPinPro.id);
+                    setResetLoading(false);
+                    if (res.success && res.pin) {
+                      setNewPinValue(res.pin);
+                      setResetSuccess(true);
+                    } else {
+                      setResetError(res.error || "Could not set a temporary PIN.");
+                    }
+                  }}
+                  className="w-full py-3 rounded-xl bg-brand-teal-700 hover:bg-brand-teal-800 disabled:opacity-60 text-white font-extrabold text-sm"
+                >
+                  {resetLoading ? "Generating…" : "Generate a temporary PIN"}
+                </button>
+                <p className="text-[11px] text-brand-grey-600">A random 6-digit PIN is set immediately and the old one stops working.</p>
 
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setResetPinPro(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-brand-grey-400 hover:text-white"
-                  >
-                    Cancel
+                {!showOwnPin ? (
+                  <button type="button" onClick={() => setShowOwnPin(true)} className="text-[11px] font-semibold text-brand-teal-800 underline underline-offset-2">
+                    Or choose a PIN myself
                   </button>
-                  <button
-                    type="submit"
-                    disabled={resetLoading || newPinValue.length < 4}
-                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-xs shadow-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                ) : (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (newPinValue.length !== 6) return;
+                      setResetLoading(true);
+                      setResetError(null);
+                      const res = await resetProPinAction(resetPinPro.id, newPinValue);
+                      setResetLoading(false);
+                      if (res.success) setResetSuccess(true);
+                      else setResetError(res.error || "Could not update the PIN.");
+                    }}
+                    className="flex gap-2"
                   >
-                    {resetLoading ? "Updating..." : "Update PIN"}
-                  </button>
-                </div>
-              </form>
+                    <input
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      placeholder="6 digits"
+                      value={newPinValue}
+                      onChange={(e) => setNewPinValue(e.target.value.replace(/[^0-9]/g, ""))}
+                      className="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-white border border-brand-grey-300 text-sm font-mono tracking-widest text-center"
+                    />
+                    <button type="submit" disabled={resetLoading || newPinValue.length !== 6} className="px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs disabled:opacity-50">
+                      Set
+                    </button>
+                  </form>
+                )}
+                {resetError && <p className="text-xs font-semibold text-red-700" role="alert">{resetError}</p>}
+              </div>
             )}
           </div>
         </div>

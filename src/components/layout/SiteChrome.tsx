@@ -28,9 +28,9 @@ export default function SiteChrome({
 
   return (
     <>
-      {!isAdmin && header}
+      {!isAdmin && !isPro && header}
       <main className="flex-1">{children}</main>
-      {!isAdmin && footer}
+      {!isAdmin && !isPro && footer}
 
       {showWhatsApp && (
         <a

@@ -57,8 +57,6 @@ export default function SocietyPartnerPage() {
     <div className="min-h-screen bg-brand-grey-50 text-brand-grey-900 pb-20">
       {/* Header Banner */}
       <section className="bg-brand-teal-950 text-white py-16 sm:py-20 relative overflow-hidden">
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-brand-teal-800/30 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-brand-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-teal-900/90 border border-brand-teal-700 text-brand-teal-300 text-xs font-semibold mb-4">

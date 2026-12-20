@@ -70,8 +70,6 @@ export function SocietyChecker() {
   return (
     <section className="py-16 bg-brand-teal-950 text-white relative overflow-hidden">
       {/* Decorative ambient background */}
-      <div className="absolute top-0 right-1/4 w-96 h-96 bg-brand-teal-800/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-brand-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         

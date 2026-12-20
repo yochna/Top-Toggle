@@ -499,7 +499,7 @@ export function BookingForm() {
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
-                        <div className="absolute bottom-0 inset-x-0 bg-black/70 p-1.5 text-[10px] text-white truncate">
+                        <div className="bg-black/50 absolute bottom-0 inset-x-0 p-1.5 text-[10px] text-white truncate">
                           {p.name}
                         </div>
                       </div>
