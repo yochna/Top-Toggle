@@ -76,7 +76,7 @@ async function recordSettlement(
   if (jobUpdateError) {
     console.error("Error updating job status to Paid:", jobUpdateError);
   } else {
-    // Invite the customer to rate the visit (in-app/SMS; never blocks payment).
+    // Invite the customer to rate the visit (WhatsApp/SMS/in-app; never blocks payment).
     await notifyCustomerReviewRequest(supabase, input.jobId);
   }
 

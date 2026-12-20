@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import { getAdminSupabaseClient } from "@/lib/supabase/server";
 import { sendSms } from "@/lib/sms";
+import { sendWhatsAppTemplate, isWhatsAppConfigured } from "@/lib/whatsapp";
+import { WaTemplateName } from "@/lib/whatsappTemplates";
 import { JobStatus } from "@/types/database";
 import { autoStatusFromDetails, getStepIndex, isCancelled } from "@/lib/jobs/workflow";
 import {
@@ -46,6 +48,8 @@ interface NotificationParams {
   href?: string;
   smsPhone?: string | null;
   smsBody?: string;
+  /** If set and WhatsApp is configured, sent as a WhatsApp template first; SMS is the fallback. */
+  whatsapp?: { template: WaTemplateName; params: Array<string | number | null | undefined> };
 }
 
 function getAppUrl(): string {
@@ -97,11 +101,21 @@ export async function createJobNotification(
 
     if (params.smsPhone) {
       try {
-        // SMS is optional; the in-app message is already stored and sendSms skips
-        // cleanly when Twilio is not configured.
-        await sendSms({ toPhone: params.smsPhone, body: (params.smsBody || params.body).slice(0, 1600) });
+        let delivered = false;
+        if (params.whatsapp && isWhatsAppConfigured()) {
+          const wa = await sendWhatsAppTemplate({
+            toPhone: params.smsPhone,
+            template: params.whatsapp.template,
+            params: params.whatsapp.params,
+          });
+          delivered = wa.ok;
+          if (!wa.ok) console.warn("WhatsApp send failed, falling back to SMS:", wa.error);
+        }
+        if (!delivered) {
+          await sendSms({ toPhone: params.smsPhone, body: (params.smsBody || params.body).slice(0, 1600) });
+        }
       } catch {
-        // Optional channel failure never blocks an in-app notification.
+        // WhatsApp/SMS are optional; the in-app message is already stored.
       }
     }
     return true;
@@ -194,6 +208,7 @@ export async function notifyCustomerJobDone(
       href: `/track/${jobId}`,
       smsPhone: customer.phone,
       smsBody: `Tap & Toggle: ${proName} marked job #${shortId(jobId)} as done. Open ${getAppUrl()}/track/${jobId} for your completion PIN before final payment.`,
+      whatsapp: { template: "tt_work_done", params: [proName, job.service, `${getAppUrl()}/track/${jobId}`] },
     });
   } catch {
     // Notifications are best-effort and never block a status update.
@@ -229,6 +244,7 @@ export async function notifyCustomerReviewRequest(supabase: AdminSupabase, jobId
       href: `/track/${jobId}`,
       smsPhone: job.customer?.phone,
       smsBody: `Tap & Toggle: how was your visit with ${job.pro.name}? Rate it in 10 seconds: ${link}`,
+      whatsapp: { template: "tt_rate_visit", params: [job.pro.name, link] },
     });
   } catch {
     // best effort
@@ -374,6 +390,7 @@ export async function ensureActiveOffer(
       href: `/pro/jobs/${jobId}`,
       smsPhone: candidate.phone,
       smsBody: `Tap & Toggle: new ${job.service} request #${shortId(jobId)} is offered to you. Open ${getAppUrl()}/pro and accept within ${OFFER_WINDOW_MINUTES} minutes.`,
+      whatsapp: { template: "tt_job_offer", params: [job.service, societyName, `${getAppUrl()}/pro/jobs/${jobId}`] },
     });
 
     return { ok: true, offeredProId: (inserted as any)?.pro_id || candidate.id };
@@ -465,6 +482,7 @@ export async function acceptOfferForPro(
       href: `/track/${jobId}`,
       smsPhone: customer?.phone,
       smsBody: `Tap & Toggle: ${proName} accepted your ${job.service} request #${shortId(jobId)} at ${societyName}. Pay the ₹${PLATFORM_FEE} booking fee here to confirm the visit: ${getAppUrl()}/track/${jobId}`,
+      whatsapp: { template: "tt_job_accepted_customer", params: [proName, job.service, `${getAppUrl()}/track/${jobId}`] },
     });
 
     await createJobNotification(supabase, {
@@ -476,6 +494,7 @@ export async function acceptOfferForPro(
       href: `/pro/jobs/${jobId}`,
       smsPhone: pro?.phone,
       smsBody: `Tap & Toggle: you accepted job #${shortId(jobId)}. Customer details are now unlocked in the pro portal.`,
+      whatsapp: { template: "tt_job_accepted_pro", params: [job.service, societyName, `${getAppUrl()}/pro/jobs/${jobId}`] },
     });
 
     return { success: true };

@@ -562,7 +562,7 @@ export function BookingForm() {
                   <Link href="/privacy" className="text-brand-teal-800 font-bold underline hover:text-brand-teal-950">
                     Privacy Policy
                   </Link>
-                  , and consent to receive service updates about my booking by SMS and in-app messages, as described in the Privacy Policy, under the DPDP Act 2023.
+                  , and consent to receive service updates about my booking by WhatsApp, SMS and in-app messages, as described in the Privacy Policy, under the DPDP Act 2023.
                 </span>
               </label>
             </div>
