@@ -47,7 +47,7 @@ export function SignUpForm() {
         <Label htmlFor="email">Email</Label>
         <Input id="email" type="email" autoComplete="email" inputMode="email" aria-invalid={!!e.email} {...f.register("email")} />
         <FieldError message={e.email?.message} />
-        <p className="text-xs text-muted-foreground">We'll send a confirmation link to this address.</p>
+        <p className="text-xs text-muted-foreground">Use an email you can open: password resets are sent here.</p>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="password">Password</Label>

@@ -48,8 +48,10 @@ modify or drop v1 tables.
   - Site URL: `https://your-domain.in`
   - Redirect URLs: `https://your-domain.in/**` (add a preview pattern only if
     you want sign-in on Vercel previews).
-- [ ] Authentication → Providers → Email: turn **Confirm email** on (it's off
-  in local config only).
+- [ ] Authentication → Providers → Email → **Confirm email**: currently off
+  on the live project (owner's choice), so sign-up logs people in at once
+  without proving they own the address. Turning it on adds that check and
+  needs SMTP (below); the app handles both settings.
 - [ ] Authentication → SMTP: set a custom SMTP sender. Supabase's built-in
   sender is rate-limited heavily and meant for testing; sign-up and
   password-reset emails will stall without it.
