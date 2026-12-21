@@ -1,10 +1,10 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { PROGRESS, STATUS_LABEL, STATUS_TONE, progressIndex, type BookingPriority, type BookingStatus } from "@/lib/bookings";
+import { PROGRESS, PRO_STATUS_LABEL, STATUS_LABEL, STATUS_TONE, progressIndex, type BookingPriority, type BookingStatus } from "@/lib/bookings";
 import { Siren, Zap } from "lucide-react";
 
-export function StatusBadge({ status }: { status: BookingStatus }) {
-  return <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>;
+export function StatusBadge({ status, pro }: { status: BookingStatus; pro?: boolean }) {
+  return <Badge tone={STATUS_TONE[status]}>{(pro ? PRO_STATUS_LABEL : STATUS_LABEL)[status]}</Badge>;
 }
 
 export function PriorityBadge({ priority }: { priority: BookingPriority }) {

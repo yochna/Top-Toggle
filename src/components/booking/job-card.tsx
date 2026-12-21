@@ -4,7 +4,8 @@ import { Icon } from "@/components/icons";
 import { fmtWindow, type BookingPriority, type BookingStatus } from "@/lib/bookings";
 import { PriorityBadge, StatusBadge } from "./status";
 
-export function JobCard({ href, job }: {
+export function JobCard({ href, job, pro }: {
+  pro?: boolean;
   href: string;
   job: { reference: string; status: BookingStatus; priority: BookingPriority; preferred_start: string; preferred_end: string; category: { name: string; icon: string }; subcategory: string | null; area?: string };
 }) {
@@ -16,10 +17,10 @@ export function JobCard({ href, job }: {
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{job.subcategory ?? job.category.name}</span>
         <span className="block truncate text-sm text-muted-foreground">
-          {job.category.name} · {job.priority === "emergency" ? "As soon as possible" : fmtWindow(job.preferred_start, job.preferred_end)}
+          {job.area && pro ? `${job.area} · ` : `${job.category.name} · `}{job.priority === "emergency" ? "As soon as possible" : fmtWindow(job.preferred_start, job.preferred_end)}
         </span>
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <StatusBadge status={job.status} />
+          <StatusBadge status={job.status} pro={pro} />
           <PriorityBadge priority={job.priority} />
           <span className="text-xs text-muted-foreground">{job.reference}</span>
         </span>

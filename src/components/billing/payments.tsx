@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useAction } from "@/lib/use-action";
 import { fmtDate, inr } from "@/lib/bookings";
 import { todayIn } from "@/lib/utils";
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from "@/lib/validation/billing";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, PRO_PAYMENT_METHODS } from "@/lib/validation/billing";
 import { recordPayment, recordRefund, setAmountPayable, voidPayment } from "@/lib/actions/billing";
 
 export type LedgerProps = {
@@ -82,7 +82,8 @@ export function CustomerPayment({ ledger }: { ledger: LedgerProps }) {
   );
 }
 
-export function PaymentPanel({ bookingId, ledger, canRecord, canRefund, closed }: { bookingId: string; ledger: LedgerProps | null; canRecord: boolean; canRefund: boolean; closed: boolean }) {
+/** Payment ledger with record/correct actions. `pro` limits recording to cash/UPI (the DB enforces the same). */
+export function PaymentPanel({ bookingId, ledger, canRecord, canRefund, closed, pro }: { bookingId: string; ledger: LedgerProps | null; canRecord: boolean; canRefund: boolean; closed: boolean; pro?: boolean }) {
   const l: LedgerProps = ledger ?? { payable: 0, paid: 0, refunded: 0, status: "pending", overridden: false, notes: null, transactions: [], refunds: [] };
   const due = Math.max(l.payable - l.paid, 0);
   return (
@@ -91,12 +92,12 @@ export function PaymentPanel({ bookingId, ledger, canRecord, canRefund, closed }
         <h2 className="font-semibold">Payment</h2>
         {ledger ? <PaymentStatusBadge status={l.status} payable={l.payable} /> : <Badge tone="neutral">Not started</Badge>}
       </div>
-      {!ledger && !closed && <p className="mb-3 text-sm text-muted-foreground">The amount is worked out when the estimate is approved or the work is completed. You can record an advance now.</p>}
+      {!ledger && !closed && <p className="mb-3 text-sm text-muted-foreground">{pro ? "The amount due is worked out when you mark the work complete." : "The amount is worked out when the estimate is approved or the work is completed. You can record an advance now."}</p>}
       <Totals l={l} />
       {l.overridden && l.notes && <p className="mt-2 text-xs text-muted-foreground">Amount set manually: {l.notes}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        {canRecord && <RecordPaymentDialog bookingId={bookingId} due={due} disabled={ledger !== null && due <= 0} />}
-        {canRecord && <PayableDialog bookingId={bookingId} current={l.payable} />}
+        {canRecord && <RecordPaymentDialog bookingId={bookingId} due={due} disabled={ledger !== null && due <= 0} methods={pro ? PRO_PAYMENT_METHODS : PAYMENT_METHODS} />}
+        {canRecord && !pro && <PayableDialog bookingId={bookingId} current={l.payable} />}
         {canRefund && l.paid > 0 && <RefundDialog bookingId={bookingId} max={l.paid} />}
       </div>
       <div className="mt-4"><TxList l={l} canVoid={canRefund} /></div>
@@ -104,7 +105,7 @@ export function PaymentPanel({ bookingId, ledger, canRecord, canRefund, closed }
   );
 }
 
-function RecordPaymentDialog({ bookingId, due, disabled }: { bookingId: string; due: number; disabled?: boolean }) {
+function RecordPaymentDialog({ bookingId, due, disabled, methods }: { bookingId: string; due: number; disabled?: boolean; methods: readonly (typeof PAYMENT_METHODS)[number][] }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<string>("cash");
@@ -126,7 +127,7 @@ function RecordPaymentDialog({ bookingId, due, disabled }: { bookingId: string; 
           <div className="space-y-1.5">
             <Label htmlFor="pay-method">Method</Label>
             <NativeSelect id="pay-method" value={method} onChange={(e) => setMethod(e.target.value)}>
-              {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{PAYMENT_METHOD_LABEL[m]}</option>)}
+              {methods.map((m) => <option key={m} value={m}>{PAYMENT_METHOD_LABEL[m]}</option>)}
             </NativeSelect>
           </div>
           <div className="space-y-1.5"><Label htmlFor="pay-ref">Reference{needsRef ? "" : " (optional)"}</Label><Input id="pay-ref" value={reference} onChange={(e) => setReference(e.target.value)} placeholder={method === "upi" ? "UPI transaction ID" : method === "bank_transfer" ? "UTR number" : ""} maxLength={80} /></div>

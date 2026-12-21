@@ -1,0 +1,100 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { authorize } from "@/lib/auth/authorize";
+import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
+import { uuidSchema } from "@/lib/validation/common";
+import { leaveSchema, PRO_DOCUMENT_KINDS, proProfileSchema } from "@/lib/validation/pro";
+import { rateLimit } from "@/lib/rate-limit";
+
+function refresh() {
+  revalidatePath("/pro", "layout");
+}
+
+/** Creates or updates the caller's Pro profile. The RPC refuses staff accounts. */
+export async function saveProProfile(input: unknown): Promise<ActionResult<{ id: string }>> {
+  const a = await authorize();
+  if (!a.ok) return fail(a.error);
+  if (a.ctx.isStaff) return fail("Staff accounts cannot register as a Pro.");
+  const p = proProfileSchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const v = p.data;
+  const { data, error } = await createClient().rpc("save_pro_profile", {
+    p_full_name: v.fullName,
+    p_phone: v.phone,
+    p_bio: v.bio,
+    p_experience_years: v.experienceYears,
+    p_skills: v.skills,
+    p_base_area: v.baseArea,
+    p_base_pincode: v.basePincode,
+    p_base_lat: v.baseLat,
+    p_base_lng: v.baseLng,
+    p_radius_km: v.radiusKm,
+    p_service_pincodes: v.servicePincodes,
+  });
+  if (error) return fromDbError(error, "Could not save your profile.");
+  refresh();
+  return { ok: true, data: { id: data as string }, message: "Profile saved." };
+}
+
+/** Links an uploaded photo (pro-photos/<uid>/...) to the profile. */
+export async function setProPhoto(path: string): Promise<ActionResult> {
+  const a = await authorize({ pro: true });
+  if (!a.ok) return fail(a.error);
+  if (typeof path !== "string" || !path.startsWith(`${a.ctx.userId}/`)) return fail("Invalid file.");
+  const { error } = await createClient().rpc("set_pro_photo", { p_path: path });
+  if (error) return fromDbError(error, "Could not save the photo.");
+  refresh();
+  return { ok: true, message: "Photo updated." };
+}
+
+/** Registers an uploaded document (pro-documents/<uid>/...) for review. */
+export async function addProDocument(kind: string, path: string): Promise<ActionResult> {
+  const a = await authorize({ pro: true });
+  if (!a.ok) return fail(a.error);
+  if (!(PRO_DOCUMENT_KINDS as readonly string[]).includes(kind)) return fail("Choose a document type.");
+  if (typeof path !== "string" || !path.startsWith(`${a.ctx.userId}/`)) return fail("Invalid file.");
+  if (!(await rateLimit(`prodoc:${a.ctx.userId}`, 20, 60 * 60_000))) return fail("Too many uploads. Try again later.");
+  const { error } = await createClient().rpc("add_pro_document", { p_kind: kind, p_path: path });
+  if (error) return fromDbError(error, "Could not save the document.");
+  refresh();
+  return { ok: true, message: "Document uploaded. Our team will check it." };
+}
+
+export async function submitProApplication(): Promise<ActionResult> {
+  const a = await authorize({ pro: true });
+  if (!a.ok) return fail(a.error);
+  const { error } = await createClient().rpc("submit_pro_application");
+  if (error) return fromDbError(error, "Could not submit your application.");
+  refresh();
+  return { ok: true, message: "Application sent. You'll be notified when it's reviewed." };
+}
+
+/** Time off. RLS allows a Pro to insert/delete only their own leave rows. */
+export async function addLeave(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ pro: true });
+  if (!a.ok || !a.ctx.pro) return fail(a.ok ? "Set up your Pro profile first." : a.error);
+  const p = leaveSchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await createClient().from("pro_leaves").insert({
+    pro_id: a.ctx.pro.id,
+    starts_on: p.data.startsOn,
+    ends_on: p.data.endsOn,
+    reason: p.data.reason || null,
+  });
+  if (error) return fromDbError(error, "Could not save the time off.");
+  refresh();
+  return { ok: true, message: "Time off saved. You won't see jobs on those days." };
+}
+
+export async function deleteLeave(id: string): Promise<ActionResult> {
+  const a = await authorize({ pro: true });
+  if (!a.ok) return fail(a.error);
+  if (!uuidSchema.safeParse(id).success) return fail("Unknown entry.");
+  const { error, count } = await createClient().from("pro_leaves").delete({ count: "exact" }).eq("id", id);
+  if (error) return fromDbError(error, "Could not remove it.");
+  if (!count) return fail("That time off can't be removed (it may already be over).");
+  refresh();
+  return { ok: true, message: "Time off removed." };
+}
