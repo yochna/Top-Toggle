@@ -50,6 +50,7 @@ SELECT public.t_assert(to_regclass('public.pro_documents') IS NULL, 'document ta
 SELECT public.t_assert(to_regprocedure('public.add_pro_document(public.pro_document_kind,text)') IS NULL, 'document upload RPC removed');
 SELECT public.t_assert(to_regprocedure('public.submit_pro_application()') IS NULL, 'application RPC removed');
 SELECT public.t_assert(to_regprocedure('public.review_pro_document(uuid,public.review_state,text)') IS NULL, 'document review RPC removed');
+SELECT public.t_assert(NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname IN ('p_pro_documents_read', 'p_pro_documents_insert')), 'document storage policies removed');
 
 -- ---------------------------------------------------------------------------
 -- Pro onboarding

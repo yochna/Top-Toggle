@@ -45,8 +45,10 @@ DROP FUNCTION IF EXISTS public.review_pro_document(uuid, public.review_state, te
 DROP POLICY IF EXISTS p_pro_documents_read ON public.pro_documents;
 DROP POLICY IF EXISTS p_pro_documents_read ON storage.objects;
 DROP POLICY IF EXISTS p_pro_documents_insert ON storage.objects;
-DELETE FROM storage.objects WHERE bucket_id = 'pro-documents';
-DELETE FROM storage.buckets WHERE id = 'pro-documents';
+-- Do not write to storage.objects/buckets directly: Supabase blocks it with
+-- storage.protect_delete. Removing the policies above is enough to stop all
+-- access to the old bucket; delete any leftover objects through the Storage
+-- API or dashboard if you want that space back.
 DROP TABLE IF EXISTS public.pro_documents;
 DROP TYPE IF EXISTS public.pro_document_kind;
 DROP TYPE IF EXISTS public.review_state;
