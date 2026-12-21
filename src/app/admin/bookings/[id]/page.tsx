@@ -13,6 +13,11 @@ import { PriorityBadge, ProgressBar, StatusBadge, Timeline, type HistoryItem } f
 import { AddPhotosDialog, NoteTransitionDialog, RescheduleDialog, TransitionButton } from "@/components/booking/booking-actions";
 import type { SlotRow } from "@/components/booking/slot-picker";
 import { AssignPanel, NoteForm } from "@/components/admin/bookings";
+import { getEstimates, getLedger, getReview } from "@/lib/billing";
+import { EstimateDecision, EstimateForm, EstimateView } from "@/components/billing/estimate";
+import { PaymentPanel } from "@/components/billing/payments";
+import { Stars } from "@/components/billing/review";
+import { FileText } from "lucide-react";
 
 export const metadata = { title: "Booking" };
 
@@ -56,6 +61,18 @@ export default async function AdminBookingPage({ params, searchParams }: { param
     canManage && preVisit && b.priority !== "emergency" ? supabase.rpc("booking_slots", { p_society_id: b.societyId, p_from: todayIn(), p_days: 31 }) : Promise.resolve({ data: [] }),
   ]);
   const tz = society?.timezone ?? "Asia/Kolkata";
+
+  const canPay = session.can("payments.view");
+  const [estimates, ledger, review, { data: complaints }] = await Promise.all([
+    getEstimates(b.id),
+    canPay ? getLedger(b.id) : Promise.resolve(null),
+    getReview(b.id),
+    session.can("complaints.view")
+      ? supabase.from("complaints").select("id, reference, status").eq("booking_id", b.id).order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as { id: string; reference: string; status: string }[] }),
+  ]);
+  const shownEstimates = estimates.filter((e) => e.status !== "superseded");
+  const pendingEstimate = estimates.find((e) => e.status === "pending");
 
   const userIds = Array.from(new Set([...(history ?? []).map((h) => h.actor_id), ...(notes ?? []).map((n) => n.created_by)].filter(Boolean))) as string[];
   const { data: people } = userIds.length ? await supabase.from("profiles").select("id, full_name, email").in("id", userIds) : { data: [] };
@@ -154,6 +171,34 @@ export default async function AdminBookingPage({ params, searchParams }: { param
             <Row label="Problem"><span className="whitespace-pre-wrap break-words">{b.description}</span></Row>
           </dl>
 
+          {(shownEstimates.length > 0 || (canManage && ["arrived", "in_progress", "awaiting_approval"].includes(b.status))) && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold">Estimates</h2>
+                {canManage && ["arrived", "in_progress", "awaiting_approval"].includes(b.status) && (
+                  <EstimateForm bookingId={b.id} revising={b.status === "awaiting_approval"} trigger={<Button size="sm" variant="outline"><FileText />{b.status === "awaiting_approval" ? "Revise estimate" : "Add estimate"}</Button>} />
+                )}
+              </div>
+              {shownEstimates.map((e) => (
+                <div key={e.id} className="space-y-2">
+                  <EstimateView estimate={e} />
+                  {canManage && e.id === pendingEstimate?.id && b.status === "awaiting_approval" && (
+                    <div className="max-w-sm"><p className="mb-1.5 text-xs text-muted-foreground">Resident decided by phone or in person?</p><EstimateDecision estimateId={e.id} office /></div>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+
+          {(review || (complaints ?? []).length > 0) && (
+            <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+              {review && <div className="flex flex-wrap items-center gap-2"><span className="font-medium">Rating</span><Stars rating={review.rating} />{review.comment && <span className="text-muted-foreground">“{review.comment}”</span>}</div>}
+              {(complaints ?? []).map((c) => (
+                <Link key={c.id} href={`/admin/complaints/${c.id}`} className="block text-secondary-foreground underline">Complaint {c.reference} · {c.status.replace("_", " ")}</Link>
+              ))}
+            </section>
+          )}
+
           <section>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-semibold">Photos</h2>
@@ -179,6 +224,9 @@ export default async function AdminBookingPage({ params, searchParams }: { param
         </div>
 
         <aside className="space-y-6">
+          {canPay && (b.status !== "cancelled" || ledger) && (
+            <PaymentPanel bookingId={b.id} ledger={ledger} canRecord={session.can("payments.record")} canRefund={session.can("payments.refund")} closed={!open} />
+          )}
           {canAssign && ["submitted", "received", "assigned", "confirmed"].includes(b.status) && (
             <section className="rounded-xl border bg-card p-4">
               <h2 className="mb-3 font-semibold">{b.technician ? "Reassign" : "Assign technician"}</h2>

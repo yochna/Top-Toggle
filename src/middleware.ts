@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
-const PROTECTED = ["/app", "/admin", "/technician", "/platform", "/select-society", "/no-access"];
+const PROTECTED = ["/app", "/admin", "/technician", "/platform", "/select-society", "/no-access", "/receipts"];
 
 /**
  * Authentication gate only. Authorisation (which portal, which society,

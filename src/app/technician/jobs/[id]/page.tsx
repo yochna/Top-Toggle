@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import { PriorityBadge, ProgressBar, StatusBadge, Timeline, type HistoryItem } from "@/components/booking/status";
 import { AddPhotosDialog, TransitionButton } from "@/components/booking/booking-actions";
 import { RespondButtons } from "@/components/technician/job-actions";
+import { getEstimates } from "@/lib/billing";
+import { EstimateForm, EstimateView } from "@/components/billing/estimate";
+import { FileText } from "lucide-react";
 
 export const metadata = { title: "Job" };
 
@@ -28,16 +31,19 @@ export default async function JobPage({ params }: { params: { id: string } }) {
   const [b, tech] = await Promise.all([getBookingDetail(params.id), getMyTechnician(membership.society_id, membership.member_id)]);
   if (!b || !tech) notFound();
   const supabase = createClient();
-  const [{ data: assignment }, { data: history }, { data: contact }] = await Promise.all([
+  const [{ data: assignment }, { data: history }, { data: contact }, estimates] = await Promise.all([
     supabase.from("booking_assignments").select("status, instructions").eq("booking_id", b.id).eq("technician_id", tech.id).in("status", ["pending", "accepted", "completed"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("booking_status_history").select("id, to_status, event, note, created_at").eq("booking_id", b.id).order("created_at", { ascending: false }),
     supabase.rpc("job_contact", { p_booking_id: b.id }),
+    getEstimates(b.id),
   ]);
   if (!assignment) notFound();
   const person = (contact as { full_name: string; phone: string | null }[] | null)?.[0];
   const accepted = assignment.status === "accepted";
   const next = accepted ? NEXT[b.status] : undefined;
-  const onSite = accepted && ["arrived", "in_progress", "work_completed"].includes(b.status);
+  const onSite = accepted && ["arrived", "in_progress", "awaiting_approval", "work_completed"].includes(b.status);
+  const canEstimate = accepted && ["arrived", "in_progress", "awaiting_approval"].includes(b.status);
+  const shownEstimates = estimates.filter((e) => e.status !== "superseded");
 
   return (
     <div className="space-y-5 pb-28">
@@ -70,6 +76,21 @@ export default async function JobPage({ params }: { params: { id: string } }) {
         {assignment.instructions && <Row label="Office note"><span className="whitespace-pre-wrap">{assignment.instructions}</span></Row>}
       </dl>
       {!accepted && assignment.status === "pending" && <p className="text-sm text-muted-foreground">Resident contact details appear once you accept.</p>}
+
+      {(canEstimate || shownEstimates.length > 0) && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Estimate</h2>
+            {canEstimate && (
+              <EstimateForm bookingId={b.id} revising={b.status === "awaiting_approval"}
+                trigger={<Button size="sm" variant="outline"><FileText />{b.status === "awaiting_approval" ? "Revise" : "Send estimate"}</Button>} />
+            )}
+          </div>
+          {b.status === "awaiting_approval" && <p className="text-sm text-amber-800">Waiting for the resident to approve. Don't start the extra work yet.</p>}
+          {shownEstimates.map((e) => <EstimateView key={e.id} estimate={e} />)}
+          {!shownEstimates.length && <p className="text-sm text-muted-foreground">If extra work or parts are needed, send an estimate for the resident to approve.</p>}
+        </section>
+      )}
 
       <section>
         <div className="mb-2 flex items-center justify-between">

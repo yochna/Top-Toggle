@@ -11,6 +11,10 @@ import { Icon } from "@/components/icons";
 import { PriorityBadge, ProgressBar, StatusBadge, Timeline, type HistoryItem } from "@/components/booking/status";
 import { AddPhotosDialog, CancelDialog, CompletionPrompt, RescheduleDialog } from "@/components/booking/booking-actions";
 import type { SlotRow } from "@/components/booking/slot-picker";
+import { getEstimates, getLedger, getReview } from "@/lib/billing";
+import { EstimateDecision, EstimateView } from "@/components/billing/estimate";
+import { ResidentPayment } from "@/components/billing/payments";
+import { ReviewForm, Stars } from "@/components/billing/review";
 
 export const metadata = { title: "Request" };
 
@@ -22,10 +26,16 @@ export default async function RequestPage({ params, searchParams }: { params: { 
   const supabase = createClient();
   const open = !["closed", "cancelled"].includes(b.status);
   const canChange = ["submitted", "received", "assigned", "confirmed"].includes(b.status);
-  const [{ data: history }, { data: slots }] = await Promise.all([
+  const [{ data: history }, { data: slots }, estimates, ledger, review, { data: complaint }] = await Promise.all([
     supabase.from("booking_status_history").select("id, to_status, event, note, created_at").eq("booking_id", b.id).order("created_at", { ascending: false }),
     canChange && b.priority !== "emergency" ? supabase.rpc("booking_slots", { p_society_id: b.societyId, p_from: todayIn(), p_days: 31 }) : Promise.resolve({ data: [] }),
+    getEstimates(b.id),
+    getLedger(b.id),
+    b.status === "closed" ? getReview(b.id) : Promise.resolve(null),
+    supabase.from("complaints").select("id, reference, status").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  const pendingEstimate = estimates.find((e) => e.status === "pending");
+  const shownEstimates = estimates.filter((e) => e.status !== "superseded");
   const when = b.scheduledStart ? fmtWindow(b.scheduledStart, b.scheduledEnd) : b.priority === "emergency" ? "As soon as possible" : fmtWindow(b.preferredStart, b.preferredEnd);
 
   return (
@@ -49,6 +59,16 @@ export default async function RequestPage({ params, searchParams }: { params: { 
       </header>
       <ProgressBar status={b.status} />
       {b.status === "work_completed" && <CompletionPrompt bookingId={b.id} />}
+      {pendingEstimate && b.status === "awaiting_approval" && (
+        <section className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
+          <p className="px-1 text-sm font-medium text-amber-900">The technician needs your approval for extra work.</p>
+          <EstimateView estimate={pendingEstimate} />
+          <EstimateDecision estimateId={pendingEstimate.id} />
+        </section>
+      )}
+      {b.status === "closed" && (review ? (
+        <div className="flex items-center gap-2 rounded-2xl border bg-card px-4 py-3 text-sm"><span>Your rating</span><Stars rating={review.rating} />{review.comment && <span className="truncate text-muted-foreground">“{review.comment}”</span>}</div>
+      ) : <ReviewForm bookingId={b.id} />)}
       {b.status === "cancelled" && b.cancelReason && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">Cancelled: {b.cancelReason}</p>}
 
       <dl className="divide-y rounded-2xl border bg-card text-sm">
@@ -95,11 +115,28 @@ export default async function RequestPage({ params, searchParams }: { params: { 
         </section>
       )}
 
+      {shownEstimates.filter((e) => e.id !== pendingEstimate?.id).length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Estimates</h2>
+          {shownEstimates.filter((e) => e.id !== pendingEstimate?.id).map((e) => <EstimateView key={e.id} estimate={e} />)}
+        </section>
+      )}
+
+      {ledger && <ResidentPayment ledger={ledger} />}
+
       {canChange && (
         <div className="flex flex-wrap gap-2">
           {b.priority !== "emergency" && <RescheduleDialog bookingId={b.id} slots={(slots ?? []) as SlotRow[]} />}
           <CancelDialog bookingId={b.id} />
         </div>
+      )}
+
+      {["work_completed", "closed"].includes(b.status) && (
+        complaint ? (
+          <Link href={`/app/complaints/${complaint.id}`} className="block rounded-2xl border bg-card px-4 py-3 text-sm">Complaint <span className="font-medium">{complaint.reference}</span> · {complaint.status.replace("_", " ")}</Link>
+        ) : (
+          <Link href={`/app/complaints/new?booking=${b.id}`} className="inline-block text-sm text-muted-foreground underline">Not happy with the work? Raise a complaint</Link>
+        )
       )}
 
       <section>

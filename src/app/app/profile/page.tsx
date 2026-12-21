@@ -32,6 +32,7 @@ export default async function ResidentProfile() {
           </dd>
         </div>
       </dl>
+      <a href="/app/complaints" className="block rounded-2xl border bg-card px-4 py-3 text-sm font-medium">My complaints</a>
       <p className="text-xs text-muted-foreground">To change your flat or contact details, ask your society office.</p>
     </div>
   );

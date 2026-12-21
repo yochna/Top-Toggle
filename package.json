@@ -12,7 +12,8 @@
     "test:e2e:phase1": "node --env-file=.env.local scripts/e2e/phase1.mjs",
     "bootstrap:platform-admin": "node --env-file=.env.local scripts/bootstrap-platform-admin.mjs",
     "test:e2e:phase2": "node --env-file=.env.local scripts/e2e/phase2.mjs",
-    "test:e2e:phase3": "node --env-file=.env.local scripts/e2e/phase3.mjs"
+    "test:e2e:phase3": "node --env-file=.env.local scripts/e2e/phase3.mjs",
+    "test:e2e:phase4": "node --env-file=.env.local scripts/e2e/phase4.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

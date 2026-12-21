@@ -109,3 +109,7 @@ export function priceLine(p: PriceSnapshot) {
 export const MAX_PHOTOS = 5;
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
+
+export function inr(n: number | string) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(n));
+}

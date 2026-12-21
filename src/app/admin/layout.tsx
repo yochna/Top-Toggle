@@ -20,8 +20,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       items: pick(
         can("bookings.view_all") && { href: "/admin/bookings", label: "Bookings", icon: "clipboard" },
         can("bookings.view_all") && { href: "/admin/appointments", label: "Appointments", icon: "calendar" },
-        can("complaints.view") && { href: "/admin/complaints", label: "Complaints", icon: "complaint", soon: true },
-        can("payments.view") && { href: "/admin/payments", label: "Payments", icon: "receipt", soon: true },
+        can("complaints.view") && { href: "/admin/complaints", label: "Complaints", icon: "complaint" },
+        can("payments.view") && { href: "/admin/payments", label: "Payments", icon: "receipt" },
         can("reports.view") && { href: "/admin/reports", label: "Reports", icon: "bar-chart", soon: true },
       ),
     },

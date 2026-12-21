@@ -109,6 +109,7 @@ export default async function ResidentHomePage() {
             <div className="font-medium">Need help?</div>
             <div className="text-muted-foreground">
               {settings?.emergency_contact_phone ? <a className="underline" href={`tel:${settings.emergency_contact_phone}`}>Call the society office</a> : "Contact your society office"}
+              {" · "}<Link href="/app/complaints" className="underline">Complaints</Link>
             </div>
           </div>
         </div>
