@@ -1,5 +1,3 @@
-"use client";
-
 import {
   AirVent, BadgeIndianRupee, BarChart3, Bell, Briefcase, Bug, Building2, CalendarClock, CalendarDays, ClipboardList,
   Cog, Droplets, Hammer, History, Home, LayoutDashboard, ListChecks, MessageSquareWarning, PaintRoller, ReceiptIndianRupee,

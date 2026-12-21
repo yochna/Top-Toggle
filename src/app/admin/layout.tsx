@@ -35,9 +35,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     {
       label: "Configuration",
       items: pick(
-        can("services.manage") && { href: "/admin/services", label: "Services", icon: "wrench", soon: true },
-        can("pricing.manage") && { href: "/admin/pricing", label: "Pricing", icon: "tags", soon: true },
-        can("society.manage") && { href: "/admin/settings", label: "Settings", icon: "settings", soon: true },
+        can("services.manage") && { href: "/admin/services", label: "Services", icon: "wrench" },
+        can("pricing.manage") && { href: "/admin/pricing", label: "Pricing", icon: "tags" },
+        (can("society.manage") || can("roles.manage")) && { href: "/admin/settings", label: "Settings", icon: "settings" },
         can("audit.view") && { href: "/admin/audit", label: "Audit log", icon: "scroll", soon: true },
       ),
     },

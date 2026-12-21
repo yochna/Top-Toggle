@@ -42,3 +42,15 @@ export async function clearMail() {
 export async function resetRateLimits() {
   await admin.from("rate_limit_bucket").delete().neq("key", "");
 }
+
+/** Polls `fn` until it returns truthy (for server writes triggered by clicks). */
+export async function until(fn, { timeout = 20000, interval = 300 } = {}) {
+  const end = Date.now() + timeout;
+  let last;
+  while (Date.now() < end) {
+    last = await fn();
+    if (last) return last;
+    await new Promise((r) => setTimeout(r, interval));
+  }
+  return last;
+}

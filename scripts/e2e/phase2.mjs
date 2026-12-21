@@ -8,7 +8,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const { chromium } = createRequire(import.meta.url)("playwright");
-import { APP, admin, assert, resetRateLimits } from "./lib.mjs";
+import { APP, admin, assert, resetRateLimits, until } from "./lib.mjs";
 import { createSocietyWithAdmin, createUser, login } from "./lib-seed.mjs";
 
 const run = Date.now().toString(36);
@@ -176,6 +176,90 @@ try {
   await page.getByTestId("import-done").waitFor();
   const { data: imran } = await admin.from("technicians").select("kind, vendor_id, technician_skills(category_id)").eq("society_id", societyId).eq("full_name", "Imran Shaikh").single();
   assert(imran.kind === "vendor" && imran.vendor_id && imran.technician_skills.length === 2, "imported vendor technician with two skills");
+
+  console.log("Services & pricing");
+  await page.goto("/admin/services");
+  await page.getByRole("button", { name: "Add service" }).first().click();
+  await page.fill("#c-name", "Lift Maintenance");
+  await page.getByRole("button", { name: "cog" }).click().catch(() => {});
+  await page.getByRole("button", { name: "home", exact: true }).click();
+  await page.locator("[role=dialog] button[type=submit]").click();
+  await toast("Lift Maintenance added");
+  const { data: lift } = await admin.from("service_categories").select("id, slug, icon, display_order, service_subcategories(name, is_other)").eq("society_id", societyId).eq("name", "Lift Maintenance").single();
+  assert(lift.slug === "lift-maintenance" && lift.icon === "home" && lift.service_subcategories.some((x) => x.is_other), "category created with slug, icon and an Other option");
+  const liftRow = page.locator("li", { hasText: "Lift Maintenance" });
+  await liftRow.waitFor();
+  await liftRow.getByRole("button", { name: "Move up" }).click();
+  const moved = await until(async () => (await admin.from("service_categories").select("display_order").eq("id", lift.id).single()).data.display_order < lift.display_order);
+  if (!moved) console.log("toasts:", await page.locator("[data-sonner-toast]").allInnerTexts());
+  assert(moved, "category moved up");
+  if (!moved) console.log("toasts:", await page.locator("[data-sonner-toast]").allInnerTexts());
+  await page.getByRole("switch", { name: "Lift Maintenance offered" }).click();
+  const off = await until(async () => (await admin.from("service_categories").select("is_active").eq("id", lift.id).single()).data.is_active === false);
+  assert(off, "category switched off");
+
+  await page.getByRole("link", { name: /Lift Maintenance/ }).click();
+  await page.getByRole("button", { name: "Add issue type" }).click();
+  await page.fill("#s-name", "Lift stuck");
+  await page.locator("[role=dialog] button[type=submit]").click();
+  await toast("Lift stuck added");
+
+  await page.goto("/admin/pricing");
+  await page.getByRole("button", { name: "Set price for Electrician" }).click();
+  await page.fill("#p-amt", "0");
+  await page.locator("[role=dialog] button[type=submit]").click();
+  await page.getByText("Enter an amount").waitFor();
+  assert(true, "fixed price needs an amount");
+  await page.fill("#p-amt", "299");
+  await page.locator("[role=dialog] button[type=submit]").click();
+  await toast("Price saved");
+  await page.getByTestId("price-Electrician").waitFor();
+  assert((await page.getByTestId("price-Electrician").innerText()).includes("299"), "Electrician shows ₹299");
+  // Change it: old rule kept inactive.
+  await page.getByRole("button", { name: "Set price for Electrician" }).click();
+  await page.selectOption("#p-type", "quotation");
+  await page.fill("#p-amt", "150");
+  await page.locator("[role=dialog] button[type=submit]").click();
+  await page.getByTestId("price-Electrician").filter({ hasText: "Quote" }).waitFor();
+  const { data: rules } = await admin.from("service_pricing").select("pricing_type, is_active").eq("society_id", societyId);
+  assert(rules.length === 2 && rules.filter((r) => r.is_active).length === 1 && rules.find((r) => r.is_active).pricing_type === "quotation", "price change keeps history with one active rule");
+
+  console.log("Settings");
+  await page.goto("/admin/settings?tab=scheduling");
+  await page.getByRole("button", { name: "Sat" }).click();
+  await page.fill("#w-start", "10:00");
+  await page.getByRole("button", { name: "Save scheduling" }).click();
+  await toast("Scheduling settings saved");
+  const { data: st } = await admin.from("society_settings").select("working_days, work_start").eq("society_id", societyId).single();
+  assert(JSON.stringify(st.working_days) === "[1,2,3,4,5]" && st.work_start.startsWith("10:00"), "scheduling saved (Mon–Fri from 10:00)");
+
+  await page.goto("/admin/settings?tab=holidays");
+  const nextYear = new Date().getFullYear() + 1;
+  await page.fill("#h-date", `${nextYear}-01-26`);
+  await page.fill("#h-name", "Republic Day");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await toast("Holiday added");
+
+  await page.goto("/admin/settings?tab=team");
+  await page.getByRole("button", { name: "Add team member" }).click();
+  await page.fill("#i-email", `desk-${run}@tt.test`);
+  await page.locator("[role=dialog] button[type=submit]").click();
+  await toast("Invitation sent");
+  await page.locator("li", { hasText: `desk-${run}@tt.test` }).waitFor();
+  assert(true, "helpdesk invited and listed");
+  assert(!(await page.getByRole("button", { name: /Remove Society administrator from Asha/ }).count()), "cannot remove own admin role");
+
+  await page.goto("/admin/settings?tab=roles");
+  const box = page.getByRole("checkbox", { name: "Helpdesk / reception: reports.view" });
+  const was = await box.isChecked();
+  await box.click();
+  const toggled = await until(async () => {
+    const { data: hd } = await admin.from("roles").select("id, role_permissions(permission_key)").eq("society_id", societyId).eq("key", "helpdesk").single();
+    return hd.role_permissions.some((x) => x.permission_key === "reports.view") === !was;
+  });
+  assert(toggled, "helpdesk permission toggled");
+  const { count: audits } = await admin.from("audit_logs").select("id", { count: "exact", head: true }).eq("society_id", societyId).in("action", ["role.permission_granted", "role.permission_revoked", "society_settings.update", "society_holidays.insert"]);
+  assert(audits >= 3, "settings and permission changes are audited");
 
   console.log("\nPhase 2 (setup) e2e: PASSED");
 } catch (e) {
