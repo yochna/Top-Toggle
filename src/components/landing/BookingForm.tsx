@@ -464,7 +464,7 @@ export function BookingForm() {
               {photos.length === 0 ? (
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-brand-grey-300 hover:border-brand-teal-500 rounded-2xl p-6 bg-white text-center cursor-pointer transition group hover:bg-brand-teal-50/20"
+                  className="border border-dashed border-brand-grey-300 hover:border-brand-teal-400 rounded-2xl p-6 bg-white text-center cursor-pointer transition-all duration-200 group hover:bg-brand-teal-50/30"
                 >
                   <div className="flex flex-col items-center justify-center gap-2 text-xs text-brand-grey-600">
                     <div className="w-12 h-12 rounded-full bg-brand-teal-50 flex items-center justify-center text-brand-teal-700 group-hover:scale-105 transition-transform">
@@ -472,10 +472,10 @@ export function BookingForm() {
                     </div>
                     <div>
                       <p className="font-bold text-brand-grey-800 text-sm">
-                        Click or Tap to Upload Photos (1 to 5 max)
+                        Add photos (up to 5)
                       </p>
                       <p className="text-[11px] text-brand-grey-400 mt-0.5">
-                        Snap or select photos of the tap, pipe, switchboard, or leak. Max 5MB per photo.
+                        A clear photo helps the pro bring the right parts. Max 5MB each.
                       </p>
                     </div>
                   </div>
@@ -513,7 +513,7 @@ export function BookingForm() {
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="rounded-xl border-2 border-dashed border-brand-grey-300 hover:border-brand-teal-500 bg-white hover:bg-brand-teal-50/20 aspect-square flex flex-col items-center justify-center gap-1 text-xs text-brand-grey-600 transition cursor-pointer"
+                        className="rounded-xl border border-dashed border-brand-grey-300 hover:border-brand-teal-400 bg-white hover:bg-brand-teal-50/30 aspect-square flex flex-col items-center justify-center gap-1 text-xs text-brand-grey-600 transition-all duration-200 cursor-pointer"
                       >
                         <Plus className="w-5 h-5 text-brand-teal-600" />
                         <span className="font-semibold text-[11px]">Add Photo</span>
@@ -534,7 +534,7 @@ export function BookingForm() {
               )}
 
               <p className="text-[11px] text-brand-grey-400 mt-1">
-                Fixture photos help our pros prepare the right spare parts in advance. Photos are kept strictly private under our privacy policy.
+                Photos are kept private and used only for this service request.
               </p>
             </div>
 
@@ -593,7 +593,7 @@ export function BookingForm() {
               )}
             </button>
 
-            <p className="text-center text-xs text-brand-grey-500 leading-relaxed">
+            <p className="text-center text-xs text-brand-grey-500 leading-relaxed pt-1">
               Free upfront estimate <span className="mx-1 text-brand-grey-300">•</span> ₹50 booking fee after acceptance <span className="mx-1 text-brand-grey-300">•</span> 7-day workmanship warranty
             </p>
           </form>

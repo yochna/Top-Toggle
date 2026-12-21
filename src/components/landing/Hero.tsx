@@ -43,7 +43,7 @@ export function Hero() {
                 <ArrowRight className="w-4 h-4" />
               </a>
               <a href="#prices" className="btn-secondary w-full sm:w-auto">
-                <span>See clear prices</span>
+                <span>See prices</span>
               </a>
             </div>
 

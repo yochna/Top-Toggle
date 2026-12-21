@@ -206,7 +206,7 @@ export function EstimateCalculator() {
               {/* Action Button */}
               <a
                 href="#booking-form"
-                className="w-full py-3.5 px-4 rounded-2xl bg-brand-amber-500 hover:bg-brand-amber-600 text-brand-grey-950 font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2"
+                className="w-full py-3.5 px-4 rounded-2xl bg-brand-amber-500 hover:bg-brand-amber-600 text-brand-grey-950 font-extrabold text-xs sm:text-sm shadow-soft transition flex items-center justify-center gap-2"
               >
                 <span>Book this estimate</span>
                 <ArrowRight className="w-3.5 h-3.5" />

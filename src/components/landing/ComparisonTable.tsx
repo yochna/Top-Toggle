@@ -239,7 +239,7 @@ export function ComparisonTable() {
         </div>
 
         {/* Bottom CTA Banner */}
-        <div className="mt-8 p-6 rounded-3xl bg-brand-teal-950 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
+        <div className="mt-8 p-6 rounded-3xl bg-brand-teal-950 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-soft">
           <div className="space-y-1 text-center sm:text-left">
             <h4 className="text-base sm:text-lg font-bold">
               Ready for accountable, gate-cleared repairs in your society

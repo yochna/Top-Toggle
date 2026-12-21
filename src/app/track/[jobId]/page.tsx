@@ -724,7 +724,7 @@ export default function CustomerTrackingPage() {
                   {/* UPI Deep Link for Mobile Devices */}
                   <a
                     href={`upi://pay?pa=tapandtoggle@okhdfcbank&pn=Tap%26Toggle&am=${billTotal}&tn=TT_${ticket.id.slice(0, 8)}&cu=INR`}
-                    className="w-full sm:w-auto flex-1 py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-brand-grey-950 font-black text-xs transition flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                    className="w-full sm:w-auto flex-1 py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-brand-grey-950 font-black text-xs transition flex items-center justify-center gap-2 shadow-lift cursor-pointer"
                   >
                     <Zap className="w-4 h-4 fill-brand-grey-950" />
                     <span>Pay with GPay / PhonePe / Paytm / UPI</span>

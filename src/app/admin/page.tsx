@@ -939,7 +939,7 @@ export default function AdminDashboardPage() {
       {/* Customer Fixture Photo Lightbox Modal */}
       {previewPhotoUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 animate-in fade-in duration-200">
-          <div className="relative max-w-4xl w-full max-h-[90vh] flex flex-col items-center bg-white border border-brand-grey-750 rounded-3xl p-4 sm:p-6 shadow-sm space-y-4">
+          <div className="relative max-w-4xl w-full max-h-[90vh] flex flex-col items-center bg-white border border-brand-grey-200 rounded-3xl p-4 sm:p-6 shadow-sm space-y-4">
             <div className="w-full flex items-center justify-between pb-3 border-b border-brand-grey-200">
               <div className="flex items-center gap-2">
                 <ImageIcon className="w-4 h-4 text-brand-teal-700" />
