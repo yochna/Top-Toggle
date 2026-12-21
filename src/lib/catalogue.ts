@@ -43,3 +43,12 @@ export async function getCatalogue(): Promise<CatalogueCategory[]> {
       .map((s) => ({ id: s.id, name: s.name, isOther: s.is_other, price: priceFor(c.id, s.id) })),
   }));
 }
+
+export type ServedArea = { area: string; city: string };
+
+/** Active service area names (public; pincodes are not exposed). */
+export async function getServedAreas(): Promise<ServedArea[]> {
+  const { data, error } = await createClient().rpc("served_areas");
+  if (error) throw new Error(`Could not load service areas: ${error.message}`);
+  return ((data ?? []) as { area_name: string; city: string }[]).map((a) => ({ area: a.area_name, city: a.city }));
+}

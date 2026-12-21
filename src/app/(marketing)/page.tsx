@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icons";
 import { SwitchPanel } from "@/components/marketing/switch-panel";
 import { PincodeCheck } from "@/components/marketing/pincode-check";
-import { getCatalogue, type CatalogueCategory } from "@/lib/catalogue";
+import { getCatalogue, getServedAreas, type CatalogueCategory, type ServedArea } from "@/lib/catalogue";
 
 export const dynamic = "force-dynamic";
 
@@ -46,17 +46,57 @@ const PRO_STEPS = [
   { title: "Claim the ones you want", body: "First to claim gets the job. Plans changed? Release it back with a reason." },
 ];
 
-async function loadCatalogue(): Promise<CatalogueCategory[] | null> {
+/* Answers describe what the app actually does; keep them in step with it. */
+const FAQ = [
+  {
+    q: "Who comes to my home?",
+    a: "An independent Pro who works in your area. Before a Pro can see any job, they upload a photo ID and our team checks it and approves the account. Once a Pro takes your job you see their name, photo and rating, and their phone number while the job is active.",
+  },
+  {
+    q: "How is the price decided?",
+    a: "Common jobs have a fixed price, listed above and shown again while you book. Everything else starts with a visit charge: the Pro checks the problem and sends an itemised estimate. Parts or extra work are added only if you approve the estimate in the app.",
+  },
+  {
+    q: "When and how do I pay?",
+    a: "After the work. Pay the Pro in cash or by UPI; they record the payment and a receipt appears on your job. There is no booking fee, and we don't take online payments yet.",
+  },
+  {
+    q: "What if the problem comes back?",
+    a: "Raise a complaint from the job page. Our support team reviews it and can book a free revisit, offered first to the Pro who did the work.",
+  },
+  {
+    q: "Is this an emergency service?",
+    a: "No. For fire, gas leaks, sparking or flooding, call 112 first. Some services accept urgent requests, which go to nearby Pros straight away, but nobody is guaranteed to be free.",
+  },
+];
+
+async function safe<T>(fn: () => Promise<T>): Promise<T | null> {
   try {
-    return await getCatalogue();
+    return await fn();
   } catch (e) {
     console.error("[landing]", e);
     return null;
   }
 }
 
+/** "Plumbers and electricians" when every trade name reads as a person; otherwise null. */
+function tradesLine(cats: CatalogueCategory[]): string | null {
+  const names = cats.map((c) => c.name.trim());
+  if (!names.length || !names.every((n) => /(er|ian|ist)$/i.test(n))) return null;
+  const plural = names.map((n, i) => (i === 0 ? n : n.toLowerCase()) + "s");
+  return plural.length === 1 ? plural[0] : `${plural.slice(0, -1).join(", ")} and ${plural[plural.length - 1]}`;
+}
+
+function areasLine(areas: ServedArea[]): string | null {
+  if (!areas.length) return null;
+  const cities = [...new Set(areas.map((a) => a.city))];
+  return cities.map((city) => `${areas.filter((a) => a.city === city).map((a) => a.area).join(", ")} in ${city}`).join("; ");
+}
+
 export default async function LandingPage() {
-  const catalogue = await loadCatalogue();
+  const [catalogue, areas] = await Promise.all([safe(getCatalogue), safe(getServedAreas)]);
+  const trades = catalogue ? tradesLine(catalogue) : null;
+  const served = areas ? areasLine(areas) : null;
 
   return (
     <main>
@@ -67,8 +107,8 @@ export default async function LandingPage() {
             Post the repair. A nearby Pro takes it.
           </h1>
           <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-brand-muted">
-            Electricians, plumbers, carpenters and more. Describe what&apos;s wrong, pick a time, and Pros who work in your
-            area get it straight away. You&apos;ll know who&apos;s coming and when.
+            {trades ? `${trades} near you.` : "Home repairs near you."} Describe what&apos;s wrong, pick a time, and Pros
+            who work in your area get it straight away. You&apos;ll know who&apos;s coming and when.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Post a job</Link></Button>
@@ -77,54 +117,59 @@ export default async function LandingPage() {
           <div className="mt-10">
             <p className="mb-2.5 text-sm font-medium text-brand-charcoal">Do we cover your area?</p>
             <PincodeCheck />
+            {served && <p className="mt-3 max-w-[46ch] text-sm text-brand-muted">Now serving {served}.</p>}
           </div>
         </div>
         <SwitchPanel />
       </section>
 
-      {/* Services */}
+      {/* Services: the live rate card */}
       <section id="services" className="border-t bg-white">
         <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
           <div className="max-w-2xl">
-            <h2 className="font-display text-3xl font-bold leading-tight tracking-[-0.02em] sm:text-4xl">What you can book</h2>
-            <p className="mt-3 text-brand-muted">Pick the closest match. If nothing fits, choose &ldquo;Something else&rdquo; and describe it.</p>
+            <h2 className="font-display text-3xl font-bold leading-tight tracking-[-0.02em] sm:text-4xl">Rate card</h2>
+            <p className="mt-3 text-brand-muted">
+              The price you see here is the price saved with your job. Parts or extra work are added only through an
+              estimate you approve.
+            </p>
           </div>
           {catalogue === null ? (
-            <p className="mt-10 rounded-xl border border-dashed p-6 text-brand-muted">The service list couldn&apos;t load right now. Refresh to try again.</p>
+            <p className="mt-10 rounded-xl border border-dashed p-6 text-brand-muted">The rate card couldn&apos;t load right now. Refresh to try again.</p>
           ) : catalogue.length === 0 ? (
             <p className="mt-10 rounded-xl border border-dashed p-6 text-brand-muted">No services are open for booking yet.</p>
           ) : (
-            <ul className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {catalogue.map((c) => {
-                const named = c.subs.filter((s) => !s.isOther);
-                return (
-                  <li key={c.id} className="flex gap-4">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-mint text-brand-deep">
+            <div className="mt-12 grid gap-x-14 gap-y-12 lg:grid-cols-2">
+              {catalogue.map((c) => (
+                <section key={c.id} aria-labelledby={`rc-${c.id}`}>
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-mint text-brand-deep">
                       <Icon name={c.icon} className="h-5 w-5" />
                     </span>
-                    <div className="min-w-0">
-                      <h3 className="font-display text-lg font-semibold leading-snug">{c.name}</h3>
-                      {c.description && <p className="mt-0.5 text-sm text-brand-muted">{c.description}</p>}
-                      {named.length > 0 && (
-                        <p className="mt-2 text-sm leading-relaxed text-brand-charcoal/80">
-                          {named.slice(0, 4).map((s) => s.name).join(", ")}
-                          {named.length > 4 && `, and ${named.length - 4} more`}
-                        </p>
-                      )}
-                      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                        <span className="font-medium text-brand-deep">{c.price ?? "Priced after inspection"}</span>
-                        {c.allowEmergency && (
-                          <span className="inline-flex items-center gap-1 text-[#9a5b00]">
-                            <Siren className="h-3.5 w-3.5" aria-hidden /> Emergency requests
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    <h3 id={`rc-${c.id}`} className="font-display text-xl font-semibold">{c.name}</h3>
+                    {c.allowEmergency && (
+                      <span className="ml-auto inline-flex items-center gap-1 text-sm text-[#9a5b00]">
+                        <Siren className="h-3.5 w-3.5" aria-hidden /> Urgent requests
+                      </span>
+                    )}
+                  </div>
+                  <ul className="mt-4 divide-y divide-brand-charcoal/10 border-y border-brand-charcoal/10">
+                    {c.subs.map((sub) => {
+                      const price = sub.price ?? c.price;
+                      return (
+                        <li key={sub.id} className="flex items-baseline justify-between gap-4 py-3">
+                          <span className={sub.isOther ? "text-brand-muted" : undefined}>{sub.name}</span>
+                          <span className="shrink-0 font-medium tabular-nums text-brand-deep">{price ?? "Quote after visit"}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
           )}
+          <div className="mt-10">
+            <Button asChild size="lg" className="rounded-xl"><Link href="/app/book">Book a repair</Link></Button>
+          </div>
         </div>
       </section>
 
@@ -167,6 +212,24 @@ export default async function LandingPage() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* Questions */}
+      <section id="faq" className="border-t bg-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-[1fr_1.6fr] md:py-24">
+          <h2 className="font-display text-3xl font-bold leading-tight tracking-[-0.02em] sm:text-4xl">Questions people ask</h2>
+          <div className="divide-y divide-brand-charcoal/10 border-y border-brand-charcoal/10">
+            {FAQ.map((f) => (
+              <details key={f.q} className="group py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 font-display text-lg font-semibold [&::-webkit-details-marker]:hidden">
+                  {f.q}
+                  <span aria-hidden className="text-2xl font-normal text-brand-green transition-transform duration-200 group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 max-w-[62ch] leading-relaxed text-brand-muted">{f.a}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
 

@@ -95,6 +95,10 @@ export async function signUp(input: unknown): Promise<ActionResult> {
   });
   if (error) {
     console.error("[auth] signup", error.message);
+    // With email confirmation off, Supabase reports existing accounts directly.
+    if (/already (registered|exists)/i.test(error.message) || error.code === "user_already_exists") {
+      return fail("An account with this email already exists. Sign in instead, or use “Forgot password” to set a new one.");
+    }
     return fail(/password/i.test(error.message) ? error.message : "We couldn't create your account. Please try again.");
   }
   if (data.session) redirect("/go");

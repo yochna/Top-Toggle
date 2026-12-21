@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * steps a customer sees in the app. Tap the switch to replay.
  */
 const STEPS = [
-  { label: "Posted", line: "Sent to Pros who do electrical work near Kothrud" },
+  { label: "Posted", line: "Sent to Pros who do electrical work near NIBM" },
   { label: "Pro assigned", line: "A Pro claimed it. You get their name and number." },
   { label: "On the way", line: "Follow them on a map while they travel, if they share location" },
   { label: "Working", line: "Extra parts? You approve the estimate first." },
@@ -138,7 +138,7 @@ export function SwitchPanel() {
         >
           <p className="text-xs text-brand-muted">Example job</p>
           <p className="mt-1 font-display text-lg font-semibold leading-snug">Ceiling fan not spinning</p>
-          <p className="text-sm text-brand-muted">Electrician · Kothrud, Pune · 4–6 pm</p>
+          <p className="text-sm text-brand-muted">Electrician · NIBM, Pune · 4–6 pm</p>
 
           <ol className="mt-4 flex items-center gap-1.5" aria-label="Job progress">
             {STEPS.map((s, i) => (

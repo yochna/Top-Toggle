@@ -9,7 +9,8 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
           <Link href="/" aria-label="Tap & Toggle home"><Logo /></Link>
           <nav className="flex items-center gap-2">
-            <Button asChild variant="ghost" className="hidden sm:inline-flex"><Link href="/#services">Services</Link></Button>
+            <Button asChild variant="ghost" className="hidden sm:inline-flex"><Link href="/#services">Rate card</Link></Button>
+            <Button asChild variant="ghost" className="hidden md:inline-flex"><Link href="/#faq">Questions</Link></Button>
             <Button asChild variant="ghost" className="hidden sm:inline-flex"><Link href="/#pros">For Pros</Link></Button>
             <Button asChild variant="outline"><Link href="/login">Sign in</Link></Button>
           </nav>

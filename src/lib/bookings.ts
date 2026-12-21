@@ -114,7 +114,7 @@ export function priceLine(p: PriceSnapshot) {
     case "fixed":
       return amt;
     case "inspection":
-      return `Inspection ${amt}`;
+      return `Visit ${amt}`;
     case "labour":
       return `Labour from ${amt}`;
     default:
