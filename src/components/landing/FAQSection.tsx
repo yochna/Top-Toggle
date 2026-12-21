@@ -59,13 +59,13 @@ export function FAQSection() {
           })}
         </div>
 
-        <p className="mt-8 text-sm text-brand-grey-500">
-          Still unsure?{" "}
-          <a href="#book" className="font-semibold text-brand-teal-700 hover:text-brand-teal-800 underline decoration-brand-teal-200 underline-offset-4">
-            Book a visit
-          </a>{" "}
-          and we'll confirm the details before dispatch.
-        </p>
+        <div className="mt-10 p-5 sm:p-6 rounded-2xl bg-white border border-brand-grey-200 shadow-soft flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold text-brand-grey-900">Still unsure?</p>
+            <p className="text-sm text-brand-grey-600 mt-0.5">Book a visit and we&apos;ll confirm the details before dispatch.</p>
+          </div>
+          <a href="#book" className="btn-secondary w-full sm:w-auto shrink-0 justify-center">Book a visit</a>
+        </div>
       </div>
     </section>
   );

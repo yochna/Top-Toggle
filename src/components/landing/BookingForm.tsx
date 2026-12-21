@@ -215,10 +215,10 @@ export function BookingForm() {
             </div>
             
             <div className="space-y-2">
-              <h3 className="text-2xl sm:text-3xl font-extrabold text-brand-teal-950">
-                Service Request Received!
+              <h3 className="font-display text-2xl sm:text-3xl font-semibold text-brand-teal-950">
+                Request received.
               </h3>
-              <p className="text-sm text-brand-teal-900 max-w-lg mx-auto leading-relaxed">
+              <p className="text-sm text-brand-teal-800 max-w-lg mx-auto leading-relaxed">
                 {serverState.message}
               </p>
             </div>
@@ -275,7 +275,7 @@ export function BookingForm() {
           >
             {/* Error Banner */}
             {serverState?.error && (
-              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm space-y-2">
+              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm space-y-2">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                   <span>{serverState.error}</span>
@@ -288,33 +288,35 @@ export function BookingForm() {
 
             {/* Service Toggle */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-brand-grey-700 mb-2">
-                Select Service Category *
+              <label className="block text-[11px] font-bold uppercase tracking-[0.16em] text-brand-grey-600 mb-2.5">
+                What do you need help with? *
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => setService("plumbing")}
-                  className={`p-4 rounded-2xl border-2 flex items-center justify-center gap-2.5 font-bold text-sm transition-all ${
+                  className={`group p-4 rounded-2xl border flex items-center justify-center gap-2.5 font-semibold text-sm transition-all duration-200 ${
                     service === "plumbing"
-                      ? "border-brand-teal-700 bg-brand-teal-700 text-white shadow-sm"
-                      : "border-brand-grey-300 bg-white text-brand-grey-700 hover:border-brand-teal-400"
+                      ? "border-brand-teal-700 bg-brand-teal-700 text-white shadow-soft"
+                      : "border-brand-grey-200 bg-white text-brand-grey-700 hover:border-brand-teal-300 hover:bg-brand-teal-50/40"
                   }`}
                 >
-                  <Droplets className="w-5 h-5" />
-                  <span>Plumbing (&quot;Tap&quot;)</span>
+                  <Droplets className={`w-5 h-5 ${service === "plumbing" ? "text-white" : "text-brand-teal-700"}`} />
+                  <span>Plumbing</span>
+                  <span className={`hidden sm:inline text-xs font-medium ${service === "plumbing" ? "text-brand-teal-100" : "text-brand-grey-400"}`}>(Tap)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setService("electrical")}
-                  className={`p-4 rounded-2xl border-2 flex items-center justify-center gap-2.5 font-bold text-sm transition-all ${
+                  className={`group p-4 rounded-2xl border flex items-center justify-center gap-2.5 font-semibold text-sm transition-all duration-200 ${
                     service === "electrical"
-                      ? "border-brand-amber-500 bg-brand-amber-500 text-white shadow-sm"
-                      : "border-brand-grey-300 bg-white text-brand-grey-700 hover:border-brand-amber-400"
+                      ? "border-brand-amber-500 bg-brand-amber-500 text-brand-grey-950 shadow-soft"
+                      : "border-brand-grey-200 bg-white text-brand-grey-700 hover:border-brand-amber-300 hover:bg-brand-amber-50/50"
                   }`}
                 >
-                  <Zap className="w-5 h-5" />
-                  <span>Electrical (&quot;Toggle&quot;)</span>
+                  <Zap className={`w-5 h-5 ${service === "electrical" ? "text-brand-grey-950" : "text-brand-amber-600"}`} />
+                  <span>Electrical</span>
+                  <span className={`hidden sm:inline text-xs font-medium ${service === "electrical" ? "text-brand-grey-800" : "text-brand-grey-400"}`}>(Toggle)</span>
                 </button>
               </div>
             </div>
@@ -529,7 +531,7 @@ export function BookingForm() {
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-950 leading-relaxed flex items-start gap-3">
               <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <span>
-                <strong>How booking works:</strong> After you submit, we offer the request to the highest-rated available technicians, giving each 5 minutes to accept. Once one accepts, you pay a non-refundable ₹50 booking fee by UPI to confirm the visit. It is not returned even if you later decide not to proceed. You pay the repair bill directly to the technician after the job is done.
+                <strong>How booking works:</strong> We offer your request to the highest-rated available technicians (5 minutes each). When one accepts, confirm with a non-refundable <strong>?50 booking fee</strong> by UPI. The repair bill is paid directly to the technician after the job.
               </span>
             </div>
 
@@ -563,7 +565,7 @@ export function BookingForm() {
               disabled={isSubmitting || !dpdpConsent}
               className={`btn-primary w-full py-4 text-base rounded-2xl ${
                 isSubmitting || !dpdpConsent
-                  ? "opacity-55 cursor-not-allowed hover:translate-y-0 hover:shadow-none bg-brand-grey-300 text-brand-grey-600 border-brand-grey-300"
+                  ? "opacity-55 cursor-not-allowed hover:translate-y-0 hover:shadow-none bg-brand-grey-200 text-brand-grey-500 border border-brand-grey-300"
                   : ""
               }`}
             >
@@ -580,8 +582,8 @@ export function BookingForm() {
               )}
             </button>
 
-            <p className="text-center text-xs text-brand-grey-500">
-              Free upfront estimate · ₹50 non-refundable booking fee after acceptance · 7-day workmanship warranty
+            <p className="text-center text-xs text-brand-grey-500 leading-relaxed">
+              Free upfront estimate <span className="mx-1 text-brand-grey-300">?</span> ?50 booking fee after acceptance <span className="mx-1 text-brand-grey-300">?</span> 7-day workmanship warranty
             </p>
           </form>
         )}
