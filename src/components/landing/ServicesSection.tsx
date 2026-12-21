@@ -22,7 +22,7 @@ export function ServicesSection() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-          <div className="group relative bg-white rounded-[2rem] p-7 sm:p-8 border border-brand-grey-200 shadow-soft hover:shadow-lift hover:-translate-y-1 transition-all duration-300 overflow-hidden">
+          <div className="group relative bg-white rounded-[2rem] p-7 sm:p-8 border border-brand-grey-200 shadow-soft hover:shadow-lift hover:-translate-y-1 transition-all duration-300 overflow-hidden motion-safe:animate-fade-up">
             <div className="absolute top-0 right-0 w-28 h-28 bg-brand-teal-50 rounded-bl-[4rem] border-b border-l border-brand-teal-100" aria-hidden="true" />
             <div className="relative">
               <div className="w-14 h-14 rounded-2xl bg-brand-teal-700 text-white flex items-center justify-center mb-6 shadow-soft">
@@ -49,7 +49,7 @@ export function ServicesSection() {
             </div>
           </div>
 
-          <div className="group relative bg-white rounded-[2rem] p-7 sm:p-8 border border-brand-grey-200 shadow-soft hover:shadow-lift hover:-translate-y-1 transition-all duration-300 overflow-hidden">
+          <div className="group relative bg-white rounded-[2rem] p-7 sm:p-8 border border-brand-grey-200 shadow-soft hover:shadow-lift hover:-translate-y-1 transition-all duration-300 overflow-hidden motion-safe:animate-fade-up">
             <div className="absolute top-0 right-0 w-28 h-28 bg-brand-amber-50 rounded-bl-[4rem] border-b border-l border-brand-amber-100" aria-hidden="true" />
             <div className="relative">
               <div className="w-14 h-14 rounded-2xl bg-brand-amber-500 text-brand-grey-950 flex items-center justify-center mb-6 shadow-soft">

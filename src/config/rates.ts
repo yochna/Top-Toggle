@@ -22,7 +22,7 @@ export interface RateItem {
 }
 
 export const RATE_CARD_POLICY = {
-  visitChargeText: "Free estimate · visit ₹199 (waived if you go ahead)",
+  visitChargeText: "Free estimate - visit ₹199 (waived if you go ahead)",
   partsPolicy: "Parts at actuals + handling fee of up to ₹30 per bill. 7-day workmanship warranty.",
   summaryNote: "Estimate-based jobs: the ₹199 visit charge is adjusted into your final bill when you proceed.",
 };

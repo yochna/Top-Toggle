@@ -332,7 +332,7 @@ export function BookingForm() {
                   placeholder="e.g. Rahul Sharma"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-white border border-brand-grey-300 text-sm focus:ring-2 focus:ring-brand-teal-500 focus:border-brand-teal-500 outline-none transition"
+                  className="input-field"
                 />
               </div>
 
@@ -351,7 +351,7 @@ export function BookingForm() {
                     placeholder="9876543210"
                     value={phone}
                     onChange={(e) => handlePhoneChange(e.target.value)}
-                    className="w-full pl-12 pr-4 py-3 rounded-xl bg-white border border-brand-grey-300 text-sm focus:ring-2 focus:ring-brand-teal-500 focus:border-brand-teal-500 outline-none transition"
+                    className="input-field pl-12"
                   />
                 </div>
               </div>
@@ -364,7 +364,7 @@ export function BookingForm() {
                   id="lead-society"
                   value={societyName}
                   onChange={(e) => setSocietyName(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-white border border-brand-grey-300 text-sm focus:ring-2 focus:ring-brand-teal-500 focus:border-brand-teal-500 outline-none transition"
+                  className="input-field"
                 >
                   {LAUNCH_SOCIETIES.map((soc) => (
                     <option key={soc} value={soc}>
@@ -384,7 +384,7 @@ export function BookingForm() {
                   placeholder="e.g. Tower B - Flat 402"
                   value={flatNo}
                   onChange={(e) => setFlatNo(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-white border border-brand-grey-300 text-sm focus:ring-2 focus:ring-brand-teal-500 focus:border-brand-teal-500 outline-none transition"
+                  className="input-field"
                 />
               </div>
             </div>
@@ -401,7 +401,7 @@ export function BookingForm() {
                 placeholder="Describe the leak, spark, or appliance point repair needed..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-white border border-brand-grey-300 text-sm focus:ring-2 focus:ring-brand-teal-500 focus:border-brand-teal-500 outline-none transition resize-none"
+                className="input-field resize-none min-h-[120px]"
               />
             </div>
 

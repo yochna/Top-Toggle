@@ -49,7 +49,7 @@ export function RateCard() {
           {filteredItems.map((item) => (
             <div
               key={item.id}
-              className="group p-5 rounded-2xl bg-brand-grey-50 border border-brand-grey-200 hover:bg-white hover:border-brand-teal-200 hover:shadow-soft transition-all duration-200 flex flex-col"
+              className="group p-5 rounded-2xl bg-brand-grey-50 border border-brand-grey-200 hover:bg-white hover:border-brand-teal-200 hover:shadow-soft hover:-translate-y-0.5 transition-all duration-200 flex flex-col"
             >
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2.5">

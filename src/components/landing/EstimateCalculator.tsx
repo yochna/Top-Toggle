@@ -69,7 +69,7 @@ export function EstimateCalculator() {
             <span>Multi-Item Cost Estimator</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-brand-grey-900 tracking-tight">
-            Calculate Your Upfront Estimate
+            Calculate your estimate
           </h2>
           <p className="mt-3 text-sm sm:text-base text-brand-grey-600 leading-relaxed max-w-xl mx-auto">
             Have multiple repairs needed around your apartment? Select your items below to calculate your estimated labor bill before booking.

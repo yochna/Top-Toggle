@@ -86,7 +86,7 @@ const COMPARISON_DATA: ComparisonRow[] = [
     feature: "Communication Speed",
     category: "Convenience",
     tapAndToggle: {
-      text: "2-Min Human Support Desk",
+      text: "2-min human support desk",
       sub: "Direct operator follow-up with live tracking link",
       positive: true,
     },
@@ -105,12 +105,12 @@ const COMPARISON_DATA: ComparisonRow[] = [
     feature: "Spare Parts Billing",
     category: "Transparency",
     tapAndToggle: {
-      text: "Actual Shop Receipts Only",
+      text: "Actual shop receipts only",
       sub: "Zero parts markup · You only pay genuine hardware cost",
       positive: true,
     },
     urbanCompany: {
-      text: "Marked-Up App Inventory",
+      text: "Marked-up app inventory",
       sub: "Pre-set internal part pricing often higher than market",
       status: "neutral",
     },
@@ -242,7 +242,7 @@ export function ComparisonTable() {
         <div className="mt-8 p-6 rounded-3xl bg-brand-teal-950 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
           <div className="space-y-1 text-center sm:text-left">
             <h4 className="text-base sm:text-lg font-bold">
-              Ready for accountable, gate-cleared repairs in your society?
+              Ready for accountable, gate-cleared repairs in your society
             </h4>
             <p className="text-xs text-brand-teal-200">
               Get an upfront estimate quickly through the booking form before any technician visit.

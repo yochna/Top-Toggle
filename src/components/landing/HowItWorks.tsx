@@ -55,7 +55,7 @@ export function HowItWorks() {
             return (
               <div
                 key={step.number}
-                className="relative bg-brand-grey-50 rounded-2xl p-6 border border-brand-grey-200 hover:bg-white hover:shadow-soft hover:-translate-y-0.5 transition-all duration-200"
+                className="relative bg-brand-grey-50 rounded-2xl p-6 border border-brand-grey-200 hover:bg-white hover:shadow-soft hover:-translate-y-0.5 transition-all duration-200 motion-safe:animate-fade-up"
               >
                 <div className="flex items-center justify-between mb-5">
                   <div className={`w-11 h-11 rounded-xl flex items-center justify-center border ${teal ? "bg-white text-brand-teal-700 border-brand-teal-200" : "bg-white text-brand-amber-700 border-brand-amber-200"}`}>
