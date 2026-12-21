@@ -23,7 +23,7 @@ Supabase; it does not mean a feature is production-ready.
 | Integration | State | What works without it | To enable |
 |---|---|---|---|
 | Email (Resend) | Code complete, **pending keys** | Emails are queued and marked `pending_integration`; never reported as sent. In-app notifications work. | `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` (verified domain), `CRON_SECRET`, and a scheduler for `/api/cron/notifications`. |
-| Scheduler for the sweeper | **Needs configuring** | Everything except unclaimed-job alerts and expiry of direct offers | `vercel.json` runs it every 5 min (needs sub-daily crons); or any external scheduler with the bearer secret. |
+| Scheduling | Sweeper: pg_cron every 5 min (migration). Email worker: daily Vercel cron. | — | For emails sooner than daily, call `/api/cron/notifications` from an external scheduler or use a paid Vercel plan. |
 | Phone OTP (SMS) | Pending provider | Email sign-in | SMS provider in Supabase → Authentication → Phone. |
 | Map tiles | Works with any XYZ tile URL | Without `NEXT_PUBLIC_MAP_TILE_URL` maps are hidden; pincode + "use my location" still work | Use a tile provider for production (OSM's public server forbids heavy use). |
 | Reverse geocoding | Not built | Customer types the address and drops a pin | — |

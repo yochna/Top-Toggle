@@ -81,12 +81,15 @@ Nothing is bookable until staff set it up. In the console:
 
 ## Scheduled work
 
-`GET /api/cron/notifications` (protected by `CRON_SECRET`) does two things:
-re-opens expired direct offers and alerts staff about unclaimed jobs, then
-sends queued emails. `vercel.json` runs it every 5 minutes, which needs a
-Vercel plan with sub-daily crons; otherwise call it from any scheduler with
-`Authorization: Bearer $CRON_SECRET`. Without it, unclaimed-job alerts are not
-sent.
+- **Job sweeper** (expired direct offers go back to the pool; staff are
+  alerted about unclaimed jobs): runs every 5 minutes inside Supabase with
+  pg_cron, set up by a migration. Nothing to configure.
+- **Email worker**: `GET /api/cron/notifications` (protected by
+  `CRON_SECRET`) sends queued emails and also runs the sweeper. `vercel.json`
+  runs it once a day, the most Vercel's Hobby plan allows. For timely emails,
+  call it more often from any scheduler with
+  `Authorization: Bearer $CRON_SECRET`, or move to a paid plan and tighten the
+  schedule.
 
 ## Tests
 

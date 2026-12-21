@@ -76,17 +76,17 @@ modify or drop v1 tables.
   | `NEXT_PUBLIC_MAP_DEFAULT_CENTER` | optional | `lat,lng,zoom` of your city |
   | `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` | optional | job emails; without them only in-app notifications go out |
 
-- [ ] Scheduler. `vercel.json` asks for `/api/cron/notifications` every 5
-  minutes. Vercel's Hobby plan only allows daily crons and may reject the
-  deploy. Either use a paid plan, or remove the `crons` entry and call the
-  route every 5 minutes from an external scheduler:
+- [ ] Scheduling. The job sweeper runs every 5 minutes in Supabase via
+  pg_cron (migration `20261228000800`); check it under Integrations → Cron.
+  `vercel.json` calls `/api/cron/notifications` once a day (Hobby allows no
+  more; a more frequent schedule makes Vercel reject the deploy). That route
+  sends queued emails. Once email keys are set, call it more often from an
+  external scheduler:
 
   ```bash
   curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-domain.in/api/cron/notifications
   ```
 
-  Without a scheduler, staff are never alerted about unclaimed jobs and
-  direct offers don't expire back to the pool.
 - [ ] Domain: add it under Settings → Domains; it must match `NEXT_PUBLIC_APP_URL`
   and the Supabase Site URL.
 
