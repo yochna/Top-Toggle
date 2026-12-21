@@ -15,6 +15,13 @@ export async function GET(request: NextRequest) {
   const type = url.searchParams.get("type") as EmailOtpType | null;
   const supabase = createClient();
 
+  // Admin-generated links (invites) carry tokens in the URL fragment, which
+  // the server never sees. Browsers keep the fragment across a redirect, so
+  // hand over to the client-side completion page.
+  if (!code && !(tokenHash && type)) {
+    return NextResponse.redirect(new URL(`/auth/complete?next=${encodeURIComponent(next)}`, url.origin));
+  }
+
   let ok = false;
   if (code) {
     ok = !(await supabase.auth.exchangeCodeForSession(code)).error;

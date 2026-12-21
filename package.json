@@ -8,7 +8,9 @@
     "start": "node ./node_modules/next/dist/bin/next start",
     "lint": "node ./node_modules/next/dist/bin/next lint",
     "test": "node --experimental-strip-types --no-warnings scripts/run-tests.mjs",
-    "test:db": "node scripts/db-test.mjs"
+    "test:db": "node scripts/db-test.mjs",
+    "test:e2e:phase1": "node --env-file=.env.local scripts/e2e/phase1.mjs",
+    "bootstrap:platform-admin": "node --env-file=.env.local scripts/bootstrap-platform-admin.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -31,9 +33,11 @@
     "date-fns": "^4.4.0",
     "lucide-react": "^0.453.0",
     "next": "^14.2.15",
+    "papaparse": "^5.7.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.94.0",
+    "read-excel-file": "^9.3.31",
     "recharts": "^2.15.4",
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
@@ -43,6 +47,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.16.11",
+    "@types/papaparse": "^5.5.3",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.0",
     "autoprefixer": "^10.4.20",

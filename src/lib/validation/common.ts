@@ -23,10 +23,12 @@ export const phoneSchema = z
     return p;
   });
 
+// Optional fields accept "", null or undefined so that values already
+// transformed on the client validate again on the server.
 export const optionalPhoneSchema = z
   .string()
   .trim()
-  .optional()
+  .nullish()
   .transform((v, ctx) => {
     if (!v) return null;
     const p = normalizePhone(v);
@@ -42,7 +44,7 @@ export const optionalEmailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .optional()
+  .nullish()
   .transform((v) => (v ? v : null))
   .pipe(z.string().email("Enter a valid email address").nullable());
 
