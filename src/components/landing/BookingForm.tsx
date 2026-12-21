@@ -207,7 +207,7 @@ export function BookingForm() {
             Share a few details and we'll match you with a vetted local pro. Clear pricing, no marketplace noise.
           </p>
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
-            {[{n:'1',t:'Share the issue',d:'Pick a service, add details or photos.'},{n:'2',t:'We match a pro',d:'Highest-rated available tech gets the offer.'},{n:'3',t:'Confirm & relax',d:'Pay the ?50 booking fee after acceptance.'}].map((step) => (
+            {[{n:'1',t:'Share the issue',d:'Pick a service, add details or photos.'},{n:'2',t:'We match a pro',d:'Highest-rated available tech gets the offer.'},{n:'3',t:'Confirm & relax',d:'Pay the ₹50 booking fee after acceptance.'}].map((step) => (
               <div key={step.n} className="rounded-2xl bg-brand-grey-50 border border-brand-grey-200 p-4 shadow-soft">
                 <div className="flex items-center gap-2 mb-1.5">
                   <span className="w-6 h-6 rounded-full bg-white border border-brand-teal-200 text-brand-teal-800 text-[11px] font-bold flex items-center justify-center">{step.n}</span>

@@ -436,7 +436,7 @@ export default function ProDashboardPage() {
                     <Link
                       key={job.id}
                       href={`/pro/jobs/${job.id}`}
-                      className="block p-4 sm:p-5 rounded-2xl bg-white hover:bg-brand-grey-850 border border-brand-grey-200 hover:border-brand-grey-300 transition shadow-sm group"
+                      className="block p-4 sm:p-5 rounded-2xl bg-white hover:bg-brand-grey-50 border border-brand-grey-200 hover:border-brand-grey-300 transition shadow-sm group"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-2">
