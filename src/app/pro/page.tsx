@@ -394,7 +394,7 @@ export default function ProDashboardPage() {
 
                       <p className="text-xs text-brand-grey-700 line-clamp-2">{job.description}</p>
                       <p className="text-[11px] text-brand-grey-500">
-                        Customer phone and address unlock only after you accept. The customer then pays a ₹50 booking fee to Tap &amp; Toggle — you can start the visit once it is paid.
+                        Customer phone and address unlock only after you accept. The customer then pays a ₹50 booking fee to Tap &amp; Toggle - you can start the visit once it is paid.
                       </p>
 
                       <div className="grid grid-cols-2 gap-2">

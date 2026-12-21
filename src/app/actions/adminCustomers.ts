@@ -128,7 +128,7 @@ export async function fetchAdminCustomersAction(): Promise<{
  * Rules:
  * 1. If customer has active jobs in field (New, Assigned, In Progress, etc.), prevent deletion until tickets are resolved.
  * 2. If customer has completed/paid jobs with financial transactions, PII (name, phone, flat_no) is scrubbed/anonymized 
- *    per DPDP Right to Erasure, while preserving payment audit ledgers and job IDs required for tax/statutory audit.
+ * per DPDP Right to Erasure, while preserving payment audit ledgers and job IDs required for tax/statutory audit.
  * 3. If customer has no payment records or jobs, full deletion is executed.
  */
 export async function deleteCustomerAction(

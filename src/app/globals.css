@@ -19,6 +19,11 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Offset anchor targets for sticky header */
+[id] {
+  scroll-margin-top: 96px;
+}
+
 body {
   color: var(--foreground);
   background: var(--background);

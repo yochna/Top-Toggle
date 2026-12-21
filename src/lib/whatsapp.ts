@@ -5,10 +5,10 @@ export type WhatsAppSendResult = { ok: boolean; skipped?: boolean; error?: strin
 
 /**
  * WhatsApp Cloud API (Meta). Server-side only.
- *   WHATSAPP_ACCESS_TOKEN      permanent system-user token
- *   WHATSAPP_PHONE_NUMBER_ID   the sending number's ID (not the phone number itself)
- *   WHATSAPP_API_VERSION       optional, default v21.0
- *   WHATSAPP_TEMPLATE_LANG     optional, default "en"
+ * WHATSAPP_ACCESS_TOKEN permanent system-user token
+ * WHATSAPP_PHONE_NUMBER_ID the sending number's ID (not the phone number itself)
+ * WHATSAPP_API_VERSION optional, default v21.0
+ * WHATSAPP_TEMPLATE_LANG optional, default "en"
  * Without the first two, every send is skipped and callers fall back to SMS / in-app only.
  */
 export function isWhatsAppConfigured(): boolean {

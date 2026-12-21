@@ -204,7 +204,7 @@ export function BookingForm() {
             Tell us what needs fixing.
           </h2>
           <p className="text-base text-brand-grey-600 mt-3 leading-relaxed">
-            Share a few details and we’ll match you with a vetted local pro. Clear pricing, no marketplace noise.
+            Share a few details and we'll match you with a vetted local pro. Clear pricing, no marketplace noise.
           </p>
         </div>
 
@@ -526,16 +526,16 @@ export function BookingForm() {
             </div>
 
             {/* Clear fee disclosure before submission */}
-            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed flex items-start gap-2.5">
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-950 leading-relaxed flex items-start gap-3">
               <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <span>
-                <strong>How booking works:</strong> After you submit, we offer the request to the highest-rated available technicians, giving each 5 minutes to accept. Once one accepts, you pay a non-refundable ₹50 booking fee by UPI to confirm the visit — it is not returned even if you later decide not to proceed. You pay the repair bill directly to the technician after the job is done.
+                <strong>How booking works:</strong> After you submit, we offer the request to the highest-rated available technicians, giving each 5 minutes to accept. Once one accepts, you pay a non-refundable ₹50 booking fee by UPI to confirm the visit. It is not returned even if you later decide not to proceed. You pay the repair bill directly to the technician after the job is done.
               </span>
             </div>
 
             {/* Platform Role & DPDP Act 2023 Mandatory Consent Checkbox (Strictly Unticked) */}
             <div className="pt-2">
-              <label className="flex items-start gap-3 p-4 rounded-xl bg-brand-teal-50/60 border border-brand-teal-200 cursor-pointer hover:bg-brand-teal-50 transition">
+              <label className="flex items-start gap-3 p-4 rounded-2xl bg-brand-teal-50/60 border border-brand-teal-200 cursor-pointer hover:bg-brand-teal-50 transition shadow-soft">
                 <input
                   type="checkbox"
                   required
@@ -561,10 +561,10 @@ export function BookingForm() {
             <button
               type="submit"
               disabled={isSubmitting || !dpdpConsent}
-              className={`w-full py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 shadow-md transition-all ${
+              className={`btn-primary w-full py-4 text-base rounded-2xl ${
                 isSubmitting || !dpdpConsent
-                  ? "bg-brand-grey-300 text-brand-grey-500 cursor-not-allowed shadow-none"
-                  : "bg-brand-teal-700 hover:bg-brand-teal-800 text-white hover:shadow-lg active:scale-[0.99]"
+                  ? "opacity-55 cursor-not-allowed hover:translate-y-0 hover:shadow-none bg-brand-grey-300 text-brand-grey-600 border-brand-grey-300"
+                  : ""
               }`}
             >
               {isSubmitting ? (
@@ -581,7 +581,7 @@ export function BookingForm() {
             </button>
 
             <p className="text-center text-xs text-brand-grey-500">
-              Free upfront estimate • ₹50 non-refundable platform fee after acceptance • 7-day workmanship warranty
+              Free upfront estimate · ₹50 non-refundable booking fee after acceptance · 7-day workmanship warranty
             </p>
           </form>
         )}

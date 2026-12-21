@@ -6,7 +6,7 @@ const ITEMS = [
   { icon: Tag, title: "Upfront pricing", description: "Clear rates before work begins." },
   { icon: ShieldCheck, title: "7-day warranty", description: "Free rework if the same issue returns." },
   { icon: UserCheck, title: "Vetted local pros", description: "ID-verified plumbers & electricians." },
-  { icon: CheckCircle2, title: "Pay after the job", description: "Settle the repair bill only once it’s done." },
+  { icon: CheckCircle2, title: "Pay after the job", description: "Settle the repair bill only once it's done." },
 ];
 
 export function TrustBadges() {

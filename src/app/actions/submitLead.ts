@@ -189,7 +189,7 @@ export async function submitLeadAction(
 
     return {
       success: true,
-      message: `Thank you, ${name}! Your request has been made. We’re offering it to our highest-rated available technicians; you’ll be notified the moment one accepts. A non-refundable ₹${PLATFORM_FEE} platform fee applies after acceptance.`,
+      message: `Thank you, ${name}! Your request has been made. We're offering it to our highest-rated available technicians; you'll be notified the moment one accepts. A non-refundable ₹${PLATFORM_FEE} platform fee applies after acceptance.`,
       jobId: createdJobId,
     };
   } catch (error: any) {

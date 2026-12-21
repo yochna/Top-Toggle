@@ -343,7 +343,7 @@ export default function ProJobExecutionPage() {
         )}
         {(feeStatus === "submitted" || feeStatus === "paid" || feeStatus === "waived") && (
           <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
-            ✓ Customer has paid the booking fee — you&apos;re clear to start.
+            ✓ Customer has paid the booking fee - you&apos;re clear to start.
           </div>
         )}
 
@@ -544,7 +544,7 @@ export default function ProJobExecutionPage() {
         </div>
       </div>
 
-      {/* Completion PIN confirmation — customer sees the PIN on their tracker after Done */}
+      {/* Completion PIN confirmation - customer sees the PIN on their tracker after Done */}
       {getStepIndex(job.status) === 4 && (
         <div className="p-5 rounded-3xl bg-white border border-brand-grey-200 space-y-3">
           <div className="flex items-center gap-2">
@@ -724,7 +724,7 @@ export default function ProJobExecutionPage() {
           </div>
 
           <p className="text-[10px] text-brand-grey-500">
-            The ₹{PLATFORM_FEE} booking fee is paid by the customer separately to Tap &amp; Toggle — it is not part of this amount.
+            The ₹{PLATFORM_FEE} booking fee is paid by the customer separately to Tap &amp; Toggle - it is not part of this amount.
           </p>
 
           <div className="pt-2 border-t border-brand-grey-200 flex justify-between items-center text-sm font-black">

@@ -34,7 +34,7 @@ export const SITE_CONFIG = {
     // Set NEXT_PUBLIC_PLATFORM_UPI_ID in Vercel to your real business UPI ID.
     upiId: process.env.NEXT_PUBLIC_PLATFORM_UPI_ID || "tapandtoggle@icici",
     merchantName: "Tap & Toggle Services",
-    platformFeePerJob: 50, // ₹50 booking fee once a technician accepts — mirrors src/lib/jobs/fees.ts
+    platformFeePerJob: 50, // ₹50 booking fee once a technician accepts - mirrors src/lib/jobs/fees.ts
     razorpayEnabled: false,
   },
 } as const;

@@ -64,7 +64,7 @@ export function FAQSection() {
           <a href="#book" className="font-semibold text-brand-teal-700 hover:text-brand-teal-800 underline decoration-brand-teal-200 underline-offset-4">
             Book a visit
           </a>{" "}
-          and we’ll confirm the details before dispatch.
+          and we'll confirm the details before dispatch.
         </p>
       </div>
     </section>

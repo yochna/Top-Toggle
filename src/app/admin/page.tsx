@@ -228,7 +228,7 @@ export default function AdminDashboardPage() {
             </span>
           </h1>
           <p className="text-xs text-brand-grey-600 mt-1">
-            One flow for operator, resident and technician — only the next step is available
+            One flow for operator, resident and technician - only the next step is available
           </p>
         </div>
 
@@ -786,7 +786,7 @@ export default function AdminDashboardPage() {
                   .filter((p) => p.service === selectedJob.service)
                   .map((pro) => (
                     <option key={pro.id} value={pro.id}>
-                      {pro.name} ({pro.phone}) {!pro.active ? "— Off Duty" : ""}
+                      {pro.name} ({pro.phone}) {!pro.active ? "- Off Duty" : ""}
                     </option>
                   ))}
               </select>

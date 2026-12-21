@@ -235,7 +235,7 @@ export async function approveCustomerEstimateAction(
 
     return {
       success: true,
-      message: "Estimate approved! We’re matching you with the highest-rated available technician.",
+      message: "Estimate approved! We're matching you with the highest-rated available technician.",
     };
   } catch (err: any) {
     return {

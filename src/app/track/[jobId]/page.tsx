@@ -101,7 +101,7 @@ export default function CustomerTrackingPage() {
     setActionMessage(null);
     const res = await approveCustomerEstimateAction(ticket.id);
     if (res.success) {
-      setActionMessage(res.message || "Estimate approved! We’re matching you with a technician.");
+      setActionMessage(res.message || "Estimate approved! We're matching you with a technician.");
       await loadTicket();
     } else {
       setActionMessage(res.error || "Couldn't approve the estimate right now.");
@@ -312,7 +312,7 @@ export default function CustomerTrackingPage() {
                     </span>
                   </div>
                   <p className="text-xs text-brand-grey-700 leading-relaxed">
-                    Our dispatch team has assessed your request. Approve the quote below and we’ll offer it to the highest-rated available technician.
+                    Our dispatch team has assessed your request. Approve the quote below and we'll offer it to the highest-rated available technician.
                   </p>
                   <div className="flex flex-col sm:flex-row items-center gap-3 pt-1">
                     <button

@@ -2,12 +2,14 @@ import React from "react";
 import { Hero } from "@/components/landing/Hero";
 import { TrustBadges } from "@/components/landing/TrustBadges";
 import { ServicesSection } from "@/components/landing/ServicesSection";
+import { HowItWorks } from "@/components/landing/HowItWorks";
 import { RateCard } from "@/components/landing/RateCard";
 import { BookingForm } from "@/components/landing/BookingForm";
 import { FAQSection } from "@/components/landing/FAQSection";
+import { SocietyEmpanelSection } from "@/components/landing/SocietyEmpanelSection";
 
 /**
- * Short landing page: what we fix -> prices -> book -> questions.
+ * Landing page: what we fix -> how it works -> prices -> book -> questions.
  * One primary CTA ("Book a visit") is used throughout.
  */
 export default function HomePage() {
@@ -17,6 +19,7 @@ export default function HomePage() {
         <Hero />
         <TrustBadges />
         <ServicesSection />
+        <HowItWorks />
       </div>
 
       <div id="prices">
@@ -30,6 +33,8 @@ export default function HomePage() {
       <div id="questions">
         <FAQSection />
       </div>
+
+      <SocietyEmpanelSection />
     </div>
   );
 }

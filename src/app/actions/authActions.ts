@@ -61,8 +61,8 @@ export async function adminLoginAction(
     }
 
     // 1. If live Supabase credentials configured, authenticate via Supabase Auth,
-    //    then require the email to be on the ADMIN_EMAILS allow-list. Without the
-    //    allow-list, ANY Supabase Auth user (e.g. from open sign-up) could become admin.
+    // then require the email to be on the ADMIN_EMAILS allow-list. Without the
+    // allow-list, ANY Supabase Auth user (e.g. from open sign-up) could become admin.
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (supabaseUrl && anonKey && !supabaseUrl.includes("placeholder") && !supabaseUrl.includes("your-project")) {
