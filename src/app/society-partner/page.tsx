@@ -56,7 +56,7 @@ export default function SocietyPartnerPage() {
   return (
     <div className="min-h-screen bg-brand-grey-50 text-brand-grey-900 pb-20">
       {/* Header Banner */}
-      <section className="bg-brand-teal-950 text-white py-16 sm:py-20 relative overflow-hidden">
+      <section className="bg-brand-teal-900 text-white py-16 sm:py-20 relative overflow-hidden border-b border-brand-teal-800">
 
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-teal-900/90 border border-brand-teal-700 text-brand-teal-300 text-xs font-semibold mb-4">
@@ -64,11 +64,11 @@ export default function SocietyPartnerPage() {
             <span>Society Managing Committees &amp; RWAs · NIBM Pune</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight max-w-3xl mx-auto leading-tight">
+          <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight max-w-3xl mx-auto leading-tight">
             Bring Tap &amp; Toggle to Your Housing Society
           </h1>
 
-          <p className="mt-4 text-sm sm:text-base text-brand-teal-200/90 max-w-2xl mx-auto leading-relaxed">
+          <p className="mt-4 text-base sm:text-lg text-brand-teal-100/90 max-w-2xl mx-auto leading-relaxed">
             Eliminate gate friction, protect residents with vetted &amp; ID-cleared technicians, receive welfare corpus contributions, and get free common-area maintenance audits.
           </p>
         </div>

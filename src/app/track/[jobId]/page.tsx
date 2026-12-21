@@ -226,7 +226,7 @@ export default function CustomerTrackingPage() {
 
         {/* Loading State */}
         {loading && !ticket && (
-          <div className="p-12 text-center bg-white rounded-3xl border border-brand-grey-200 shadow-sm space-y-3">
+          <div className="p-12 text-center bg-white rounded-[2rem] border border-brand-grey-200 shadow-soft space-y-3">
             <div className="w-10 h-10 border-3 border-brand-teal-600 border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-sm font-semibold text-brand-grey-700">
               Retrieving live dispatch status...
@@ -241,11 +241,11 @@ export default function CustomerTrackingPage() {
 
         {/* Error State */}
         {error && !ticket && !needsVerify && (
-          <div className="p-8 text-center bg-white rounded-3xl border border-brand-grey-200 shadow-sm space-y-4">
+          <div className="p-8 text-center bg-white rounded-[2rem] border border-brand-grey-200 shadow-soft space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mx-auto">
               <AlertTriangle className="w-7 h-7 text-amber-600" />
             </div>
-            <h2 className="text-xl font-extrabold text-brand-grey-900">Ticket Not Found</h2>
+            <h2 className="font-display text-2xl font-semibold text-brand-grey-900">Ticket Not Found</h2>
             <p className="text-xs text-brand-grey-600 max-w-md mx-auto">{error}</p>
             <span className="text-xs text-brand-grey-500">Contact support through Tap &amp; Toggle dispatch.</span>
           </div>
@@ -255,7 +255,7 @@ export default function CustomerTrackingPage() {
         {ticket && (
           <div className="space-y-6 animate-in fade-in duration-300">
             {/* Top Ticket Summary Card */}
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-brand-grey-200 shadow-sm space-y-6">
+            <div className="bg-white rounded-[2rem] p-6 sm:p-8 border border-brand-grey-200 shadow-soft space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-brand-grey-100">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
@@ -279,7 +279,7 @@ export default function CustomerTrackingPage() {
                     </span>
                   </div>
 
-                  <h1 className="text-2xl font-black text-brand-grey-900">
+                  <h1 className="font-display text-2xl sm:text-3xl font-semibold text-brand-grey-900">
                     Live Service Tracker
                   </h1>
                   <p className="text-xs text-brand-grey-500 mt-0.5 flex items-center gap-1">

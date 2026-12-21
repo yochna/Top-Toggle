@@ -124,18 +124,18 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   return (
     <div className="min-h-screen bg-brand-grey-50 text-brand-grey-900 flex flex-col">
       {/* Top Dispatch Navigation Bar: brand row + scrollable tab row (nothing wraps) */}
-      <header className="sticky top-0 z-40 bg-white border-b border-brand-grey-200">
+      <header className="sticky top-0 z-40 bg-[#fbfaf7]/94 backdrop-blur-md border-b border-brand-grey-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 gap-4">
             {/* Left: Brand */}
             <div className="flex items-center gap-4 min-w-0">
               <Link href="/admin" className="flex items-center gap-2.5 shrink-0">
-                <div className="bg-brand-teal-500 w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-white font-black text-base shadow">
+                <div className="bg-brand-teal-700 w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white font-display font-semibold text-lg shadow-soft">
                   T
                 </div>
                 <div className="leading-tight">
                   <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-brand-grey-900 text-base tracking-tight whitespace-nowrap">
+                    <span className="font-semibold text-brand-grey-900 text-base tracking-tight whitespace-nowrap font-display">
                       Tap &amp; Toggle
                     </span>
                     <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-brand-teal-50 text-brand-teal-800 border border-brand-teal-200">

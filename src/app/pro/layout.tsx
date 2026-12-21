@@ -50,12 +50,12 @@ export default function ProLayout({
   };
 
   if (isLoginPage) {
-    return <div className="min-h-screen bg-white text-brand-grey-900">{children}</div>;
+    return <div className="min-h-screen bg-brand-grey-50 text-brand-grey-900">{children}</div>;
   }
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center text-brand-grey-900">
+      <div className="min-h-screen bg-brand-grey-50 flex items-center justify-center text-brand-grey-900">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
           <p className="text-xs font-semibold text-brand-grey-600">Loading technician workspace...</p>
@@ -65,24 +65,24 @@ export default function ProLayout({
   }
 
   return (
-    <div className="min-h-screen bg-white text-brand-grey-900 flex flex-col selection:bg-amber-500 selection:text-black">
+    <div className="min-h-screen bg-brand-grey-50 text-brand-grey-900 flex flex-col selection:bg-amber-100 selection:text-brand-grey-900">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-brand-grey-200">
+      <header className="sticky top-0 z-40 bg-[#fbfaf7]/94 backdrop-blur-md border-b border-brand-grey-200">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/pro" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center text-black font-black shadow-md">
+            <div className="w-10 h-10 rounded-2xl bg-amber-500 flex items-center justify-center text-brand-grey-950 shadow-soft">
               <HardHat className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-sm font-black text-brand-grey-900 tracking-tight">
+                <span className="text-sm font-semibold text-brand-grey-900 tracking-tight font-display">
                   Tap &amp; Toggle <span className="text-amber-700 font-extrabold">PRO</span>
                 </span>
                 <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase tracking-wider border border-emerald-200">
                   Active
                 </span>
               </div>
-              <p className="text-[11px] text-brand-grey-600 leading-tight">
+              <p className="text-[11px] text-brand-grey-500 leading-tight">
                 {pro ? `${pro.name} · ${pro.service === "plumbing" ? "Plumber" : "Electrician"}` : "Technician Workspace"}
               </p>
             </div>
@@ -107,7 +107,7 @@ export default function ProLayout({
       </main>
 
       {/* Mobile Sticky Quick Nav */}
-      <footer className="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-brand-grey-200 py-2.5 px-4 sm:hidden">
+      <footer className="fixed bottom-0 left-0 right-0 z-30 bg-[#fbfaf7]/96 backdrop-blur-md border-t border-brand-grey-200 py-2.5 px-4 sm:hidden">
         <div className="flex items-center justify-around text-xs">
           <Link
             href="/pro"

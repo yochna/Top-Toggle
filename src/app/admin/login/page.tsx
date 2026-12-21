@@ -94,14 +94,14 @@ function AdminLoginInner() {
   };
 
   return (
-    <div className="min-h-screen bg-brand-grey-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-brand-grey-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         {/* Brand Header */}
         <Link href="/" className="flex w-fit mx-auto items-center gap-2 mb-4 group">
-          <div className="bg-brand-teal-500 w-10 h-10 rounded-xl flex items-center justify-center text-white font-extrabold text-xl ">
+          <div className="bg-brand-teal-700 w-11 h-11 rounded-2xl flex items-center justify-center text-white font-display font-semibold text-xl shadow-soft">
             T
           </div>
-          <span className="text-2xl font-black text-brand-grey-900 tracking-tight">
+          <span className="text-2xl font-semibold text-brand-grey-900 tracking-tight font-display">
             Tap &amp; Toggle
           </span>
         </Link>
@@ -109,7 +109,7 @@ function AdminLoginInner() {
           <Lock className="w-3.5 h-3.5 text-brand-amber-700" />
           <span>Dispatch &amp; Operations Portal</span>
         </div>
-        <h2 className="text-xl sm:text-2xl font-bold text-brand-grey-900">
+        <h2 className="font-display text-2xl sm:text-3xl font-semibold text-brand-grey-900">
           {mode === "login" ? "Operator Sign In" : "Reset your password"}
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-brand-grey-600">
@@ -120,7 +120,7 @@ function AdminLoginInner() {
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 shadow-sm rounded-2xl border border-brand-grey-300 sm:px-10">
+        <div className="bg-white py-8 px-6 shadow-lift rounded-[2rem] border border-brand-grey-200 sm:px-10 animate-fade-up">
           {error && (
             <div className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-red-700 shrink-0" />

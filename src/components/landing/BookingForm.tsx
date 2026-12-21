@@ -193,33 +193,23 @@ export function BookingForm() {
 
 
   return (
-    <section id="booking-form" className="py-16 bg-white">
+    <section id="booking-form" className="py-16 sm:py-20 bg-white border-t border-brand-grey-200">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-teal-100 text-brand-teal-900 text-xs font-bold uppercase tracking-wider mb-2">
-            <ShieldCheck className="w-3.5 h-3.5 text-brand-teal-700" />
-            <span>DPDP Act 2023 Protected</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-brand-grey-900 tracking-tight">
-            Request a Free Visit &amp; Estimate
-          </h2>
-          <p className="text-sm sm:text-base text-brand-grey-600 mt-2">
-            Tell us what needs attention. We&apos;ll offer your request to the highest-rated available technician, then message you the moment they accept.
+        <div className="max-w-2xl mx-auto mb-10 text-center">
+          <p className="section-label bg-brand-teal-50 border-brand-teal-200 text-brand-teal-800 mb-4 mx-auto">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Book in under a minute</span>
           </p>
-
-          {/* Service Platform Transparency Notice */}
-          <div className="mt-4 p-3.5 rounded-2xl bg-brand-teal-50/80 border border-brand-teal-200 text-xs text-brand-teal-950 flex items-start sm:items-center justify-center gap-2.5 text-left sm:text-center shadow-sm">
-            <Info className="w-4 h-4 text-brand-teal-700 shrink-0 mt-0.5 sm:mt-0" />
-            <span>
-              <strong>Platform Notice:</strong> Tap &amp; Toggle connects you with vetted independent technicians. A non-refundable ₹50 booking fee is payable by UPI once a technician accepts your request. Free estimate and 7-day workmanship guarantee included.
-            </span>
-          </div>
+          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-brand-grey-900 tracking-tight text-balance">
+            Tell us what needs fixing.
+          </h2>
+          <p className="text-base text-brand-grey-600 mt-3 leading-relaxed">
+            Share a few details and we’ll match you with a vetted local pro. Clear pricing, no marketplace noise.
+          </p>
         </div>
 
-        {/* Success Confirmation Card */}
         {serverState?.success ? (
-          <div className="p-6 sm:p-10 rounded-3xl bg-brand-teal-50/90 border-2 border-brand-teal-400 text-center space-y-6 shadow-lg animate-in fade-in zoom-in-95 duration-300">
+          <div className="p-6 sm:p-10 rounded-[2rem] bg-brand-teal-50 border border-brand-teal-200 text-center space-y-6 shadow-soft animate-fade-up">
             <div className="w-16 h-16 rounded-2xl bg-brand-teal-700 text-white flex items-center justify-center mx-auto shadow-md">
               <CheckCircle className="w-8 h-8 text-brand-teal-100" />
             </div>
@@ -281,7 +271,7 @@ export function BookingForm() {
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="bg-brand-grey-50 rounded-3xl p-6 sm:p-10 border border-brand-grey-200 shadow-sm space-y-6"
+            className="bg-brand-grey-50/70 rounded-[2rem] p-6 sm:p-10 border border-brand-grey-200 shadow-soft space-y-6"
           >
             {/* Error Banner */}
             {serverState?.error && (

@@ -210,13 +210,13 @@ export default function ProJobExecutionPage() {
           </div>
         )}
 
-        <div className="p-6 sm:p-8 rounded-3xl bg-white border-2 border-amber-200 space-y-5 shadow-sm">
+        <div className="p-6 sm:p-8 rounded-[2rem] bg-white border border-amber-200 space-y-5 shadow-soft">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-black uppercase tracking-wider">
                 Offered to you
               </span>
-              <h1 className="text-xl font-black text-brand-grey-900 mt-2">
+              <h1 className="font-display text-xl font-semibold text-brand-grey-900 mt-2">
                 {job.service === "plumbing" ? "Plumbing" : "Electrical"} request #{job.id.slice(0, 8)}
               </h1>
             </div>
@@ -310,7 +310,7 @@ export default function ProJobExecutionPage() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xl font-black text-brand-grey-900 tracking-tight">
+              <span className="font-display text-xl font-semibold text-brand-grey-900 tracking-tight">
                 {job.customer?.flat_no || "Flat Entry"}
               </span>
               <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold uppercase">

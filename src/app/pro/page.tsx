@@ -165,7 +165,7 @@ export default function ProDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Duty Status & Shift Toggle */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white border border-brand-grey-200 flex items-center justify-between">
+      <div className="p-4 sm:p-5 rounded-2xl bg-white border border-brand-grey-200 shadow-soft flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div
             className={`w-3.5 h-3.5 rounded-full ${
@@ -204,7 +204,7 @@ export default function ProDashboardPage() {
 
       {/* Persistent Active In-Field Job Alert */}
       {currentInFieldJob && (
-        <div className="bg-amber-50 p-5 rounded-2xl border-2 border-amber-200 shadow-sm space-y-3 animate-in fade-in duration-300">
+        <div className="bg-amber-50 p-5 rounded-2xl border border-amber-200 shadow-soft space-y-3 animate-fade-up">
           <div className="flex items-center justify-between">
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-black uppercase tracking-wider">
               Active Job in Progress
@@ -215,7 +215,7 @@ export default function ProDashboardPage() {
           </div>
 
           <div>
-            <h3 className="text-lg font-black text-brand-grey-900 leading-tight">
+            <h3 className="font-display text-xl font-semibold text-brand-grey-900 leading-tight">
               {currentInFieldJob.customer?.flat_no || "Flat Entry"} · {currentInFieldJob.customer?.name}
             </h3>
             <p className="text-xs text-brand-grey-700 mt-1 line-clamp-1">

@@ -33,7 +33,7 @@ export default function TermsPage() {
         </span>
       </div>
 
-      <div className="space-y-8 bg-white p-6 sm:p-10 rounded-3xl border border-brand-grey-200 shadow-sm text-brand-grey-800">
+      <div className="space-y-8 bg-white p-6 sm:p-10 rounded-[2rem] border border-brand-grey-200 shadow-soft text-brand-grey-800">
         
         {/* Header */}
         <div className="border-b border-brand-grey-200 pb-6">
@@ -41,7 +41,7 @@ export default function TermsPage() {
             <FileText className="w-4 h-4 text-brand-teal-600" />
             <span>Customer Agreement</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-brand-grey-900 tracking-tight">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-brand-grey-900 tracking-tight">
             Terms of Service
           </h1>
           <p className="text-xs sm:text-sm text-brand-grey-500 mt-1">

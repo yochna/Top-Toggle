@@ -1,127 +1,81 @@
 import React from "react";
 import { Droplets, Zap, Check, ArrowRight } from "lucide-react";
 
+const plumbing = ["Leaking taps & mixers", "Clogged drains & traps", "Flush tank / cistern repairs", "Shower & fitting installs"];
+const electrical = ["Switch & socket replacement", "MCB trips & fault checks", "Fan & light fitting", "Safe appliance points"];
+
 export function ServicesSection() {
   return (
-    <section className="py-16 bg-white border-b border-brand-grey-200">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <div className="inline-block px-3 py-1 rounded-full bg-brand-amber-100 text-brand-amber-800 text-xs font-bold uppercase tracking-wider mb-2">
-            Specialized Care
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-brand-grey-900 tracking-tight">
-            Our Two Core Services
+    <section className="py-16 sm:py-20 bg-brand-grey-50 border-b border-brand-grey-200">
+      <div className="container-page">
+        <div className="max-w-2xl mb-10">
+          <p className="section-label bg-brand-amber-50 border-brand-amber-200 text-brand-amber-800 mb-3">
+            Two specialties, done well
+          </p>
+          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-brand-grey-900 tracking-tight">
+            Plumbing &amp; electrical.
+            <span className="text-brand-grey-500"> Nothing else.</span>
           </h2>
-          <p className="text-base text-brand-grey-600 mt-2">
-            We focus exclusively on plumbing and electrical repairs so you get vetted experts who solve it right the first time.
+          <p className="mt-3 text-base text-brand-grey-600 leading-relaxed">
+            By focusing on the two most common home issues, we send the right person with the right tools — the first time.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          
-          {/* Plumbing Card ("Tap") */}
-          <div className="bg-brand-teal-50 relative rounded-3xl p-8 border-2 border-brand-teal-200/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <div className="w-14 h-14 rounded-2xl bg-brand-teal-700 text-white flex items-center justify-center shadow-md">
-                  <Droplets className="w-7 h-7 text-brand-teal-100" />
-                </div>
-                <span className="px-3.5 py-1 rounded-full bg-brand-teal-100 text-brand-teal-900 text-xs font-bold">
-                  The &quot;Tap&quot; in our name
-                </span>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+          <div className="group relative bg-white rounded-[2rem] p-7 sm:p-8 border border-brand-grey-200 shadow-soft hover:shadow-lift hover:-translate-y-1 transition-all duration-300 overflow-hidden">
+            <div className="absolute top-0 right-0 w-28 h-28 bg-brand-teal-50 rounded-bl-[4rem] border-b border-l border-brand-teal-100" aria-hidden="true" />
+            <div className="relative">
+              <div className="w-14 h-14 rounded-2xl bg-brand-teal-700 text-white flex items-center justify-center mb-6 shadow-soft">
+                <Droplets className="w-7 h-7" />
               </div>
-
-              <h3 className="text-2xl font-bold text-brand-teal-950 mb-3">
-                Plumbing & Sanitary Repairs
-              </h3>
-              <p className="text-sm text-brand-grey-600 leading-relaxed mb-6">
-                From persistent drippy taps to messy drain blockages, our experienced plumbers handle residential fixtures with clean precision.
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand-teal-700 mb-2">Plumbing</p>
+              <h3 className="font-display text-2xl font-semibold text-brand-grey-900 mb-3">The “Tap” team</h3>
+              <p className="text-sm text-brand-grey-600 leading-relaxed mb-6 max-w-sm">
+                From annoying drips to stubborn clogs — neat, practical fixes for everyday plumbing problems.
               </p>
-
-              <div className="space-y-2.5 mb-8">
-                {[
-                  "Leaking taps, spindles & valve replacements",
-                  "Blocked sink, wash-basin & bathroom drain clearance",
-                  "Flush cistern repair, syphon & ball-valve tune-ups",
-                  "Geyser connection & RO filter piping extensions",
-                  "Water motor priming & booster pump repairs",
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 text-sm text-brand-grey-700">
-                    <Check className="w-4 h-4 text-brand-teal-600 shrink-0 mt-0.5" />
+              <ul className="space-y-3 mb-7">
+                {plumbing.map((item) => (
+                  <li key={item} className="flex items-start gap-3 text-sm text-brand-grey-700">
+                    <span className="mt-0.5 w-5 h-5 rounded-full bg-brand-teal-50 border border-brand-teal-200 text-brand-teal-700 flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </span>
                     <span>{item}</span>
-                  </div>
+                  </li>
                 ))}
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-brand-teal-100 flex items-center justify-between">
-              <div>
-                <span className="text-xs text-brand-grey-500 block">Standard repairs from</span>
-                <span className="text-xl font-black text-brand-teal-900">₹150</span>
-              </div>
-              <a
-                href="#rate-card"
-                className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-teal-700 hover:text-brand-teal-900 hover:underline"
-              >
-                <span>View Plumbing Rates</span>
-                <ArrowRight className="w-4 h-4" />
+              </ul>
+              <a href="#book" className="inline-flex items-center gap-2 text-sm font-bold text-brand-teal-700 hover:text-brand-teal-800">
+                Book a plumber <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </a>
             </div>
           </div>
 
-          {/* Electrical Card ("Toggle") */}
-          <div className="bg-brand-amber-50 relative rounded-3xl p-8 border-2 border-brand-amber-200/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <div className="w-14 h-14 rounded-2xl bg-brand-amber-500 text-white flex items-center justify-center shadow-md">
-                  <Zap className="w-7 h-7 text-white fill-white" />
-                </div>
-                <span className="px-3.5 py-1 rounded-full bg-brand-amber-100 text-brand-amber-900 text-xs font-bold">
-                  The &quot;Toggle&quot; in our name
-                </span>
+          <div className="group relative bg-white rounded-[2rem] p-7 sm:p-8 border border-brand-grey-200 shadow-soft hover:shadow-lift hover:-translate-y-1 transition-all duration-300 overflow-hidden">
+            <div className="absolute top-0 right-0 w-28 h-28 bg-brand-amber-50 rounded-bl-[4rem] border-b border-l border-brand-amber-100" aria-hidden="true" />
+            <div className="relative">
+              <div className="w-14 h-14 rounded-2xl bg-brand-amber-500 text-brand-grey-950 flex items-center justify-center mb-6 shadow-soft">
+                <Zap className="w-7 h-7" />
               </div>
-
-              <h3 className="text-2xl font-bold text-brand-amber-950 mb-3">
-                Electrical & Appliance Points
-              </h3>
-              <p className="text-sm text-brand-grey-600 leading-relaxed mb-6">
-                Safe, certified diagnostics for sparking boards, tripping breakers, ceiling fan fittings, and home electrical wiring.
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand-amber-800 mb-2">Electrical</p>
+              <h3 className="font-display text-2xl font-semibold text-brand-grey-900 mb-3">The “Toggle” team</h3>
+              <p className="text-sm text-brand-grey-600 leading-relaxed mb-6 max-w-sm">
+                Safe, tidy electrical work for the switches, fittings, and faults you shouldn’t have to live with.
               </p>
-
-              <div className="space-y-2.5 mb-8">
-                {[
-                  "Switch, socket & modular plate replacements",
-                  "Tripping MCB diagnosis & main breaker changes",
-                  "Switchboard sparking & neutral fault rectifications",
-                  "Ceiling fan installation, regulator & capacitor fixes",
-                  "Inverter bypass points & concealed wire repair",
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 text-sm text-brand-grey-700">
-                    <Check className="w-4 h-4 text-brand-amber-600 shrink-0 mt-0.5" />
+              <ul className="space-y-3 mb-7">
+                {electrical.map((item) => (
+                  <li key={item} className="flex items-start gap-3 text-sm text-brand-grey-700">
+                    <span className="mt-0.5 w-5 h-5 rounded-full bg-brand-amber-50 border border-brand-amber-200 text-brand-amber-700 flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </span>
                     <span>{item}</span>
-                  </div>
+                  </li>
                 ))}
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-brand-amber-100 flex items-center justify-between">
-              <div>
-                <span className="text-xs text-brand-grey-500 block">Standard repairs from</span>
-                <span className="text-xl font-black text-brand-amber-900">₹120</span>
-              </div>
-              <a
-                href="#rate-card"
-                className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-amber-700 hover:text-brand-amber-900 hover:underline"
-              >
-                <span>View Electrical Rates</span>
-                <ArrowRight className="w-4 h-4" />
+              </ul>
+              <a href="#book" className="inline-flex items-center gap-2 text-sm font-bold text-brand-amber-800 hover:text-brand-amber-900">
+                Book an electrician <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </a>
             </div>
           </div>
-
         </div>
-
       </div>
     </section>
   );

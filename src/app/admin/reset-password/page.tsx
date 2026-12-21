@@ -57,11 +57,11 @@ export default function AdminResetPasswordPage() {
     <div className="min-h-screen bg-brand-grey-50 flex flex-col justify-center py-12 px-4">
       <div className="mx-auto w-full max-w-md">
         <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-brand-grey-900">Set a new password</h1>
+          <h1 className="font-display text-3xl font-semibold text-brand-grey-900">Set a new password</h1>
           <p className="mt-1 text-sm text-brand-grey-600">Tap &amp; Toggle operator console</p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-brand-grey-300 p-6 sm:p-8 shadow-sm">
+        <div className="bg-white rounded-[2rem] border border-brand-grey-200 p-6 sm:p-8 shadow-lift animate-fade-up">
           {!checked ? (
             <p className="text-sm text-brand-grey-600 text-center">Checking your link…</p>
           ) : done ? (

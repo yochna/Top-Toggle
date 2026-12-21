@@ -116,25 +116,25 @@ function ProLoginInner() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden">
+    <div className="min-h-screen bg-brand-grey-50 flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden">
       {/* Background Glow */}
 
       <div className="w-full max-w-md relative z-10">
         {/* Brand Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex w-16 h-16 rounded-2xl bg-amber-500 items-center justify-center text-black shadow-sm mb-4 ring-4 ring-amber-200">
+          <div className="inline-flex w-16 h-16 rounded-2xl bg-amber-500 items-center justify-center text-brand-grey-950 shadow-soft mb-4 ring-8 ring-amber-100">
             <HardHat className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-black text-brand-grey-900 tracking-tight">
+          <h1 className="font-display text-3xl font-semibold text-brand-grey-900 tracking-tight">
             Tap &amp; Toggle <span className="text-amber-700">PRO</span>
           </h1>
-          <p className="text-xs text-brand-grey-600 mt-1.5 max-w-xs mx-auto">
+          <p className="text-sm text-brand-grey-600 mt-2 max-w-sm mx-auto leading-relaxed">
             Technician Dispatch &amp; Job Management Portal for Verified Plumbers &amp; Electricians
           </p>
         </div>
 
         {/* Login Card */}
-        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-brand-grey-200 shadow-sm space-y-6">
+        <div className="p-6 sm:p-8 rounded-[2rem] bg-white border border-brand-grey-200 shadow-lift space-y-6 animate-fade-up">
           <div className="flex items-center justify-between pb-3 border-b border-brand-grey-200">
             <span className="text-xs font-bold text-brand-grey-700 uppercase tracking-wider">
               {mode === "login" ? "Technician Sign In" : mode === "register" ? "Register as Technician" : "Reset Your PIN"}

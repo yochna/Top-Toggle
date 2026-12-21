@@ -112,12 +112,12 @@ export default function InvoicePage() {
       </div>
 
       {/* Invoice Card */}
-      <div className="max-w-3xl mx-auto bg-white rounded-3xl p-8 sm:p-12 border border-brand-grey-200 shadow-xl print:shadow-none print:border-none print:p-0 space-y-8">
+      <div className="max-w-3xl mx-auto bg-white rounded-[2rem] p-8 sm:p-12 border border-brand-grey-200 shadow-lift print:shadow-none print:border-none print:p-0 space-y-8">
         {/* Invoice Header */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 border-b border-brand-grey-200 pb-8">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-2xl font-black text-brand-teal-900 tracking-tight">
+              <span className="font-display text-3xl font-semibold text-brand-teal-900 tracking-tight">
                 Tap &amp; Toggle
               </span>
               <span className="px-2 py-0.5 rounded bg-brand-teal-100 text-brand-teal-800 text-[10px] font-bold uppercase">

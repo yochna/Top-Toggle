@@ -3,12 +3,103 @@
 @tailwind utilities;
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #fbfaf7;
+  --foreground: #1c1c1a;
+  --surface: #ffffff;
+  --surface-alt: #f5f3ee;
+  --line: #e8e4dc;
+  --line-strong: #d6d1c7;
+  --teal: #1a6f63;
+  --teal-dark: #134a44;
+  --amber: #e09a1f;
+  --radius: 16px;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  font-family: var(--font-body), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle paper texture using solid SVG pattern (no gradients) */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='1' cy='1' r='0.7' fill='%231c1c1a' fill-opacity='0.035'/%3E%3C/svg%3E");
+}
+
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+::selection {
+  background: #dff5f0;
+  color: #134a44;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+@layer components {
+  .container-page {
+    @apply max-w-6xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+  .section-label {
+    @apply inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] sm:text-xs font-bold uppercase tracking-[0.14em];
+  }
+  .card-surface {
+    @apply bg-white border border-brand-grey-200 rounded-3xl shadow-soft;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-teal-700 text-white font-bold text-sm transition-all duration-200 hover:bg-brand-teal-800 hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal-700 focus-visible:ring-offset-2;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-brand-grey-900 font-bold text-sm border border-brand-grey-300 transition-all duration-200 hover:border-brand-grey-400 hover:bg-brand-grey-50 hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal-700 focus-visible:ring-offset-2;
+  }
+  .input-field {
+    @apply w-full px-4 py-3 rounded-xl bg-white border border-brand-grey-300 text-brand-grey-900 text-sm placeholder:text-brand-grey-400 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-brand-teal-700/20 focus:border-brand-teal-700;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .animate-delay-100 { animation-delay: 100ms; }
+  .animate-delay-200 { animation-delay: 200ms; }
+  .animate-delay-300 { animation-delay: 300ms; }
+  .animate-delay-400 { animation-delay: 400ms; }
+  .animate-delay-500 { animation-delay: 500ms; }
+}
+
+/* Accessible focus for keyboard users */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #1a6f63;
+  outline-offset: 2px;
+}
+
+/* Smooth image/icon rendering */
+svg { flex-shrink: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -185,7 +185,7 @@ Your 7-day workmanship warranty is activated upon settlement.`;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-      <div className="bg-white border border-brand-grey-300 rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-sm p-6 sm:p-7 space-y-6">
+      <div className="bg-white border border-brand-grey-300 rounded-[2rem] max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-sm p-6 sm:p-7 space-y-6">
         {/* Header */}
         <div className="flex items-start justify-between pb-3 border-b border-brand-grey-200">
           <div>
