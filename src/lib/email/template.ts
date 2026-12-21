@@ -3,13 +3,13 @@
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ESC[c]!);
 
-export type NotificationEmail = { title: string; body: string; link: string | null; societyName: string | null; toName: string | null };
+export type NotificationEmail = { title: string; body: string; link: string | null; businessName: string | null; toName: string | null };
 
 /** Builds subject/html/text. Links are made absolute against appUrl and only for app paths. */
 export function renderNotificationEmail(n: NotificationEmail, appUrl: string) {
   const base = appUrl.replace(/\/$/, "");
   const href = n.link && n.link.startsWith("/") && !n.link.startsWith("//") ? `${base}${n.link}` : null;
-  const from = n.societyName ? `${n.societyName} · Tap & Toggle` : "Tap & Toggle";
+  const from = n.businessName ? `${n.businessName} · Tap & Toggle` : "Tap & Toggle";
   const greeting = n.toName ? `Hello ${n.toName.split(" ")[0]},` : "Hello,";
   const subject = n.title.slice(0, 150);
   const html = `<!doctype html><html><body style="margin:0;background:#F7F9F7;font-family:Inter,Arial,sans-serif;color:#202B29">

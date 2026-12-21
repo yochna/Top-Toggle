@@ -1,20 +1,15 @@
 -- =============================================================================
--- Tap & Toggle v2 — Phase 5: email delivery queue and reporting.
+-- Tap & Toggle marketplace — 6/6 Email delivery queue, scheduled sweep, reports.
 --
--- Email: every in-app notification queues one email delivery row. A server
--- worker (/api/cron/notifications, service role) claims queued rows and sends
--- them through Resend. Without RESEND_API_KEY the worker marks rows
--- 'pending_integration' — nothing is reported as sent that was not sent.
+-- Every in-app notification queues one email row. The worker
+-- (/api/cron/notifications, service role) claims and sends them through Resend.
+-- Without RESEND_API_KEY rows become 'pending_integration' — nothing is
+-- reported as sent that was not sent.
 -- =============================================================================
 
--- ---------------------------------------------------------------------------
--- Queue an email for each new notification
--- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.tt_queue_email()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE
-  v_email text;
-  v_off boolean;
+DECLARE v_email text; v_off boolean;
 BEGIN
   SELECT coalesce(p.email::text, u.email) INTO v_email
   FROM auth.users u LEFT JOIN public.profiles p ON p.id = u.id WHERE u.id = NEW.user_id;
@@ -29,6 +24,7 @@ BEGIN
   ON CONFLICT (notification_id, channel) DO NOTHING;
   RETURN NEW;
 END $$;
+REVOKE ALL ON FUNCTION public.tt_queue_email() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_notifications_queue_email ON public.notifications;
 CREATE TRIGGER trg_notifications_queue_email AFTER INSERT ON public.notifications
   FOR EACH ROW EXECUTE FUNCTION public.tt_queue_email();
@@ -36,7 +32,7 @@ CREATE TRIGGER trg_notifications_queue_email AFTER INSERT ON public.notification
 -- Worker: claim up to p_limit queued emails (skip-locked, so parallel runs
 -- never double-send). Claimed rows get attempts+1 and a lease of 10 minutes.
 CREATE OR REPLACE FUNCTION public.tt_claim_email_batch(p_limit integer DEFAULT 50)
-RETURNS TABLE (delivery_id uuid, attempts integer, to_email text, to_name text, title text, body text, link text, society_name text)
+RETURNS TABLE (delivery_id uuid, attempts integer, to_email text, to_name text, title text, body text, link text, business_name text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   RETURN QUERY
@@ -52,12 +48,12 @@ BEGIN
       FROM picked WHERE d.id = picked.id
     RETURNING d.id, d.attempts, d.notification_id
   )
-  SELECT upd.id, upd.attempts, coalesce(p.email::text, u.email), p.full_name, n.title, n.body, n.link, s.name
+  SELECT upd.id, upd.attempts, coalesce(p.email::text, u.email), p.full_name, n.title, n.body, n.link, s.business_name
   FROM upd
   JOIN public.notifications n ON n.id = upd.notification_id
   JOIN auth.users u ON u.id = n.user_id
   LEFT JOIN public.profiles p ON p.id = n.user_id
-  LEFT JOIN public.societies s ON s.id = n.society_id;
+  CROSS JOIN public.app_settings s;
 END $$;
 REVOKE ALL ON FUNCTION public.tt_claim_email_batch(integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.tt_claim_email_batch(integer) TO service_role;
@@ -72,73 +68,66 @@ BEGIN
     provider = p_provider, provider_message_id = p_message_id, error = left(p_error, 500), updated_at = now()
   WHERE d.id = p_id;
 END $$;
-REVOKE ALL ON FUNCTION public.tt_finish_delivery(uuid, public.delivery_status, text, text, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.tt_finish_delivery(uuid, public.delivery_status, text, text, text) TO service_role;
 
--- Delivery counts for a society over the last p_days (shown in Settings).
-CREATE OR REPLACE FUNCTION public.email_delivery_stats(p_society_id uuid, p_days integer DEFAULT 7)
+CREATE OR REPLACE FUNCTION public.email_delivery_stats(p_days integer DEFAULT 7)
 RETURNS TABLE (status public.delivery_status, total bigint, last_error text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  IF NOT (public.has_permission(p_society_id, 'society.manage') OR public.is_platform_admin()) THEN
-    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
-  END IF;
+  IF NOT public.has_permission('settings.manage') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
   RETURN QUERY
     SELECT d.status, count(*),
       (array_agg(d.error ORDER BY d.updated_at DESC) FILTER (WHERE d.error IS NOT NULL AND d.status IN ('failed', 'queued')))[1]
-    FROM public.notification_delivery_logs d JOIN public.notifications n ON n.id = d.notification_id
-    WHERE n.society_id = p_society_id AND d.channel = 'email' AND d.created_at > now() - make_interval(days => greatest(1, least(p_days, 90)))
+    FROM public.notification_delivery_logs d
+    WHERE d.channel = 'email' AND d.created_at > now() - make_interval(days => greatest(1, least(p_days, 90)))
     GROUP BY d.status;
 END $$;
-REVOKE ALL ON FUNCTION public.email_delivery_stats(uuid, integer) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.email_delivery_stats(uuid, integer) TO authenticated;
+REVOKE ALL ON FUNCTION public.email_delivery_stats(integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.email_delivery_stats(integer) TO authenticated;
 
 -- ---------------------------------------------------------------------------
--- Reports
+-- Reports: one round trip for the reports page. Dates are local to the
+-- business timezone. Money appears only for callers with payments.view.
 -- ---------------------------------------------------------------------------
--- One round trip for the reports page. Dates are local to the society.
--- Money figures are included only for callers with payments.view.
-CREATE OR REPLACE FUNCTION public.report_summary(p_society_id uuid, p_from date, p_to date)
+CREATE OR REPLACE FUNCTION public.report_summary(p_from date, p_to date)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE
-  v_tz text;
-  v_start timestamptz;
-  v_end timestamptz;
-  v_money boolean := public.has_permission(p_society_id, 'payments.view');
+  v_tz text := public.tt_tz();
+  v_start timestamptz; v_end timestamptz;
+  v_money boolean := public.has_permission('payments.view');
   r jsonb;
 BEGIN
-  IF NOT public.has_permission(p_society_id, 'reports.view') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
+  IF NOT public.has_permission('reports.view') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
   IF p_from IS NULL OR p_to IS NULL OR p_to < p_from OR p_to - p_from > 366 THEN
     RAISE EXCEPTION 'Choose a date range of up to one year.' USING ERRCODE = 'P0001';
   END IF;
-  SELECT timezone INTO v_tz FROM public.societies WHERE id = p_society_id;
   v_start := p_from::timestamp AT TIME ZONE v_tz;
   v_end := (p_to + 1)::timestamp AT TIME ZONE v_tz;
 
-  WITH created AS (
-    SELECT * FROM public.bookings WHERE society_id = p_society_id AND created_at >= v_start AND created_at < v_end
-  ), done AS (
-    SELECT * FROM public.bookings WHERE society_id = p_society_id AND completed_at >= v_start AND completed_at < v_end
-  ), days AS (
-    SELECT d::date AS day FROM generate_series(p_from, p_to, interval '1 day') d
-  ), rv AS (
-    SELECT * FROM public.reviews WHERE society_id = p_society_id AND created_at >= v_start AND created_at < v_end
-  ), tx AS (
-    SELECT * FROM public.payment_transactions WHERE society_id = p_society_id AND status = 'succeeded' AND paid_at >= v_start AND paid_at < v_end
-  )
+  WITH created AS (SELECT * FROM public.bookings WHERE created_at >= v_start AND created_at < v_end),
+  done AS (SELECT * FROM public.bookings WHERE completed_at >= v_start AND completed_at < v_end),
+  days AS (SELECT d::date AS day FROM generate_series(p_from, p_to, interval '1 day') d),
+  rv AS (SELECT * FROM public.reviews WHERE created_at >= v_start AND created_at < v_end),
+  tx AS (SELECT * FROM public.payment_transactions WHERE status = 'succeeded' AND paid_at >= v_start AND paid_at < v_end),
+  claimed AS (SELECT * FROM created WHERE claimed_at IS NOT NULL AND assigned_by IS NULL)
   SELECT jsonb_build_object(
     'range', jsonb_build_object('from', p_from, 'to', p_to, 'timezone', v_tz),
     'totals', jsonb_build_object(
       'created', (SELECT count(*) FROM created),
       'completed', (SELECT count(*) FROM done),
-      'cancelled', (SELECT count(*) FROM public.bookings WHERE society_id = p_society_id AND cancelled_at >= v_start AND cancelled_at < v_end),
+      'cancelled', (SELECT count(*) FROM public.bookings WHERE cancelled_at >= v_start AND cancelled_at < v_end),
       'emergency', (SELECT count(*) FROM created WHERE priority = 'emergency'),
-      'open_now', (SELECT count(*) FROM public.bookings WHERE society_id = p_society_id AND status NOT IN ('closed', 'cancelled')),
+      'open_now', (SELECT count(*) FROM public.bookings WHERE status NOT IN ('closed', 'cancelled')),
+      'unclaimed_now', (SELECT count(*) FROM public.bookings WHERE status = 'open'),
+      'claimed_by_pros', (SELECT count(*) FROM claimed),
+      'assigned_by_staff', (SELECT count(*) FROM created WHERE assigned_by IS NOT NULL),
+      'median_minutes_to_claim', (SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM claimed_at - created_at)) / 60.0)::numeric, 1) FROM claimed),
       'avg_hours_to_complete', (SELECT round(avg(extract(epoch FROM completed_at - created_at)) / 3600.0, 1) FROM done),
       'avg_rating', (SELECT round(avg(rating), 2) FROM rv),
       'ratings', (SELECT count(*) FROM rv),
-      'complaints_opened', (SELECT count(*) FROM public.complaints WHERE society_id = p_society_id AND created_at >= v_start AND created_at < v_end),
-      'complaints_resolved', (SELECT count(*) FROM public.complaints WHERE society_id = p_society_id AND resolved_at >= v_start AND resolved_at < v_end)
+      'complaints_opened', (SELECT count(*) FROM public.complaints WHERE created_at >= v_start AND created_at < v_end),
+      'complaints_resolved', (SELECT count(*) FROM public.complaints WHERE resolved_at >= v_start AND resolved_at < v_end),
+      'pros_approved', (SELECT count(*) FROM public.pros WHERE status = 'approved'),
+      'pros_pending', (SELECT count(*) FROM public.pros WHERE status = 'pending')
     ),
     'per_day', (SELECT coalesce(jsonb_agg(jsonb_build_object(
         'day', days.day,
@@ -151,25 +140,28 @@ BEGIN
         FROM created c JOIN public.service_categories sc ON sc.id = c.category_id GROUP BY sc.name) x),
     'by_status', (SELECT coalesce(jsonb_agg(x ORDER BY x.total DESC), '[]'::jsonb) FROM (
         SELECT status, count(*) AS total FROM created GROUP BY status) x),
-    'technicians', (SELECT coalesce(jsonb_agg(x ORDER BY x.completed DESC, x.name), '[]'::jsonb) FROM (
-        SELECT t.id, t.full_name AS name, t.is_active AS active,
-          (SELECT count(*) FROM public.booking_assignments a WHERE a.technician_id = t.id AND a.created_at >= v_start AND a.created_at < v_end AND a.status <> 'cancelled') AS assigned,
-          (SELECT count(*) FROM public.booking_assignments a WHERE a.technician_id = t.id AND a.created_at >= v_start AND a.created_at < v_end AND a.status = 'rejected') AS declined,
-          (SELECT count(*) FROM done d WHERE d.technician_id = t.id) AS completed,
-          (SELECT round(avg(extract(epoch FROM d.completed_at - d.created_at)) / 3600.0, 1) FROM done d WHERE d.technician_id = t.id) AS avg_hours,
-          (SELECT round(avg(rating), 2) FROM rv WHERE rv.technician_id = t.id) AS avg_rating,
-          (SELECT count(*) FROM rv WHERE rv.technician_id = t.id) AS ratings,
-          (SELECT count(*) FROM public.complaints c WHERE c.technician_id = t.id AND c.created_at >= v_start AND c.created_at < v_end) AS complaints
-        FROM public.technicians t WHERE t.society_id = p_society_id AND t.deleted_at IS NULL) x
-        WHERE x.active OR x.assigned > 0 OR x.completed > 0),
+    'by_area', (SELECT coalesce(jsonb_agg(x ORDER BY x.created DESC), '[]'::jsonb) FROM (
+        SELECT c.pincode, max(c.address->>'area') AS area, count(*) AS created FROM created c GROUP BY c.pincode ORDER BY 3 DESC LIMIT 15) x),
+    'pros', (SELECT coalesce(jsonb_agg(x ORDER BY x.completed DESC, x.name), '[]'::jsonb) FROM (
+        SELECT p.id, p.full_name AS name, p.status,
+          (SELECT count(*) FROM created c WHERE c.pro_id = p.id AND c.assigned_by IS NULL AND c.claimed_at IS NOT NULL) AS claimed,
+          (SELECT count(*) FROM public.booking_pro_exclusions x JOIN public.bookings b ON b.id = x.booking_id
+             WHERE x.pro_id = p.id AND x.reason LIKE 'released:%' AND x.created_at >= v_start AND x.created_at < v_end) AS released,
+          (SELECT count(*) FROM done d WHERE d.pro_id = p.id) AS completed,
+          (SELECT round(avg(extract(epoch FROM d.completed_at - d.created_at)) / 3600.0, 1) FROM done d WHERE d.pro_id = p.id) AS avg_hours,
+          (SELECT round(avg(rating), 2) FROM rv WHERE rv.pro_id = p.id) AS avg_rating,
+          (SELECT count(*) FROM rv WHERE rv.pro_id = p.id) AS ratings,
+          (SELECT count(*) FROM public.complaints c WHERE c.pro_id = p.id AND c.created_at >= v_start AND c.created_at < v_end) AS complaints
+        FROM public.pros p WHERE p.status IN ('approved', 'suspended')) x),
     'money', CASE WHEN v_money THEN jsonb_build_object(
       'collected', (SELECT coalesce(sum(amount), 0) FROM tx),
-      'refunded', (SELECT coalesce(sum(amount), 0) FROM public.refunds WHERE society_id = p_society_id AND status = 'processed' AND processed_at >= v_start AND processed_at < v_end),
-      'outstanding', (SELECT coalesce(sum(amount_payable - amount_paid), 0) FROM public.payments WHERE society_id = p_society_id AND status IN ('pending', 'partially_paid')),
+      'collected_by_pros', (SELECT coalesce(sum(amount), 0) FROM tx WHERE recorded_by_pro),
+      'refunded', (SELECT coalesce(sum(amount), 0) FROM public.refunds WHERE processed_at >= v_start AND processed_at < v_end),
+      'outstanding', (SELECT coalesce(sum(amount_payable - amount_paid), 0) FROM public.payments WHERE status IN ('pending', 'partially_paid')),
       'by_method', (SELECT coalesce(jsonb_agg(x ORDER BY x.amount DESC), '[]'::jsonb) FROM (SELECT method, sum(amount) AS amount, count(*) AS count FROM tx GROUP BY method) x)
     ) END
   ) INTO r;
   RETURN r;
 END $$;
-REVOKE ALL ON FUNCTION public.report_summary(uuid, date, date) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.report_summary(uuid, date, date) TO authenticated;
+REVOKE ALL ON FUNCTION public.report_summary(date, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.report_summary(date, date) TO authenticated;

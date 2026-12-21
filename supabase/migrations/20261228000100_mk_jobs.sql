@@ -1,64 +1,63 @@
 -- =============================================================================
--- Tap & Toggle v2 — 3/5 Bookings, assignments, estimates, payments, reviews,
--- complaints, notifications.
---
--- Bookings are never written directly by clients: all inserts and status
--- changes go through SECURITY DEFINER RPCs (migration 5) that validate the
--- transition and record history. RLS on these tables is SELECT-only for
--- authenticated users.
+-- Tap & Toggle marketplace — 2/6 Jobs, money, quality, notifications.
+-- Clients never write these tables directly: every change goes through the
+-- SECURITY DEFINER functions in the RPC migrations.
 -- =============================================================================
 
 DO $$ BEGIN
   CREATE TYPE public.booking_priority AS ENUM ('normal', 'urgent', 'emergency');
   CREATE TYPE public.booking_status AS ENUM (
-    'submitted',          -- resident raised it
-    'received',           -- office acknowledged
-    'assigned',           -- technician assigned, awaiting acceptance
-    'confirmed',          -- technician accepted; appointment confirmed
-    'on_the_way',
+    'open',               -- posted; waiting for a Pro to claim it
+    'assigned',           -- a Pro claimed it (or staff assigned one)
+    'on_the_way',         -- Pro travelling; live location shared
     'arrived',
     'in_progress',
-    'awaiting_approval',  -- estimate submitted, resident must decide
-    'work_completed',     -- technician done; awaiting resident confirmation
+    'awaiting_approval',  -- estimate sent; customer must decide
+    'work_completed',     -- Pro done; customer confirms
     'closed',
     'cancelled'
   );
-  CREATE TYPE public.booking_source AS ENUM ('resident', 'helpdesk', 'admin');
-  CREATE TYPE public.assignment_status AS ENUM ('pending', 'accepted', 'rejected', 'cancelled', 'completed');
-  CREATE TYPE public.attachment_kind AS ENUM ('issue', 'before', 'after', 'estimate', 'review', 'complaint');
+  CREATE TYPE public.booking_source AS ENUM ('customer', 'staff');
+  CREATE TYPE public.attachment_kind AS ENUM ('issue', 'before', 'after', 'estimate', 'complaint');
   CREATE TYPE public.estimate_status AS ENUM ('pending', 'approved', 'rejected', 'superseded');
   CREATE TYPE public.estimate_item_kind AS ENUM ('labour', 'material', 'additional');
-  CREATE TYPE public.payment_status AS ENUM ('pending', 'paid', 'partially_paid', 'failed', 'refunded');
+  CREATE TYPE public.payment_status AS ENUM ('pending', 'paid', 'partially_paid', 'refunded');
   CREATE TYPE public.payment_method AS ENUM ('cash', 'upi', 'bank_transfer', 'card', 'gateway', 'other');
-  CREATE TYPE public.transaction_status AS ENUM ('succeeded', 'failed', 'voided');
-  CREATE TYPE public.refund_status AS ENUM ('requested', 'processed', 'rejected');
+  CREATE TYPE public.transaction_status AS ENUM ('succeeded', 'voided');
   CREATE TYPE public.complaint_status AS ENUM ('open', 'in_review', 'escalated', 'resolved', 'rejected');
   CREATE TYPE public.notification_channel AS ENUM ('in_app', 'email', 'whatsapp', 'push');
   CREATE TYPE public.delivery_status AS ENUM ('queued', 'sent', 'failed', 'skipped', 'pending_integration');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- ---------------------------------------------------------------------------
--- Bookings
+-- Bookings (jobs)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.bookings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   reference text NOT NULL UNIQUE,
-  apartment_id uuid NOT NULL REFERENCES public.apartments(id),
-  resident_member_id uuid NOT NULL REFERENCES public.society_members(id), -- whom the job is for
-  source public.booking_source NOT NULL DEFAULT 'resident',
+  customer_id uuid NOT NULL REFERENCES public.profiles(id),
+  address_id uuid NOT NULL REFERENCES public.addresses(id),
+  -- Snapshot so later address edits never change where a job happened.
+  address jsonb NOT NULL,
+  pincode text NOT NULL CHECK (pincode ~ '^[1-9][0-9]{5}$'),
+  lat numeric(9,6),
+  lng numeric(9,6),
+  source public.booking_source NOT NULL DEFAULT 'customer',
   category_id uuid NOT NULL REFERENCES public.service_categories(id),
   subcategory_id uuid REFERENCES public.service_subcategories(id),
-  item_id uuid REFERENCES public.service_items(id),
   description text NOT NULL CHECK (length(trim(description)) BETWEEN 5 AND 2000),
   priority public.booking_priority NOT NULL DEFAULT 'normal',
-  status public.booking_status NOT NULL DEFAULT 'submitted',
-  preferred_start timestamptz,
-  preferred_end timestamptz,
-  scheduled_start timestamptz,
-  scheduled_end timestamptz,
-  technician_id uuid REFERENCES public.technicians(id), -- current assignee (denormalised)
-  pricing_type public.pricing_type NOT NULL DEFAULT 'quotation', -- snapshot at booking time
+  status public.booking_status NOT NULL DEFAULT 'open',
+  preferred_start timestamptz NOT NULL,
+  preferred_end timestamptz NOT NULL,
+  slot tstzrange GENERATED ALWAYS AS (tstzrange(preferred_start, preferred_end, '[)')) STORED,
+  pro_id uuid REFERENCES public.pros(id),
+  claimed_at timestamptz,
+  assigned_by uuid,            -- staff user when assigned by hand; NULL when the Pro claimed it
+  offered_pro_id uuid REFERENCES public.pros(id),
+  offer_expires_at timestamptz,
+  unclaimed_alerted_at timestamptz,
+  pricing_type public.pricing_type NOT NULL DEFAULT 'quotation',
   base_amount numeric(12,2) NOT NULL DEFAULT 0 CHECK (base_amount >= 0),
   revisit_of uuid REFERENCES public.bookings(id),
   cancel_reason text,
@@ -69,58 +68,40 @@ CREATE TABLE IF NOT EXISTS public.bookings (
   updated_at timestamptz NOT NULL DEFAULT now(),
   created_by uuid,
   updated_by uuid,
-  CHECK (preferred_end IS NULL OR preferred_end > preferred_start),
-  CHECK (scheduled_end IS NULL OR scheduled_end > scheduled_start),
+  CHECK (preferred_end > preferred_start),
+  CHECK ((lat IS NULL) = (lng IS NULL)),
   CHECK (status <> 'cancelled' OR cancelled_at IS NOT NULL),
   CHECK (status <> 'closed' OR closed_at IS NOT NULL),
-  CHECK (status NOT IN ('assigned','confirmed','on_the_way','arrived','in_progress','awaiting_approval','work_completed')
-         OR technician_id IS NOT NULL)
+  CHECK (status IN ('open', 'cancelled', 'closed') OR pro_id IS NOT NULL),
+  CHECK (status <> 'open' OR pro_id IS NULL),
+  CHECK ((offered_pro_id IS NULL) = (offer_expires_at IS NULL)),
+  -- A Pro cannot hold two live jobs whose visit windows overlap.
+  CONSTRAINT ex_bookings_pro_overlap EXCLUDE USING gist (pro_id WITH =, slot WITH &&)
+    WHERE (pro_id IS NOT NULL AND status IN ('assigned', 'on_the_way', 'arrived', 'in_progress', 'awaiting_approval'))
 );
-CREATE INDEX IF NOT EXISTS idx_bookings_society_status ON public.bookings(society_id, status);
-CREATE INDEX IF NOT EXISTS idx_bookings_society_created ON public.bookings(society_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_bookings_apartment ON public.bookings(apartment_id);
-CREATE INDEX IF NOT EXISTS idx_bookings_resident ON public.bookings(resident_member_id);
-CREATE INDEX IF NOT EXISTS idx_bookings_technician ON public.bookings(technician_id) WHERE technician_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_bookings_scheduled ON public.bookings(society_id, scheduled_start) WHERE scheduled_start IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_bookings_customer ON public.bookings(customer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_bookings_pro ON public.bookings(pro_id, preferred_start);
+CREATE INDEX IF NOT EXISTS idx_bookings_open ON public.bookings(created_at) WHERE status = 'open';
+CREATE INDEX IF NOT EXISTS idx_bookings_status ON public.bookings(status, preferred_start);
+CREATE INDEX IF NOT EXISTS idx_bookings_created ON public.bookings(created_at);
 
-CREATE TABLE IF NOT EXISTS public.booking_assignments (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
+-- Pros who released or were removed from a job do not see it in their pool again.
+CREATE TABLE IF NOT EXISTS public.booking_pro_exclusions (
   booking_id uuid NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
-  technician_id uuid NOT NULL REFERENCES public.technicians(id),
-  status public.assignment_status NOT NULL DEFAULT 'pending',
-  slot tstzrange NOT NULL,
-  instructions text,
-  assigned_by uuid,
-  responded_at timestamptz,
-  rejection_reason text,
+  pro_id uuid NOT NULL REFERENCES public.pros(id) ON DELETE CASCADE,
+  reason text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  created_by uuid,
-  updated_by uuid,
-  CHECK (NOT isempty(slot)),
-  CHECK (status <> 'rejected' OR length(trim(coalesce(rejection_reason, ''))) >= 3),
-  -- A technician cannot hold two live assignments that overlap in time.
-  CONSTRAINT ex_booking_assignments_no_overlap EXCLUDE USING gist (
-    technician_id WITH =, slot WITH &&
-  ) WHERE (status IN ('pending', 'accepted'))
+  PRIMARY KEY (booking_id, pro_id)
 );
-CREATE INDEX IF NOT EXISTS idx_booking_assignments_booking ON public.booking_assignments(booking_id);
-CREATE INDEX IF NOT EXISTS idx_booking_assignments_technician ON public.booking_assignments(technician_id, status);
-CREATE INDEX IF NOT EXISTS idx_booking_assignments_society ON public.booking_assignments(society_id);
--- Only one live assignment per booking.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_booking_assignments_live ON public.booking_assignments(booking_id)
-  WHERE status IN ('pending', 'accepted');
 
 CREATE TABLE IF NOT EXISTS public.booking_status_history (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   booking_id uuid NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
   from_status public.booking_status,
   to_status public.booking_status NOT NULL,
-  event text NOT NULL, -- e.g. 'status_change', 'assigned', 'estimate_submitted', 'rescheduled'
+  event text NOT NULL,
   note text,
-  resident_visible boolean NOT NULL DEFAULT true,
+  customer_visible boolean NOT NULL DEFAULT true,
   actor_id uuid,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -131,33 +112,42 @@ CREATE TRIGGER trg_booking_status_history_append_only BEFORE UPDATE OR DELETE ON
 
 CREATE TABLE IF NOT EXISTS public.booking_attachments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   booking_id uuid NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
   kind public.attachment_kind NOT NULL,
   storage_path text NOT NULL UNIQUE,
   mime_type text NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'image/heic')),
   size_bytes integer NOT NULL CHECK (size_bytes BETWEEN 1 AND 8388608),
   uploaded_by uuid NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  deleted_at timestamptz
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_booking_attachments_booking ON public.booking_attachments(booking_id);
 
 CREATE TABLE IF NOT EXISTS public.booking_internal_notes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   booking_id uuid NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
   body text NOT NULL CHECK (length(trim(body)) BETWEEN 1 AND 2000),
   created_at timestamptz NOT NULL DEFAULT now(),
   created_by uuid
 );
-CREATE INDEX IF NOT EXISTS idx_booking_internal_notes_booking ON public.booking_internal_notes(booking_id);
 
+-- Latest position of the Pro for a job while they are on the way. One row per
+-- booking; deleted as soon as the job leaves "on the way".
+CREATE TABLE IF NOT EXISTS public.pro_locations (
+  booking_id uuid PRIMARY KEY REFERENCES public.bookings(id) ON DELETE CASCADE,
+  pro_id uuid NOT NULL REFERENCES public.pros(id) ON DELETE CASCADE,
+  lat numeric(9,6) NOT NULL CHECK (lat BETWEEN -90 AND 90),
+  lng numeric(9,6) NOT NULL CHECK (lng BETWEEN -180 AND 180),
+  accuracy_m integer CHECK (accuracy_m IS NULL OR accuracy_m BETWEEN 0 AND 100000),
+  recorded_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------------
+-- Estimates
+-- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.booking_estimates (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   booking_id uuid NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
-  technician_id uuid REFERENCES public.technicians(id),
+  pro_id uuid REFERENCES public.pros(id),
   version integer NOT NULL DEFAULT 1,
   labour_amount numeric(12,2) NOT NULL DEFAULT 0 CHECK (labour_amount >= 0),
   material_amount numeric(12,2) NOT NULL DEFAULT 0 CHECK (material_amount >= 0),
@@ -170,12 +160,10 @@ CREATE TABLE IF NOT EXISTS public.booking_estimates (
   created_by uuid,
   UNIQUE (booking_id, version)
 );
-CREATE INDEX IF NOT EXISTS idx_booking_estimates_booking ON public.booking_estimates(booking_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_booking_estimates_pending ON public.booking_estimates(booking_id) WHERE status = 'pending';
 
 CREATE TABLE IF NOT EXISTS public.estimate_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   estimate_id uuid NOT NULL REFERENCES public.booking_estimates(id) ON DELETE CASCADE,
   kind public.estimate_item_kind NOT NULL,
   description text NOT NULL,
@@ -187,109 +175,93 @@ CREATE INDEX IF NOT EXISTS idx_estimate_items_estimate ON public.estimate_items(
 
 CREATE TABLE IF NOT EXISTS public.estimate_approvals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   estimate_id uuid NOT NULL REFERENCES public.booking_estimates(id) ON DELETE CASCADE,
   decision public.estimate_status NOT NULL CHECK (decision IN ('approved', 'rejected')),
   note text,
   decided_by uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS idx_estimate_approvals_estimate ON public.estimate_approvals(estimate_id);
 
 -- ---------------------------------------------------------------------------
--- Payments: one ledger row per booking, many transactions against it.
--- amount_paid is maintained from succeeded transactions minus processed refunds.
+-- Payments (recorded by hand; no online gateway yet)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.payments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   booking_id uuid NOT NULL UNIQUE REFERENCES public.bookings(id) ON DELETE CASCADE,
   amount_payable numeric(12,2) NOT NULL DEFAULT 0 CHECK (amount_payable >= 0),
   amount_paid numeric(12,2) NOT NULL DEFAULT 0 CHECK (amount_paid >= 0),
   amount_refunded numeric(12,2) NOT NULL DEFAULT 0 CHECK (amount_refunded >= 0),
+  payable_overridden boolean NOT NULL DEFAULT false,
   status public.payment_status NOT NULL DEFAULT 'pending',
   notes text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   created_by uuid,
   updated_by uuid,
-  -- amount_paid is net of processed refunds.
   CHECK (amount_paid <= amount_payable),
   CHECK (status <> 'paid' OR amount_paid = amount_payable),
   CHECK (status <> 'partially_paid' OR (amount_paid > 0 AND amount_paid < amount_payable)),
   CHECK (status <> 'refunded' OR amount_refunded > 0)
 );
-CREATE INDEX IF NOT EXISTS idx_payments_society_status ON public.payments(society_id, status);
 
 CREATE TABLE IF NOT EXISTS public.payment_transactions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   payment_id uuid NOT NULL REFERENCES public.payments(id) ON DELETE CASCADE,
   amount numeric(12,2) NOT NULL CHECK (amount > 0),
   method public.payment_method NOT NULL,
   status public.transaction_status NOT NULL DEFAULT 'succeeded',
-  reference text, -- UPI ref / bank UTR / gateway payment id
-  gateway text,
-  gateway_order_id text,
+  reference text,
   gateway_signature_verified boolean NOT NULL DEFAULT false,
   paid_at timestamptz NOT NULL DEFAULT now(),
   notes text,
   recorded_by uuid,
+  recorded_by_pro boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
-  -- Online gateway transactions may only be 'succeeded' once the signature is verified.
   CHECK (method <> 'gateway' OR status <> 'succeeded' OR gateway_signature_verified)
 );
-CREATE INDEX IF NOT EXISTS idx_payment_transactions_payment ON public.payment_transactions(payment_id);
+CREATE INDEX IF NOT EXISTS idx_payment_transactions_paid ON public.payment_transactions(paid_at);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_transactions_reference
-  ON public.payment_transactions(society_id, method, reference) WHERE reference IS NOT NULL AND status = 'succeeded';
+  ON public.payment_transactions(method, reference) WHERE reference IS NOT NULL AND status = 'succeeded';
 
 CREATE TABLE IF NOT EXISTS public.payment_receipts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   payment_id uuid NOT NULL REFERENCES public.payments(id) ON DELETE CASCADE,
   transaction_id uuid UNIQUE REFERENCES public.payment_transactions(id) ON DELETE CASCADE,
-  receipt_number text NOT NULL,
-  issued_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (society_id, receipt_number)
+  receipt_number text NOT NULL UNIQUE,
+  issued_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS public.refunds (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   payment_id uuid NOT NULL REFERENCES public.payments(id) ON DELETE CASCADE,
   amount numeric(12,2) NOT NULL CHECK (amount > 0),
   reason text NOT NULL,
-  status public.refund_status NOT NULL DEFAULT 'requested',
   reference text,
-  processed_at timestamptz,
+  processed_at timestamptz NOT NULL DEFAULT now(),
   created_at timestamptz NOT NULL DEFAULT now(),
   created_by uuid
 );
-CREATE INDEX IF NOT EXISTS idx_refunds_payment ON public.refunds(payment_id);
 
 -- ---------------------------------------------------------------------------
--- Customer experience
+-- Reviews & complaints
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   booking_id uuid NOT NULL UNIQUE REFERENCES public.bookings(id) ON DELETE CASCADE,
-  technician_id uuid REFERENCES public.technicians(id),
+  pro_id uuid REFERENCES public.pros(id),
   rating smallint NOT NULL CHECK (rating BETWEEN 1 AND 5),
   comment text CHECK (comment IS NULL OR length(comment) <= 1000),
   created_at timestamptz NOT NULL DEFAULT now(),
   created_by uuid
 );
-CREATE INDEX IF NOT EXISTS idx_reviews_society ON public.reviews(society_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_reviews_technician ON public.reviews(technician_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_pro ON public.reviews(pro_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.complaints (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   reference text NOT NULL UNIQUE,
   booking_id uuid REFERENCES public.bookings(id) ON DELETE SET NULL,
-  raised_by_member_id uuid NOT NULL REFERENCES public.society_members(id),
-  technician_id uuid REFERENCES public.technicians(id),
+  customer_id uuid NOT NULL REFERENCES public.profiles(id),
+  pro_id uuid REFERENCES public.pros(id),
   category_id uuid REFERENCES public.service_categories(id),
   subject text NOT NULL CHECK (length(trim(subject)) BETWEEN 3 AND 160),
   description text NOT NULL CHECK (length(trim(description)) BETWEEN 5 AND 2000),
@@ -304,22 +276,19 @@ CREATE TABLE IF NOT EXISTS public.complaints (
   updated_by uuid,
   CHECK (status NOT IN ('resolved', 'rejected') OR resolution IS NOT NULL)
 );
-CREATE INDEX IF NOT EXISTS idx_complaints_society_status ON public.complaints(society_id, status);
-CREATE INDEX IF NOT EXISTS idx_complaints_booking ON public.complaints(booking_id);
-CREATE INDEX IF NOT EXISTS idx_complaints_technician ON public.complaints(technician_id);
+CREATE INDEX IF NOT EXISTS idx_complaints_customer ON public.complaints(customer_id);
+CREATE INDEX IF NOT EXISTS idx_complaints_status ON public.complaints(status, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.complaint_history (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  society_id uuid NOT NULL REFERENCES public.societies(id) ON DELETE CASCADE,
   complaint_id uuid NOT NULL REFERENCES public.complaints(id) ON DELETE CASCADE,
   from_status public.complaint_status,
   to_status public.complaint_status NOT NULL,
   note text,
-  resident_visible boolean NOT NULL DEFAULT true,
+  customer_visible boolean NOT NULL DEFAULT true,
   actor_id uuid,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS idx_complaint_history_complaint ON public.complaint_history(complaint_id, created_at);
 DROP TRIGGER IF EXISTS trg_complaint_history_append_only ON public.complaint_history;
 CREATE TRIGGER trg_complaint_history_append_only BEFORE UPDATE OR DELETE ON public.complaint_history
   FOR EACH ROW EXECUTE FUNCTION public.tt_prevent_mutation();
@@ -329,7 +298,6 @@ CREATE TRIGGER trg_complaint_history_append_only BEFORE UPDATE OR DELETE ON publ
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  society_id uuid REFERENCES public.societies(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   event text NOT NULL,
   title text NOT NULL,
@@ -342,8 +310,8 @@ CREATE TABLE IF NOT EXISTS public.notifications (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (user_id, dedupe_key)
 );
-CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON public.notifications(user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON public.notifications(user_id) WHERE read_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON public.notifications(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_unread ON public.notifications(user_id) WHERE read_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS public.notification_preferences (
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -371,41 +339,6 @@ CREATE TABLE IF NOT EXISTS public.notification_delivery_logs (
 CREATE INDEX IF NOT EXISTS idx_notification_delivery_logs_queue ON public.notification_delivery_logs(status, next_attempt_at)
   WHERE status = 'queued';
 
--- Same-society guards
-CREATE OR REPLACE FUNCTION public.tt_assert_same_society_ops()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_ok boolean := true;
-BEGIN
-  IF TG_TABLE_NAME = 'bookings' THEN
-    v_ok := (SELECT society_id = NEW.society_id FROM public.apartments WHERE id = NEW.apartment_id)
-        AND (SELECT society_id = NEW.society_id FROM public.society_members WHERE id = NEW.resident_member_id)
-        AND (SELECT society_id = NEW.society_id FROM public.service_categories WHERE id = NEW.category_id)
-        AND coalesce((SELECT society_id = NEW.society_id AND category_id = NEW.category_id FROM public.service_subcategories WHERE id = NEW.subcategory_id), true)
-        AND coalesce((SELECT society_id = NEW.society_id FROM public.technicians WHERE id = NEW.technician_id), true);
-  ELSIF TG_TABLE_NAME IN ('booking_assignments', 'booking_attachments', 'booking_internal_notes', 'booking_estimates',
-                          'booking_status_history', 'payments', 'reviews') THEN
-    v_ok := (SELECT society_id = NEW.society_id FROM public.bookings WHERE id = NEW.booking_id);
-  ELSIF TG_TABLE_NAME = 'complaints' THEN
-    v_ok := (SELECT society_id = NEW.society_id FROM public.society_members WHERE id = NEW.raised_by_member_id)
-        AND coalesce((SELECT society_id = NEW.society_id FROM public.bookings WHERE id = NEW.booking_id), true);
-  END IF;
-  IF NOT coalesce(v_ok, false) THEN
-    RAISE EXCEPTION 'cross-society reference rejected on %', TG_TABLE_NAME USING ERRCODE = '23514';
-  END IF;
-  RETURN NEW;
-END $$;
-
-DO $$
-DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['bookings','booking_assignments','booking_attachments','booking_internal_notes',
-                           'booking_estimates','booking_status_history','payments','reviews','complaints']
-  LOOP
-    EXECUTE format('DROP TRIGGER IF EXISTS trg_same_society ON public.%I', t);
-    EXECUTE format('CREATE TRIGGER trg_same_society BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.tt_assert_same_society_ops()', t);
-  END LOOP;
-END $$;
-
-SELECT count(public.tt_add_audit_columns_triggers(t::regclass)) AS triggers_added FROM unnest(ARRAY[
-  'public.bookings', 'public.booking_assignments', 'public.payments', 'public.complaints'
+SELECT count(public.tt_add_audit_columns_triggers(t::regclass)) FROM unnest(ARRAY[
+  'public.bookings', 'public.payments', 'public.complaints'
 ]) AS t;

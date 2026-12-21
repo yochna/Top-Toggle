@@ -6,7 +6,7 @@ import { sendWithResend } from "./resend";
 
 export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY && process.env.NOTIFICATIONS_FROM_EMAIL);
 
-type Claimed = { delivery_id: string; attempts: number; to_email: string | null; to_name: string | null; title: string; body: string; link: string | null; society_name: string | null };
+type Claimed = { delivery_id: string; attempts: number; to_email: string | null; to_name: string | null; title: string; body: string; link: string | null; business_name: string | null };
 
 /**
  * Sends queued notification emails. Without Resend configured, claimed rows
@@ -35,7 +35,7 @@ export async function processEmailQueue({ limit = 50, budgetMs = 20_000 } = {}) 
       // Out of time: leave it for the next run (its lease expires in 10 minutes).
       continue;
     } else {
-      const mail = renderNotificationEmail({ title: r.title, body: r.body, link: r.link, societyName: r.society_name, toName: r.to_name }, publicEnv.appUrl());
+      const mail = renderNotificationEmail({ title: r.title, body: r.body, link: r.link, businessName: r.business_name, toName: r.to_name }, publicEnv.appUrl());
       const res = await sendWithResend({ apiKey, from, to: r.to_email, ...mail, idempotencyKey: r.delivery_id });
       if (res.ok) { status = "sent"; messageId = res.id; }
       else { status = "failed"; err = res.error; }
