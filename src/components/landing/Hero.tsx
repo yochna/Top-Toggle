@@ -21,7 +21,7 @@ export function Hero() {
               <span className="flex items-center justify-center w-6 h-6 rounded-full bg-brand-teal-100 text-brand-teal-700">
                 <MapPin className="w-3.5 h-3.5" />
               </span>
-              <span>Serving NIBM, Nyati, Sus &amp; Phase 1?2, Pune</span>
+              <span>Serving NIBM, Nyati, Sus &amp; Phase 1–2, Pune</span>
             </div>
 
             <div className="space-y-5">

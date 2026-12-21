@@ -19,7 +19,7 @@ const displayFont = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: `${SITE_CONFIG.name} — ${SITE_CONFIG.tagline}`,
+  title: `${SITE_CONFIG.name} - ${SITE_CONFIG.tagline}`,
   description: SITE_CONFIG.description,
 };
 
