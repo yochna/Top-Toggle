@@ -21,3 +21,8 @@ export function initials(name: string | null | undefined) {
     .map((p) => p[0]!.toUpperCase())
     .join("");
 }
+
+/** YYYY-MM-DD for "today" in a society's timezone (server clocks run in UTC). */
+export function todayIn(timeZone = "Asia/Kolkata", date = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}

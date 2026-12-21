@@ -117,6 +117,66 @@ try {
   await page.getByRole("cell", { name: /^Early Bird/ }).first().waitFor();
   assert(true, "former residents tab lists them");
 
+  console.log("Vendors & technicians");
+  await page.goto("/admin/vendors");
+  await page.getByRole("button", { name: "Add vendor" }).first().click();
+  await page.fill("#v-name", "Spark Services");
+  await page.fill("#v-gst", "27abcde1234f1z");
+  await page.locator("[role=dialog] button[type=submit]").click();
+  await page.getByText("GSTIN is 15 characters").waitFor();
+  assert(true, "invalid GSTIN rejected");
+  await page.fill("#v-gst", "27abcde1234f1z5");
+  await page.locator("[role=dialog] button[type=submit]").click();
+  await toast("Spark Services added");
+
+  await page.goto("/admin/technicians");
+  await page.getByRole("button", { name: "Add technician" }).first().click();
+  await page.fill("#t-name", "Suresh Patil");
+  await page.fill("#t-phone", "98000 10001");
+  await page.getByRole("button", { name: "Electrician", exact: true }).click();
+  await page.locator("[role=dialog] button[type=submit]").click();
+  await toast("Suresh Patil added");
+  const { data: tech } = await admin.from("technicians").select("id, phone, technician_skills(category_id)").eq("society_id", societyId).single();
+  assert(tech.phone === "+919800010001" && tech.technician_skills.length === 1, "technician saved with normalised phone and skill");
+
+  // Duplicate mobile is refused with a clear message.
+  await page.getByRole("button", { name: "Add technician" }).first().click();
+  await page.fill("#t-name", "Someone Else");
+  await page.fill("#t-phone", "+91 98000 10001");
+  await page.locator("[role=dialog] button[type=submit]").click();
+  await toast("already exists");
+  assert(true, "duplicate technician mobile refused");
+  await page.keyboard.press("Escape");
+
+  await page.goto(`/admin/technicians/${tech.id}`);
+  await page.getByRole("switch", { name: "Works on Mon" }).click();
+  await page.getByRole("switch", { name: "Works on Tue" }).click();
+  await page.getByRole("button", { name: "Save hours" }).click();
+  await toast("Working hours saved");
+  const { count: hrs } = await admin.from("technician_availability").select("id", { count: "exact", head: true }).eq("technician_id", tech.id);
+  assert(hrs === 2, "custom weekly hours saved (Mon, Tue)");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  await page.fill("#l-from", today);
+  await page.fill("#l-to", today);
+  await page.fill("#l-why", "Family function");
+  await page.getByRole("button", { name: "Add leave" }).click();
+  await toast("Leave added");
+  await page.goto("/admin/technicians");
+  await page.getByText("On leave today").waitFor();
+  assert(true, "technician list shows leave today");
+
+  const tcsv = join(dir, "technicians.csv");
+  writeFileSync(tcsv, ["Name,Mobile,Skills,Vendor", "Imran Shaikh,9800010002,\"Plumber, Carpenter\",Spark Services", "Dup Suresh,+919800010001,Electrician,", "Odd Skill,9800010003,Astrology,"].join("\n"));
+  await page.goto("/admin/technicians/import");
+  await page.setInputFiles("[data-testid=import-file]", tcsv);
+  await summary.waitFor();
+  const ts = await summary.innerText();
+  assert(/1 ready/.test(ts) && /1 duplicate/.test(ts) && /1 with errors/.test(ts), `technician dry run: ${ts.replace(/\s+/g, " ")}`);
+  await page.getByRole("button", { name: "Import 1 technician" }).click();
+  await page.getByTestId("import-done").waitFor();
+  const { data: imran } = await admin.from("technicians").select("kind, vendor_id, technician_skills(category_id)").eq("society_id", societyId).eq("full_name", "Imran Shaikh").single();
+  assert(imran.kind === "vendor" && imran.vendor_id && imran.technician_skills.length === 2, "imported vendor technician with two skills");
+
   console.log("\nPhase 2 (setup) e2e: PASSED");
 } catch (e) {
   await page.screenshot({ path: "/tmp/claude-0/s/847780914970/scratchpad/phase2-fail.png" }).catch(() => {});

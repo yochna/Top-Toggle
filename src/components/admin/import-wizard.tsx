@@ -163,7 +163,7 @@ export function ImportWizard({
             <div className="flex flex-wrap gap-2 pt-1 text-sm" data-testid="import-summary">
               <Badge tone="neutral">{report.total} rows</Badge>
               <Badge tone="green">{report.valid} ready</Badge>
-              {report.duplicates > 0 && <Badge tone="amber">{report.duplicates} duplicates skipped</Badge>}
+              {report.duplicates > 0 && <Badge tone="amber">{report.duplicates} duplicate{report.duplicates === 1 ? "" : "s"} skipped</Badge>}
               {report.errors > 0 && <Badge tone="red">{report.errors} with errors</Badge>}
             </div>
           </CardHeader>
