@@ -79,7 +79,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: { ra
         <Tile label="Completed" value={t.completed} hint={`${t.cancelled} cancelled · avg ${num(t.avg_hours_to_complete)} h from posting`} />
         <Tile label="Avg. rating" value={t.avg_rating === null ? "—" : `${num(t.avg_rating)} / 5`} hint={`${t.ratings} reviews`} />
         <Tile label="Complaints" value={t.complaints_opened} hint={`${t.complaints_resolved} resolved`} />
-        <Tile label="Approved Pros" value={t.pros_approved} hint={`${t.pros_pending} waiting for review`} />
+        <Tile label="Live Pros" value={t.pros_approved} hint={`${t.pros_pending} legacy applications`} />
         {r.money && <Tile label="Collected" value={inr(r.money.collected)} hint={`${inr(r.money.collected_by_pros)} recorded by Pros · ${inr(r.money.outstanding)} outstanding now`} />}
       </div>
 

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Schibsted_Grotesk } from "next/font/google";
 import { Toaster } from "sonner";
+import { WhatsAppSupport } from "@/components/support/whatsapp-support";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -10,7 +11,7 @@ const display = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-displa
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   title: { default: "Tap & Toggle", template: "%s · Tap & Toggle" },
-  description: "Post a home repair, and a verified Pro near you picks it up. Track the visit, approve any extra work, pay after the job.",
+  description: "Tell us what needs repair, and a nearby Pro takes it. Track the visit, approve any extra work, pay after the job.",
   applicationName: "Tap & Toggle",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Tap & Toggle", statusBarStyle: "default" },
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-IN" className={`${inter.variable} ${display.variable}`}>
       <body className="min-h-dvh font-sans">
         {children}
+        <WhatsAppSupport />
         <Toaster position="top-center" richColors closeButton />
       </body>
     </html>

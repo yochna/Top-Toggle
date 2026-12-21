@@ -72,6 +72,7 @@ modify or drop v1 tables.
   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | anon key |
   | `SUPABASE_SERVICE_ROLE_KEY` | yes | service-role key. Never with a `NEXT_PUBLIC_` prefix. |
   | `NEXT_PUBLIC_APP_URL` | yes | `https://your-domain.in`, used in auth email links |
+  | `NEXT_PUBLIC_DISPATCH_WHATSAPP` | optional | dedicated business number (10 digits or `91…`) for the free click-to-chat support button. Leave empty to hide it; no personal number fallback. |
   | `CRON_SECRET` | yes | `openssl rand -hex 32` |
   | `NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL` | yes for launch | shown on `/privacy` |
   | `NEXT_PUBLIC_MAP_TILE_URL`, `NEXT_PUBLIC_MAP_ATTRIBUTION` | recommended | a production tile provider (the public OSM server forbids heavy use). Unset = maps hidden. |
@@ -110,22 +111,23 @@ modify or drop v1 tables.
 
 ## 5. Before opening to the public
 
-- [ ] Legal: `/terms` and `/privacy` are drafts and say so on the page. Have
-  them reviewed, then remove the "Draft" line.
+- [ ] Legal: have `/terms` and `/privacy` reviewed by your advisor before
+  public launch, especially the privacy contact and liability wording.
 - [ ] Smoke test on production with real accounts (`npm run test:e2e` refuses
   non-local databases by design):
-  1. Sign up as a Pro at `/pro/join`, upload an ID.
-  2. In `/admin/pros`, verify the ID and approve.
-  3. Pro turns on duty.
-  4. Sign up as a customer, add an address in a served pincode, post a job.
-  5. Pro takes it from the pool, marks travel, arrival, work, completion.
-  6. Pro records cash; customer sees the receipt on the job.
-  7. Call the cron route with the bearer secret; expect HTTP 200 with a JSON summary (`email` reads `pending_integration` until Resend keys are set).
-- [ ] Check `/admin/audit` shows the approval and setting changes made above.
+  1. Sign up as a Pro at `/pro/join`, add basic and payout details. Confirm it is live straight away.
+  2. Pro turns on duty.
+  3. Sign up as a customer, add an address in a served pincode, tell us what needs repair.
+  4. Pro takes it from the pool, marks travel, arrival, work, completion.
+  5. Pro records cash; customer sees the receipt on the job.
+  6. Call the cron route with the bearer secret; expect HTTP 200 with a JSON summary (`email` reads `pending_integration` until Resend keys are set).
+- [ ] Check `/admin/audit` shows the account and setting changes made above.
 - [ ] Delete or suspend the test accounts.
 
 ## Not available at launch
 
-Online payments, WhatsApp, reverse geocoding and offline mode are not built.
-Job emails and SMS sign-in need keys or providers (see `docs/PROGRESS.md`).
-The landing page doesn't claim any of these.
+Online payments, automated WhatsApp job updates, reverse geocoding and offline
+mode are not built. Free WhatsApp click-to-chat support is available when
+`NEXT_PUBLIC_DISPATCH_WHATSAPP` is set to a dedicated business number. Job emails
+and SMS sign-in need keys or providers (see `docs/PROGRESS.md`). The landing page
+doesn't claim any of the unavailable features.

@@ -9,7 +9,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/lib/use-action";
 import { claimBooking, releaseBooking, setAvailability, transitionBooking, updateLocation } from "@/lib/actions/bookings";
-import { addLeave, deleteLeave, submitProApplication } from "@/lib/actions/pro";
+import { addLeave, deleteLeave } from "@/lib/actions/pro";
 import type { BookingStatus } from "@/lib/bookings";
 import { cn } from "@/lib/utils";
 
@@ -176,15 +176,6 @@ export function LocationSharer({ bookingId }: { bookingId: string }) {
         <Button size="sm" variant="ghost" onClick={() => setState(state === "paused" ? "starting" : "paused")}>{state === "paused" ? "Resume" : "Pause"}</Button>
       )}
     </div>
-  );
-}
-
-export function SubmitApplicationButton({ disabled }: { disabled?: boolean }) {
-  const { pending, run } = useAction();
-  return (
-    <Button size="lg" className="w-full" disabled={disabled} loading={pending} onClick={() => run(() => submitProApplication())}>
-      Send for review
-    </Button>
   );
 }
 

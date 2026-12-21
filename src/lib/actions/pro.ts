@@ -5,8 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authorize } from "@/lib/auth/authorize";
 import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
 import { uuidSchema } from "@/lib/validation/common";
-import { leaveSchema, PRO_DOCUMENT_KINDS, proProfileSchema } from "@/lib/validation/pro";
-import { rateLimit } from "@/lib/rate-limit";
+import { leaveSchema, proProfileSchema } from "@/lib/validation/pro";
 
 function refresh() {
   revalidatePath("/pro", "layout");
@@ -32,10 +31,14 @@ export async function saveProProfile(input: unknown): Promise<ActionResult<{ id:
     p_base_lng: v.baseLng,
     p_radius_km: v.radiusKm,
     p_service_pincodes: v.servicePincodes,
+    p_bank_upi_id: v.bankUpiId || null,
+    p_bank_account_holder: v.bankAccountHolder || null,
+    p_bank_account_number: v.bankAccountNumber || null,
+    p_bank_ifsc: v.bankIfsc || null,
   });
   if (error) return fromDbError(error, "Could not save your profile.");
   refresh();
-  return { ok: true, data: { id: data as string }, message: "Profile saved." };
+  return { ok: true, data: { id: data as string }, message: "Profile saved. You're ready to take jobs." };
 }
 
 /** Links an uploaded photo (pro-photos/<uid>/...) to the profile. */
@@ -47,28 +50,6 @@ export async function setProPhoto(path: string): Promise<ActionResult> {
   if (error) return fromDbError(error, "Could not save the photo.");
   refresh();
   return { ok: true, message: "Photo updated." };
-}
-
-/** Registers an uploaded document (pro-documents/<uid>/...) for review. */
-export async function addProDocument(kind: string, path: string): Promise<ActionResult> {
-  const a = await authorize({ pro: true });
-  if (!a.ok) return fail(a.error);
-  if (!(PRO_DOCUMENT_KINDS as readonly string[]).includes(kind)) return fail("Choose a document type.");
-  if (typeof path !== "string" || !path.startsWith(`${a.ctx.userId}/`)) return fail("Invalid file.");
-  if (!(await rateLimit(`prodoc:${a.ctx.userId}`, 20, 60 * 60_000))) return fail("Too many uploads. Try again later.");
-  const { error } = await createClient().rpc("add_pro_document", { p_kind: kind, p_path: path });
-  if (error) return fromDbError(error, "Could not save the document.");
-  refresh();
-  return { ok: true, message: "Document uploaded. Our team will check it." };
-}
-
-export async function submitProApplication(): Promise<ActionResult> {
-  const a = await authorize({ pro: true });
-  if (!a.ok) return fail(a.error);
-  const { error } = await createClient().rpc("submit_pro_application");
-  if (error) return fromDbError(error, "Could not submit your application.");
-  refresh();
-  return { ok: true, message: "Application sent. You'll be notified when it's reviewed." };
 }
 
 /** Time off. RLS allows a Pro to insert/delete only their own leave rows. */

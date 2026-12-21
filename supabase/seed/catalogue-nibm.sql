@@ -67,7 +67,9 @@ FROM public.service_categories WHERE slug IN ('plumber', 'electrician');
 INSERT INTO public.service_areas(pincode, area_name, city, state) VALUES
   ('411048', 'NIBM / Kondhwa', 'Pune', 'Maharashtra'),
   ('411060', 'Mohammadwadi / Nyati', 'Pune', 'Maharashtra'),
-  ('411021', 'Sus', 'Pune', 'Maharashtra')
+  ('411021', 'Sus', 'Pune', 'Maharashtra'),
+  ('410405', 'Kharadi', 'Pune', 'Maharashtra'),
+  ('411001', 'Camp', 'Pune', 'Maharashtra')
 ON CONFLICT (pincode) DO UPDATE SET is_active = true;
 
 COMMIT;

@@ -118,7 +118,7 @@ export function AreaForm({ initial }: { initial?: { pincode: string; areaName: s
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) setV(initial ?? blank); }}>
       <DialogTrigger asChild>{initial ? <Button size="sm" variant="ghost"><Pencil />Edit</Button> : <Button><Plus />Add pincode</Button>}</DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>{initial ? `Pincode ${initial.pincode}` : "Add a service pincode"}</DialogTitle><DialogDescription>Customers can post jobs only from active pincodes.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{initial ? `Pincode ${initial.pincode}` : "Add a service pincode"}</DialogTitle><DialogDescription>Customers can request repairs only from active pincodes.</DialogDescription></DialogHeader>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5"><Label htmlFor="ar-pin">Pincode</Label><Input id="ar-pin" inputMode="numeric" maxLength={6} disabled={!!initial} value={v.pincode} onChange={(e) => setV({ ...v, pincode: e.target.value.replace(/\D/g, "") })} /></div>
           <div className="space-y-1.5"><Label htmlFor="ar-name">Area</Label><Input id="ar-name" value={v.areaName} onChange={(e) => setV({ ...v, areaName: e.target.value })} /></div>

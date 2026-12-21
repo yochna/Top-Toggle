@@ -9,10 +9,10 @@ Supabase; it does not mean a feature is production-ready.
 | Area | Built | Verified by |
 |---|---|---|
 | Schema, RLS, RBAC (staff roles + permissions) | Marketplace tables, RLS on every table, SECURITY DEFINER RPCs for job and money writes | `test:db` 10, 20 |
-| Customer app `/app` | Addresses (pincode, map pin, "use my location"), post a job with photos and time slot, follow status, live Pro location while travelling, approve/reject estimates, receipts, rating, complaints, notifications | `test:db` 10, `test:e2e` |
-| Pro app `/pro` | Apply (skills, base, radius, service pincodes, photo ID), duty toggle, open-job pool with distance, claim/release, travel → arrive → work → complete, live location sharing, estimates, cash/UPI recording, time off | `test:db` 10, 20, `test:e2e` |
-| Matching | Approved, on duty, has the skill, not on leave, within radius of base or serving the pincode; first claim wins; direct offers expire back to the pool | `test:db` 10 |
-| Staff console `/admin` | Dashboard, jobs (filters, assign with suggestions, notes, cancel), Pro review (signed document links, verify, approve/reject/suspend), customers, complaints + free revisit, payments (record, change payable, refund, void), services and pricing, service areas, settings and holidays, team roles, notifications, reports + CSV, audit log | `test:db` 20, 30, `test:e2e` (approval path); other pages checked in a browser, no automated test |
+| Customer app `/app` | Addresses (pincode, map pin, "use my location"), tell us what needs repair with photos and a time slot, follow status, live Pro location while travelling, approve/reject estimates, receipts, rating, complaints, notifications | `test:db` 10, `test:e2e` |
+| Pro app `/pro` | Sign up (skills, base, radius, service pincodes, UPI/bank details), duty toggle, open-job pool with distance, claim/release, travel → arrive → work → complete, live location sharing, estimates, cash/UPI recording, time off | `test:db` 10, 20, `test:e2e` |
+| Matching | Live, on duty, has the skill, not on leave, within radius of base or serving the pincode; highest-rated Pros are offered first in 5-minute windows; first accept wins; direct offers expire back to the pool | `test:db` 10 |
+| Staff console `/admin` | Dashboard, jobs (filters, assign with suggestions, notes, cancel), Pro accounts (suspend/reinstate, payout details), customers, complaints + free revisit, payments (record, change payable, refund, void), services and pricing, service areas, settings and holidays, team roles, notifications, reports + CSV, audit log | `test:db` 20, 30, `test:e2e`; other pages checked in a browser, no automated test |
 | Audit | Job and money RPCs log to `audit_logs`; config tables edited directly (settings, holidays, areas, catalogue, pricing, staff, roles) are logged by trigger with changed fields | `test:db` 30 |
 | Email | Queue + worker, per-user opt-out; sending needs Resend keys | `test:db` 20, `npm test` |
 | Landing page | Live pincode check, catalogue from the database, claims matched to behaviour (see below) | Manual |
@@ -28,7 +28,8 @@ Supabase; it does not mean a feature is production-ready.
 | Map tiles | Works with any XYZ tile URL | Without `NEXT_PUBLIC_MAP_TILE_URL` maps are hidden; pincode + "use my location" still work | Use a tile provider for production (OSM's public server forbids heavy use). |
 | Reverse geocoding | Not built | Customer types the address and drops a pin | — |
 | Online payments (Razorpay) | Not built | Cash/UPI recorded by the Pro or staff, numbered receipts | `record_payment` refuses the `gateway` method until built. |
-| WhatsApp (official Business API) | Not built | In-app + email | Official API only. |
+| WhatsApp support chat (click-to-chat) | Built | Hidden until `NEXT_PUBLIC_DISPATCH_WHATSAPP` is set; in-app + email still work | Set the dedicated business number. No paid API needed. |
+| Automated WhatsApp job updates | Not built | In-app + email | Official Business API only. |
 
 The same list is shown to staff at `/admin/settings` (from `src/lib/integrations.ts`).
 
@@ -38,7 +39,7 @@ Each promise on `/` and what enforces it:
 
 | Claim | Enforced by |
 |---|---|
-| Every Pro is checked; until approved they can't see or claim jobs | `tt_pro_matches` and `claim_booking` require `status = 'approved'`; approval is staff-only (`reviewPro`). |
+| Pros sign up with basic info and payout details, then go live | `save_pro_profile` sets `status = 'approved'`; no photo ID or staff approval gate. Staff can suspend a problem account. |
 | Set prices shown while booking and saved with the job | `create_booking` snapshots the active price onto the booking. Staff can still change the payable amount with a reason (audited). |
 | Nothing extra without your yes | An estimate moves the job to `awaiting_approval`; the customer decides in the app, or staff record the customer's decision with a mandatory note (e.g. "Approved by phone"). The Pro can't approve it. |
 | Address private until a Pro takes the job | `open_jobs` returns area, pincode and distance only; `job_contact` returns address and phone to the assigned Pro while the job is active. |

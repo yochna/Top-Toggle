@@ -3,10 +3,13 @@ import { Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icons";
 import { HeroDemo } from "@/components/marketing/hero-demo";
+import { EstimateDemo } from "@/components/marketing/estimate-demo";
 import { PincodeCheck } from "@/components/marketing/pincode-check";
 import { getCatalogue, getServedAreas, type CatalogueCategory, type ServedArea } from "@/lib/catalogue";
 
-export const dynamic = "force-dynamic";
+// Public catalogue and area lists are cached for 5 minutes; staff edits
+// revalidate the tags in src/lib/actions/admin.ts.
+export const revalidate = 300;
 
 /*
  * Every promise on this page is enforced in the database. If you change one,
@@ -14,8 +17,8 @@ export const dynamic = "force-dynamic";
  */
 const PROMISES = [
   {
-    claim: "Every Pro is checked before their first job.",
-    how: "Pros upload a photo ID. Our team verifies it and approves the account. Until then they can't see or claim jobs.",
+    claim: "A nearby Pro accepts your request.",
+    how: "Pros nearby who do this kind of work see your request. The first to take it gets the job, and you see who's coming.",
   },
   {
     claim: "You see the visit charge before you book.",
@@ -41,7 +44,7 @@ const PROMISES = [
 
 const PRO_STEPS = [
   { title: "Tell us what you do", body: "Your skills, your base location and how far you'll travel." },
-  { title: "Upload a photo ID", body: "Our team checks it. You'll get a notification when you're approved." },
+  { title: "Add your payout details", body: "A UPI ID or bank details. No photo ID, no waiting for a review." },
   { title: "Go on duty", body: "Open jobs near you appear in your pool, with the area, time slot and distance." },
   { title: "Claim the ones you want", body: "First to claim gets the job. Plans changed? Release it back with a reason." },
 ];
@@ -50,7 +53,7 @@ const PRO_STEPS = [
 const FAQ = [
   {
     q: "Who comes to my home?",
-    a: "An independent Pro who works in your area. Before a Pro can see any job, they upload a photo ID and our team checks it and approves the account. Once a Pro takes your job you see their name, photo and rating, and their phone number while the job is active.",
+    a: "An independent Pro who works in your area. They sign up with basic details and a way to be paid, then go live straight away. Once a Pro takes your job you see their name, photo and rating, and their phone number while the job is active.",
   },
   {
     q: "How is the price decided?",
@@ -104,14 +107,14 @@ export default async function LandingPage() {
       <section className="mx-auto grid max-w-6xl gap-10 px-5 pb-16 pt-8 md:grid-cols-[1.15fr_1fr] md:items-center md:gap-12 md:pb-24 md:pt-14">
         <div>
           <h1 className="max-w-[13ch] text-balance font-display text-[2.75rem] font-extrabold leading-[0.98] tracking-[-0.035em] text-brand-charcoal sm:text-6xl lg:text-[4.5rem]">
-            Post the repair. A nearby Pro takes it.
+            Tell us what needs repair. A nearby Pro takes it.
           </h1>
           <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-brand-muted">
             {trades ? `${trades} near you.` : "Home repairs near you."} Describe what&apos;s wrong, pick a time, and Pros
             who work in your area get it straight away. You&apos;ll know who&apos;s coming and when.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Post a job</Link></Button>
+            <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Tell us what needs repair</Link></Button>
             <Button asChild size="xl" variant="outline" className="rounded-xl px-7 text-[15px]"><Link href="/pro/join">Join as a Pro</Link></Button>
           </div>
           <div className="mt-10">
@@ -168,7 +171,7 @@ export default async function LandingPage() {
             </div>
           )}
           <div className="mt-10">
-            <Button asChild size="lg" className="rounded-xl"><Link href="/app/book">Book a repair</Link></Button>
+            <Button asChild size="lg" className="rounded-xl"><Link href="/app/book">Find a Pro for this</Link></Button>
           </div>
         </div>
       </section>
@@ -186,6 +189,39 @@ export default async function LandingPage() {
             </div>
           ))}
         </dl>
+      </section>
+
+      {/* The estimate-approval moment, shown on the job screen */}
+      <section className="border-t bg-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-[1.05fr_1fr] md:items-center md:py-24">
+          <EstimateDemo />
+          <div className="animate-rise [animation-delay:90ms]">
+            <h2 className="font-display text-3xl font-bold leading-[1.08] tracking-[-0.025em] sm:text-4xl">
+              From &ldquo;it&apos;s broken&rdquo; to done, in the same app.
+            </h2>
+            <p className="mt-4 max-w-[50ch] leading-relaxed text-brand-muted">
+              Describe the problem and choose a time. Pros nearby who do that work see it, and the first to take it
+              gets the job. You get their name, rating and status updates, and you approve any extra cost before it happens.
+            </p>
+            <ul className="mt-8 grid gap-3">
+              {[
+                "Extra parts or work wait for your approval, as shown here.",
+                "Your address stays private until a Pro accepts.",
+                "Pay the Pro in cash or UPI when the work is done. Receipt in the app.",
+              ].map((line) => (
+                <li key={line} className="flex items-start gap-3 rounded-xl border bg-brand-bg px-4 py-3 text-[15px]">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-deep text-white" aria-hidden>
+                    <svg viewBox="0 0 20 20" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3"><path d="M4 10l4 4 8-9" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </span>
+                  {line}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8">
+              <Button asChild size="lg" className="rounded-xl"><Link href="/app/book">Tell us what needs repair</Link></Button>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* For Pros */}
@@ -239,7 +275,7 @@ export default async function LandingPage() {
           <h2 className="max-w-[18ch] font-display text-3xl font-bold leading-tight tracking-[-0.02em] sm:text-4xl">
             Something not working at home?
           </h2>
-          <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Post a job</Link></Button>
+          <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Tell us what needs repair</Link></Button>
         </div>
       </section>
     </main>

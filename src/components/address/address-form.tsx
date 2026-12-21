@@ -78,7 +78,14 @@ export function AddressForm({ initial, next }: { initial: AddressValues; next?: 
         return;
       }
       toast.success(r.message);
-      router.push(next || "/app/addresses");
+      // Returning from the booking wizard must bring the saved address with it.
+      if (next && r.data?.id) {
+        const url = new URL(next, window.location.origin);
+        url.searchParams.set("address", r.data.id);
+        router.push(`${url.pathname}${url.search}`);
+      } else {
+        router.push(next || "/app/addresses");
+      }
       router.refresh();
     });
   }

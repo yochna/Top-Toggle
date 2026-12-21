@@ -9,7 +9,7 @@ export default function SignUpPage() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="One account to post jobs. Pros apply from the same account."
+      subtitle="One account to tell us what needs repair. Pros sign up from the same place."
       footer={<>Already have an account? <Link href="/login" className="font-medium text-secondary-foreground hover:underline">Sign in</Link></>}
     >
       <SignUpForm />

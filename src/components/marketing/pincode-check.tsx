@@ -70,7 +70,7 @@ export function PincodeCheck({ tone = "light" }: { tone?: "light" | "dark" }) {
             <CheckCircle2 className="h-4 w-4" aria-hidden />
             <span>
               We serve {result.area}, {result.city}.{" "}
-              <Link href="/app/book" className="font-medium underline underline-offset-4">Post a job</Link>
+              <Link href="/app/book" className="font-medium underline underline-offset-4">Tell us what needs repair</Link>
             </span>
           </p>
         )}

@@ -118,14 +118,15 @@ export async function listPros(status?: string): Promise<AdminProRow[]> {
   }));
 }
 
-type AdminDoc = { id: string; kind: string; storage_path: string; mime_type: string; state: string; review_note: string | null; reviewed_at: string | null; created_at: string; url: string | null };
 type AdminProJob = { id: string; reference: string; status: BookingStatus; priority: BookingPriority; preferred_start: string; preferred_end: string; category: { name: string; icon: string }; subcategory: string | null; area?: string };
 export type ProAdmin = {
   id: string; full_name: string; phone: string; email: string | null; bio: string | null; experience_years: number;
   base_area: string | null; base_pincode: string; base_lat: number | null; base_lng: number | null; radius_km: number;
-  service_pincodes: string[]; status: ProStatus; status_note: string | null; submitted_at: string | null;
+  service_pincodes: string[]; bank_upi_id: string | null; bank_account_holder: string | null;
+  bank_account_number: string | null; bank_ifsc: string | null;
+  status: ProStatus; status_note: string | null; submitted_at: string | null;
   rating_avg: number | null; rating_count: number; jobs_completed: number; releases_count: number;
-  photoUrl: string | null; skills: string[]; documents: AdminDoc[]; jobs: AdminProJob[];
+  photoUrl: string | null; skills: string[]; jobs: AdminProJob[];
 };
 
 export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
@@ -133,17 +134,11 @@ export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
   const p = must(
     await s
       .from("pros")
-      .select("*, pro_skills(service_categories(name)), pro_documents(id, kind, storage_path, mime_type, state, review_note, reviewed_at, created_at)")
+      .select("*, pro_skills(service_categories(name))")
       .eq("id", id)
       .maybeSingle(),
   );
   if (!p) return null;
-  const docs = (p.pro_documents ?? []) as { id: string; kind: string; storage_path: string; mime_type: string; state: string; review_note: string | null; reviewed_at: string | null; created_at: string }[];
-  let urls: Record<string, string> = {};
-  if (docs.length) {
-    const { data: signed } = await s.storage.from("pro-documents").createSignedUrls(docs.map((d) => d.storage_path), 600);
-    urls = Object.fromEntries((signed ?? []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]));
-  }
   const photoUrl = p.photo_path ? s.storage.from("pro-photos").getPublicUrl(p.photo_path).data.publicUrl : null;
   const jobs = must(
     await s
@@ -158,7 +153,6 @@ export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
     radius_km: Number(p.radius_km),
     photoUrl,
     skills: (p.pro_skills ?? []).map((x: { service_categories: { name: string } | { name: string }[] | null }) => one(x.service_categories)?.name ?? "").filter(Boolean) as string[],
-    documents: docs.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((d) => ({ ...d, url: urls[d.storage_path] ?? null })),
     jobs: jobs.map((b) => ({
       id: b.id,
       reference: b.reference,

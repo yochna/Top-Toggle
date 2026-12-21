@@ -15,7 +15,7 @@ export default async function MyJobsPage() {
     <div className="space-y-8">
       <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">My jobs</h1>
       {!active.length && !past.length ? (
-        <EmptyState icon={<ClipboardList />} title="No jobs yet" description="When you post a job, you can follow it here." action={<Button asChild><Link href="/app/book">Post a job</Link></Button>} />
+        <EmptyState icon={<ClipboardList />} title="No jobs yet" description="Tell us what needs repair, then follow it here." action={<Button asChild><Link href="/app/book">What needs repair?</Link></Button>} />
       ) : (
         <>
           <section>

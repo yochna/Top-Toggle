@@ -11,11 +11,11 @@ import { cn } from "@/lib/utils";
  * as an example; nothing is live data.
  */
 const STEPS = [
-  { label: "Posted", line: "Sent to Pros who do electrical work near NIBM." },
-  { label: "Pro assigned", line: "A Pro took it. You get their name and number." },
+  { label: "Request sent", line: "Sent to Pros who do electrical work near NIBM." },
+  { label: "Pro accepted", line: "The first Pro to take it gets the job. You see their name and rating." },
   { label: "On the way", line: "Follow them on the map while they travel, if they share location." },
   { label: "Working", line: "Extra parts? You approve the estimate first." },
-  { label: "Done", line: "Pay the Pro by cash or UPI. Receipt in the app." },
+  { label: "Done", line: "Pay the Pro by cash or UPI, get a receipt, then rate the visit." },
 ];
 
 // Route on the 360×200 map, from the Pro's base to the home.

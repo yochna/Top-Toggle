@@ -6,9 +6,13 @@ import { todayIn } from "@/lib/utils";
 import { BookingWizard } from "@/components/booking/booking-wizard";
 import type { SlotRow } from "@/lib/actions/bookings";
 
-export const metadata = { title: "Post a job" };
+export const metadata = { title: "What needs repair?" };
 
-export default async function BookPage({ searchParams }: { searchParams: { service?: string } }) {
+export default async function BookPage({
+  searchParams,
+}: {
+  searchParams: { service?: string; step?: string; address?: string };
+}) {
   await requireCustomer();
   const [cats, addresses, settings, slots] = await Promise.all([
     getCatalogue(),
@@ -23,6 +27,8 @@ export default async function BookPage({ searchParams }: { searchParams: { servi
       addresses={addresses.map((a) => ({ id: a.id, label: a.label, summary: addressSummary(a), served: a.served, isDefault: a.is_default }))}
       slots={(slots.data ?? []) as SlotRow[]}
       initialCategory={searchParams.service}
+      resumeStep={searchParams.step}
+      resumeAddressId={searchParams.address}
       emergency={{ enabled: settings.emergencyEnabled, phone: settings.supportPhone }}
     />
   );

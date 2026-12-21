@@ -1,61 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, FileUp } from "lucide-react";
+import { Camera } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
-import { addProDocument, setProPhoto } from "@/lib/actions/pro";
-import { DOCUMENT_LABEL, PRO_DOCUMENT_KINDS } from "@/lib/validation/pro";
+import { setProPhoto } from "@/lib/actions/pro";
 
-const DOC_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 function ext(f: File) {
   return (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
-}
-
-/** Uploads to the private pro-documents bucket under the user's own folder, then registers it. */
-export function DocumentUpload({ userId, defaultKind = "id_proof" }: { userId: string; defaultKind?: (typeof PRO_DOCUMENT_KINDS)[number] }) {
-  const [kind, setKind] = useState<string>(defaultKind);
-  const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const router = useRouter();
-
-  async function onFile(f: File | undefined) {
-    if (!f) return;
-    if (!DOC_TYPES.includes(f.type)) return void toast.error("Use a JPG, PNG, WebP photo or a PDF.");
-    if (f.size > 10 * 1024 * 1024) return void toast.error("That file is larger than 10 MB.");
-    setBusy(true);
-    try {
-      const path = `${userId}/${crypto.randomUUID()}.${ext(f)}`;
-      const { error } = await createClient().storage.from("pro-documents").upload(path, f, { contentType: f.type, upsert: false });
-      if (error) return void toast.error(`Upload failed: ${error.message}`);
-      const r = await addProDocument(kind, path);
-      if (!r.ok) return void toast.error(r.error);
-      toast.success(r.message);
-      router.refresh();
-    } finally {
-      setBusy(false);
-      if (input.current) input.current.value = "";
-    }
-  }
-
-  return (
-    <div className="flex flex-wrap items-end gap-2">
-      <div className="min-w-40 flex-1 space-y-1.5">
-        <Label htmlFor="doc-kind">Document</Label>
-        <NativeSelect id="doc-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-          {PRO_DOCUMENT_KINDS.map((k) => <option key={k} value={k}>{DOCUMENT_LABEL[k]}</option>)}
-        </NativeSelect>
-      </div>
-      <input ref={input} type="file" accept={DOC_TYPES.join(",")} className="sr-only" id="doc-file" onChange={(e) => onFile(e.target.files?.[0])} />
-      <Button type="button" variant="outline" loading={busy} onClick={() => input.current?.click()}><FileUp />Upload</Button>
-    </div>
-  );
 }
 
 /** Profile photo, shown to customers on jobs you take. Stored in the public pro-photos bucket. */

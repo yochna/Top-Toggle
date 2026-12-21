@@ -32,18 +32,18 @@ export const proProfileSchema = z
         }
         return list;
       }),
+    bankUpiId: z.string().trim().max(120, "UPI ID is too long").optional().default(""),
+    bankAccountHolder: z.string().trim().max(120, "Name is too long").optional().default(""),
+    bankAccountNumber: z.string().trim().regex(/^[0-9]{9,18}$/, "Enter a valid account number").optional().default(""),
+    bankIfsc: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Enter a valid IFSC").optional().default(""),
   })
-  .refine((v) => (v.baseLat === null) === (v.baseLng === null), { message: "Location is incomplete", path: ["baseLat"] });
+  .refine((v) => (v.baseLat === null) === (v.baseLng === null), { message: "Location is incomplete", path: ["baseLat"] })
+  .refine(
+    (v) => !!v.bankUpiId || (!!v.bankAccountHolder && !!v.bankAccountNumber && !!v.bankIfsc),
+    { message: "Add a UPI ID, or your account holder name, account number and IFSC", path: ["bankUpiId"] },
+  );
 
 export type ProProfileInput = z.input<typeof proProfileSchema>;
-
-export const PRO_DOCUMENT_KINDS = ["id_proof", "address_proof", "certificate", "other"] as const;
-export const DOCUMENT_LABEL: Record<(typeof PRO_DOCUMENT_KINDS)[number], string> = {
-  id_proof: "Photo ID",
-  address_proof: "Address proof",
-  certificate: "Certificate",
-  other: "Other",
-};
 
 export const leaveSchema = z
   .object({
