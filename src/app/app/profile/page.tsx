@@ -1,4 +1,6 @@
 import { requirePortal } from "@/lib/auth/context";
+import { emailEnabled } from "@/lib/notifications";
+import { EmailPreference } from "@/components/notifications/email-preference";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Profile" };
@@ -8,6 +10,7 @@ const one = <T,>(x: T | T[] | null): T | null => (Array.isArray(x) ? x[0] ?? nul
 
 export default async function ResidentProfile() {
   const { ctx, membership } = await requirePortal("resident");
+  const emailOn = await emailEnabled(ctx.userId);
   const { data: flats } = await createClient()
     .from("apartment_residents")
     .select("id, occupancy, apartments(number, buildings(name))")
@@ -33,6 +36,7 @@ export default async function ResidentProfile() {
         </div>
       </dl>
       <a href="/app/complaints" className="block rounded-2xl border bg-card px-4 py-3 text-sm font-medium">My complaints</a>
+      <EmailPreference enabled={emailOn} hasEmail={!!ctx.email} />
       <p className="text-xs text-muted-foreground">To change your flat or contact details, ask your society office.</p>
     </div>
   );

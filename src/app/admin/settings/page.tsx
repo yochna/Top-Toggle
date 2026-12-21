@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/ui/misc";
 import { HolidaysPanel, ProfileForm, RolesMatrix, SchedulingForm, TeamPanel, type StaffRow } from "@/components/admin/settings";
 import { todayIn } from "@/lib/utils";
+import { emailConfigured } from "@/lib/email/worker";
+import { IntegrationsPanel } from "@/components/admin/integrations";
 
 export const metadata = { title: "Settings" };
 
@@ -13,6 +15,7 @@ const TABS = [
   { key: "holidays", label: "Holidays", perm: "society.manage" },
   { key: "team", label: "Team", perm: "roles.manage" },
   { key: "roles", label: "Roles & permissions", perm: "roles.manage" },
+  { key: "integrations", label: "Integrations", perm: "society.manage" },
 ] as const;
 
 export default async function SettingsPage({ searchParams }: { searchParams: { tab?: string } }) {
@@ -54,6 +57,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: { t
         }}
       />
     );
+  } else if (tab.key === "integrations") {
+    const { data: stats } = await supabase.rpc("email_delivery_stats", { p_society_id: sid, p_days: 7 });
+    body = <IntegrationsPanel emailConfigured={emailConfigured()} cronConfigured={Boolean(process.env.CRON_SECRET)} stats={(stats ?? []) as { status: string; total: number; last_error: string | null }[]} />;
   } else if (tab.key === "holidays") {
     const { data: hs } = await supabase.from("society_holidays").select("id, holiday_on, name, allows_emergency").eq("society_id", sid).gte("holiday_on", todayIn()).order("holiday_on");
     body = <HolidaysPanel readOnly={false} holidays={(hs ?? []).map((h) => ({ id: h.id, holidayOn: h.holiday_on, name: h.name, allowsEmergency: h.allows_emergency }))} />;

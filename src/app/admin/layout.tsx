@@ -22,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         can("bookings.view_all") && { href: "/admin/appointments", label: "Appointments", icon: "calendar" },
         can("complaints.view") && { href: "/admin/complaints", label: "Complaints", icon: "complaint" },
         can("payments.view") && { href: "/admin/payments", label: "Payments", icon: "receipt" },
-        can("reports.view") && { href: "/admin/reports", label: "Reports", icon: "bar-chart", soon: true },
+        can("reports.view") && { href: "/admin/reports", label: "Reports", icon: "bar-chart" },
       ),
     },
     {
@@ -40,7 +40,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         can("services.manage") && { href: "/admin/services", label: "Services", icon: "wrench" },
         can("pricing.manage") && { href: "/admin/pricing", label: "Pricing", icon: "tags" },
         (can("society.manage") || can("roles.manage")) && { href: "/admin/settings", label: "Settings", icon: "settings" },
-        can("audit.view") && { href: "/admin/audit", label: "Audit log", icon: "scroll", soon: true },
+        can("audit.view") && { href: "/admin/audit", label: "Audit log", icon: "scroll" },
       ),
     },
   ];

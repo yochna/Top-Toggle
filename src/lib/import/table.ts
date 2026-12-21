@@ -3,6 +3,10 @@
  * browser; every row is validated again on the server before anything is
  * written.
  */
+import { toCsv } from "@/lib/csv";
+
+export { toCsv };
+
 export type ImportColumn = { key: string; label: string; required: boolean; aliases: readonly string[] };
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9/]+/g, " ").trim();
@@ -51,22 +55,6 @@ export function toRecords(rows: string[][], map: Record<string, number>) {
   return rows
     .filter((r) => r.some((c) => c.trim()))
     .map((r) => Object.fromEntries(Object.entries(map).map(([k, i]) => [k, (r[i] ?? "").trim()])));
-}
-
-export function toCsv(rows: (string | number | null | undefined)[][]) {
-  return rows
-    .map((r) =>
-      r
-        .map((c) => {
-          const s = c === null || c === undefined ? "" : String(c);
-          // Neutralise spreadsheet formula injection.
-          const risky = /^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-]?[\d\s().-]+$/.test(s));
-          const safe = risky ? `'${s}` : s;
-          return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-        })
-        .join(","),
-    )
-    .join("\r\n");
 }
 
 export function downloadCsv(filename: string, rows: (string | number | null | undefined)[][]) {

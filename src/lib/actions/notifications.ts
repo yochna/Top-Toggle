@@ -24,3 +24,15 @@ export async function markNotificationsRead(ids?: string[]): Promise<ActionResul
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+export async function setEmailPreference(enabled: unknown): Promise<ActionResult> {
+  const a = await authorize();
+  if (!a.ok) return fail(a.error);
+  if (typeof enabled !== "boolean") return fail("Invalid request.");
+  const { error } = await createClient()
+    .from("notification_preferences")
+    .upsert({ user_id: a.auth.ctx.userId, channel: "email", event: "*", enabled, updated_at: new Date().toISOString() }, { onConflict: "user_id,channel,event" });
+  if (error) return fromDbError(error);
+  revalidatePath("/", "layout");
+  return { ok: true, message: enabled ? "Email updates on." : "Email updates off." };
+}

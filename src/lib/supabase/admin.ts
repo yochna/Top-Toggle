@@ -13,6 +13,9 @@ export function createAdminClient() {
   if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
   return createSupabaseClient(publicEnv.supabaseUrl(), key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    // Next.js caches fetch() (POST included) in some contexts; queue claims and
+    // other writes must never be replayed from cache.
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
   });
 }
 

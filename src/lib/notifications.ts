@@ -23,3 +23,9 @@ export async function getNotifications(societyId: string, limit = 100): Promise<
   if (error) throw new Error(error.message);
   return data ?? [];
 }
+
+/** Whether the signed-in user receives notification emails (default on). */
+export async function emailEnabled(userId: string): Promise<boolean> {
+  const { data } = await createClient().from("notification_preferences").select("enabled").eq("user_id", userId).eq("channel", "email").eq("event", "*").maybeSingle();
+  return data?.enabled ?? true;
+}
