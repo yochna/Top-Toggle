@@ -28,7 +28,8 @@ Supabase; it does not mean a feature is production-ready.
 | Map tiles | Works with any XYZ tile URL | Without `NEXT_PUBLIC_MAP_TILE_URL` maps are hidden; pincode + "use my location" still work | Use a tile provider for production (OSM's public server forbids heavy use). |
 | Reverse geocoding | Not built | Customer types the address and drops a pin | — |
 | Online payments (Razorpay) | Not built | Cash/UPI recorded by the Pro or staff, numbered receipts | `record_payment` refuses the `gateway` method until built. |
-| WhatsApp (official Business API) | Not built | In-app + email | Official API only. |
+| WhatsApp support chat (click-to-chat) | Built | Hidden until `NEXT_PUBLIC_DISPATCH_WHATSAPP` is set; in-app + email still work | Set the dedicated business number. No paid API needed. |
+| Automated WhatsApp job updates | Not built | In-app + email | Official Business API only. |
 
 The same list is shown to staff at `/admin/settings` (from `src/lib/integrations.ts`).
 

@@ -69,18 +69,19 @@ export function SwitchPanel() {
         "min-h-[460px] sm:min-h-[520px]",
       )}
     >
-      {/* The light: spills from the top when the switch is on. */}
+      {/* The light: solid shapes spill from the top when the switch is on. */}
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-0 -z-10 transition-opacity duration-1000 ease-out",
+          "pointer-events-none absolute inset-0 -z-10 overflow-hidden transition-opacity duration-1000 ease-out",
           on ? "opacity-100" : "opacity-0",
         )}
-        style={{
-          background:
-            "radial-gradient(120% 70% at 50% -10%, #F7F9F7 0%, #DDF5E9 38%, rgba(22,163,106,.55) 62%, rgba(32,43,41,0) 85%)",
-        }}
-      />
+      >
+        <div className="absolute -top-24 left-1/2 h-72 w-[28rem] -translate-x-1/2 rounded-full bg-brand-mint opacity-90" />
+        <div className="absolute -top-10 left-1/2 h-56 w-80 -translate-x-1/2 rounded-full bg-brand-green/25" />
+        <div className="absolute top-16 left-[18%] h-24 w-24 rotate-12 rounded-3xl bg-brand-lime/40" />
+        <div className="absolute top-24 right-[14%] h-16 w-16 rounded-full bg-brand-mint/70" />
+      </div>
 
       <div className="flex h-full flex-col items-center gap-8 px-6 pb-8 pt-10 sm:pt-12">
         {/* Switch plate */}
@@ -106,7 +107,7 @@ export function SwitchPanel() {
               <span
                 className={cn(
                   "absolute inset-x-0 h-1/2 transition-all duration-300 ease-spring",
-                  on ? "top-0 bg-gradient-to-b from-[#e2e7e1] to-[#f4f6f3]" : "top-1/2 bg-gradient-to-t from-[#e2e7e1] to-[#f4f6f3]",
+                  on ? "top-0 bg-[#f4f6f3]" : "top-1/2 bg-[#e2e7e1]",
                 )}
               />
               <span

@@ -17,6 +17,11 @@ with RLS, Storage) · React Hook Form + Zod · Leaflet maps · Recharts.
 Status and the list of pending integrations: [docs/PROGRESS.md](docs/PROGRESS.md).
 Going live: [docs/DEPLOY.md](docs/DEPLOY.md).
 
+Free WhatsApp click-to-chat support is opt-in: set
+`NEXT_PUBLIC_DISPATCH_WHATSAPP` to the dedicated business number and a support
+button appears on public and customer pages. No personal number is used as a
+fallback, and no paid WhatsApp API is required.
+
 ## Local setup
 
 Needs Node 20+, Docker and the Supabase CLI (`npx supabase`).

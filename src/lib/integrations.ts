@@ -33,8 +33,13 @@ export const INTEGRATIONS: { name: string; configured: boolean; note: string }[]
     note: "Pending. Pros and staff record cash/UPI payments with numbered receipts. No online payment is taken or simulated.",
   },
   {
-    name: "WhatsApp updates",
+    name: "WhatsApp support chat (click-to-chat)",
+    configured: Boolean(process.env.NEXT_PUBLIC_DISPATCH_WHATSAPP),
+    note: "NEXT_PUBLIC_DISPATCH_WHATSAPP opens a free wa.me chat with the dedicated business number. No number is shown until configured.",
+  },
+  {
+    name: "Automated WhatsApp job updates",
     configured: false,
-    note: "Pending. Planned only through the official WhatsApp Business Platform.",
+    note: "Pending. Needs the official WhatsApp Business Platform; in-app notifications always work.",
   },
 ];

@@ -6,7 +6,7 @@ export default function TermsPage() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-12">
       <h1 className="text-3xl font-semibold">Terms of use</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Draft — to be reviewed before launch.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Plain-language terms for using the Tap &amp; Toggle booking platform.</p>
       <div className="mt-8 space-y-6 text-[15px] leading-7">
         <section>
           <h2 className="text-lg font-semibold">The service</h2>

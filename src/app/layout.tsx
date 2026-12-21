@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Schibsted_Grotesk } from "next/font/google";
 import { Toaster } from "sonner";
+import { WhatsAppSupport } from "@/components/support/whatsapp-support";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-IN" className={`${inter.variable} ${display.variable}`}>
       <body className="min-h-dvh font-sans">
         {children}
+        <WhatsAppSupport />
         <Toaster position="top-center" richColors closeButton />
       </body>
     </html>

@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
+import { dispatchWhatsAppNumber, waMeLink } from "@/lib/waLinks";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
+  const whatsapp = waMeLink(dispatchWhatsAppNumber(), "Hi Tap & Toggle, I need help with a booking.");
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-30 border-b border-transparent bg-background/85 backdrop-blur">
@@ -23,6 +25,9 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
           <nav className="flex gap-5">
             <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
             <Link href="/terms" className="hover:text-foreground">Terms</Link>
+            {whatsapp && (
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">WhatsApp</a>
+            )}
           </nav>
         </div>
       </footer>
