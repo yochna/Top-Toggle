@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icons";
-import { SwitchPanel } from "@/components/marketing/switch-panel";
+import { HeroDemo } from "@/components/marketing/hero-demo";
 import { PincodeCheck } from "@/components/marketing/pincode-check";
 import { getCatalogue, getServedAreas, type CatalogueCategory, type ServedArea } from "@/lib/catalogue";
 
@@ -120,7 +120,7 @@ export default async function LandingPage() {
             {served && <p className="mt-3 max-w-[46ch] text-sm text-brand-muted">Now serving {served}.</p>}
           </div>
         </div>
-        <SwitchPanel />
+        <HeroDemo />
       </section>
 
       {/* Services: the live rate card */}

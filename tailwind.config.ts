@@ -10,7 +10,6 @@ const config: Config = {
   theme: {
     container: { center: true, padding: "1rem", screens: { "2xl": "1280px" } },
     extend: {
-      transitionTimingFunction: { spring: "cubic-bezier(.3,1.6,.5,1)" },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
