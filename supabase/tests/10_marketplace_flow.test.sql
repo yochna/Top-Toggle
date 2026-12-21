@@ -1,4 +1,4 @@
--- Marketplace: Pro onboarding & approval, customer isolation, job pool
+-- Marketplace: Pro self-service signup, customer isolation, job pool
 -- matching, claim race/overlap, release/exclusion, status flow, live location.
 \set ON_ERROR_STOP 1
 SET client_min_messages = warning;
@@ -28,17 +28,12 @@ INSERT INTO auth.users(id, email, email_confirmed_at) VALUES
   (:pro1, 'pro1@tt.test', now()), (:pro2, 'pro2@tt.test', now()), (:pro3, 'pro3@tt.test', now());
 INSERT INTO public.staff_members(user_id) VALUES (:adm);
 INSERT INTO public.staff_roles(user_id, role_id) SELECT :adm, id FROM public.roles WHERE key = 'super_admin';
-INSERT INTO public.service_areas(pincode, area_name, city) VALUES ('411001', 'Camp', 'Pune'), ('411038', 'Kothrud', 'Pune');
+INSERT INTO public.service_areas(pincode, area_name, city) VALUES ('411001', 'Camp', 'Pune'), ('411038', 'Kothrud', 'Pune') ON CONFLICT (pincode) DO NOTHING;
 UPDATE public.app_settings SET max_bookings_per_slot = 5;
 SELECT id AS elec FROM public.service_categories WHERE slug = 'electrician' \gset
 SELECT id AS plum FROM public.service_categories WHERE slug = 'plumber' \gset
 SELECT id AS fan FROM public.service_subcategories WHERE category_id = :'elec' ORDER BY display_order LIMIT 1 \gset
 INSERT INTO public.service_pricing(category_id, pricing_type, amount) VALUES (:'elec', 'inspection', 199);
--- Storage objects the Pros "uploaded".
-INSERT INTO storage.objects(bucket_id, name, metadata) VALUES
-  ('pro-documents', :pro1 || '/id.jpg', '{"mimetype":"image/jpeg","size":1200}'),
-  ('pro-documents', :pro2 || '/id.jpg', '{"mimetype":"image/jpeg","size":1200}'),
-  ('pro-documents', :pro3 || '/id.jpg', '{"mimetype":"image/jpeg","size":1200}');
 SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date + 1) AS tmr \gset
 
 -- ---------------------------------------------------------------------------
@@ -50,51 +45,40 @@ SELECT public.t_assert(NOT (public.check_pincode('560001')->>'served')::boolean,
 SELECT public.t_expect('SELECT * FROM public.bookings', '42501', 'anon reads bookings');
 RESET ROLE;
 
+-- No document-review path is left in the database.
+SELECT public.t_assert(to_regclass('public.pro_documents') IS NULL, 'document table removed');
+SELECT public.t_assert(to_regprocedure('public.add_pro_document(public.pro_document_kind,text)') IS NULL, 'document upload RPC removed');
+SELECT public.t_assert(to_regprocedure('public.submit_pro_application()') IS NULL, 'application RPC removed');
+SELECT public.t_assert(to_regprocedure('public.review_pro_document(uuid,public.review_state,text)') IS NULL, 'document review RPC removed');
+
 -- ---------------------------------------------------------------------------
 -- Pro onboarding
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :pro1, false);
--- Pune Camp, 10 km radius, electrician.
-SELECT public.save_pro_profile('Pro One', '+919800000001', 'Wiring and fans', 6, ARRAY[:'elec']::uuid[], 'Camp', '411001', 18.5196, 73.8553, 10, NULL) AS p1 \gset
-SELECT public.t_expect('SELECT public.submit_pro_application()', 'P0001', 'submit without ID');
-SELECT public.add_pro_document('id_proof', :pro1 || '/id.jpg') AS p1doc \gset
-SELECT public.t_expect($q$SELECT public.add_pro_document('id_proof', '10000000-0000-0000-0000-000000000005/id.jpg')$q$, 'P0001', 'attach another user file');
-SELECT public.submit_pro_application();
-SELECT public.t_assert((SELECT status FROM public.pros WHERE id = :'p1') = 'pending', 'pro1 pending');
-SELECT public.t_expect('SELECT * FROM public.open_jobs()', '42501', 'pending pro sees pool');
-SELECT public.t_expect($q$UPDATE public.pros SET status = 'approved'$q$, '42501', 'pro self-approves');
+-- Pune Camp, 10 km radius, electrician. UPI payout is enough to go live.
+SELECT public.save_pro_profile('Pro One', '+919800000001', 'Wiring and fans', 6, ARRAY[:'elec']::uuid[], 'Camp', '411001', 18.5196, 73.8553, 10, NULL, 'pro1@upi', NULL, NULL, NULL) AS p1 \gset
+SELECT public.t_assert((SELECT status FROM public.pros WHERE id = :'p1') = 'approved', 'pro1 live immediately');
+SELECT public.t_expect($q$UPDATE public.pros SET status = 'approved'$q$, '42501', 'pro self-edits status');
 
 -- Pro two: Mumbai (far), electrician, but lists 411038 as an extra pincode.
 SELECT set_config('request.jwt.claim.sub', :pro2, false);
-SELECT public.save_pro_profile('Pro Two', '+919800000002', NULL, 2, ARRAY[:'elec']::uuid[], 'Andheri', '400053', 19.1136, 72.8697, 10, ARRAY['411038']) AS p2 \gset
-SELECT public.add_pro_document('id_proof', :pro2 || '/id.jpg') AS p2doc \gset
-SELECT public.submit_pro_application();
+SELECT public.save_pro_profile('Pro Two', '+919800000002', NULL, 2, ARRAY[:'elec']::uuid[], 'Andheri', '400053', 19.1136, 72.8697, 10, ARRAY['411038'], NULL, 'Pro Two', '123456789', 'HDFC0001234') AS p2 \gset
 
 -- Pro three: Pune, plumber only.
 SELECT set_config('request.jwt.claim.sub', :pro3, false);
-SELECT public.save_pro_profile('Pro Three', '+919800000003', NULL, 4, ARRAY[:'plum']::uuid[], 'Camp', '411001', 18.52, 73.856, 10, NULL) AS p3 \gset
-SELECT public.add_pro_document('id_proof', :pro3 || '/id.jpg') AS p3doc \gset
-SELECT public.submit_pro_application();
+SELECT public.save_pro_profile('Pro Three', '+919800000003', NULL, 4, ARRAY[:'plum']::uuid[], 'Camp', '411001', 18.52, 73.856, 10, NULL, 'pro3@upi', NULL, NULL, NULL) AS p3 \gset
 -- A Pro cannot see other Pros.
 SELECT public.t_assert((SELECT count(*) FROM public.pros) = 1, 'pro sees only self');
 
--- Staff approval: needs a verified ID.
 SELECT set_config('request.jwt.claim.sub', :adm, false);
-SELECT public.t_expect(format('SELECT public.review_pro(%L, ''approve'')', :'p1'), 'P0001', 'approve without verified ID');
-SELECT public.review_pro_document(:'p1doc', 'verified');
-SELECT public.review_pro_document(:'p2doc', 'verified');
-SELECT public.review_pro_document(:'p3doc', 'verified');
-SELECT public.review_pro(:'p1', 'approve');
-SELECT public.review_pro(:'p2', 'approve');
-SELECT public.review_pro(:'p3', 'approve');
-SELECT public.t_assert((SELECT count(*) FROM public.pros WHERE status = 'approved') = 3, 'all approved');
+SELECT public.t_assert((SELECT count(*) FROM public.pros WHERE status = 'approved') = 3, 'all three live');
 SELECT set_config('request.jwt.claim.sub', :pro1, false); SELECT public.set_my_availability('available');
 SELECT set_config('request.jwt.claim.sub', :pro2, false); SELECT public.set_my_availability('available');
 SELECT set_config('request.jwt.claim.sub', :pro3, false); SELECT public.set_my_availability('available');
 SELECT set_config('request.jwt.claim.sub', :adm, false);
-SELECT public.t_assert(EXISTS (SELECT 1 FROM public.audit_logs WHERE action LIKE 'pro.%approve%' OR action = 'pro.approved'), 'approval audited');
+SELECT public.t_assert(EXISTS (SELECT 1 FROM public.audit_logs WHERE action = 'pro.profile_saved'), 'profile save audited');
+SELECT public.t_expect(format('SELECT public.review_pro(%L, ''approve'')', :'p1'), 'P0001', 'approval action removed');
 RESET ROLE;
-SELECT public.t_assert(EXISTS (SELECT 1 FROM public.notifications WHERE user_id = :pro1 AND event LIKE 'pro.%'), 'pro1 notified of approval');
 
 -- ---------------------------------------------------------------------------
 -- Customers: addresses and isolation

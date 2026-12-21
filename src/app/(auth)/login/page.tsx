@@ -9,7 +9,7 @@ export default function LoginPage({ searchParams }: { searchParams: { next?: str
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Sign in to post jobs, follow your Pro, or pick up work."
+      subtitle="Sign in to request a repair, follow your Pro, or pick up work."
       footer={<>New here? <Link href="/signup" className="font-medium text-secondary-foreground hover:underline">Create an account</Link></>}
     >
       <LoginForm next={searchParams.next} error={searchParams.error} />

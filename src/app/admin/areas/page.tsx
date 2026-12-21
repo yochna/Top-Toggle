@@ -12,7 +12,7 @@ export default async function AdminAreas() {
   if (error) throw new Error(error.message);
   return (
     <div className="space-y-5">
-      <PageHeader title="Service areas" description="Pincodes where customers can post jobs. Pros choose their own travel area; a job only reaches Pros whose area covers it." actions={<AreaForm />} />
+      <PageHeader title="Service areas" description="Pincodes where customers can request repairs. Pros choose their own travel area; a job only reaches Pros whose area covers it." actions={<AreaForm />} />
       <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">

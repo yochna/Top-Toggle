@@ -34,7 +34,7 @@ export function ProgressBar({ status }: { status: BookingStatus }) {
 export type HistoryItem = { id: number; to_status: BookingStatus; event: string; note: string | null; created_at: string; actor?: string | null };
 
 const EVENT_LABEL: Record<string, string> = {
-  created: "Job posted",
+  created: "Request sent",
   claimed: "A Pro took the job",
   assigned: "Pro assigned by our team",
   reassigned: "Pro changed",

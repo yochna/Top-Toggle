@@ -1,25 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ExternalLink, FileText } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth/context";
 import { getProForAdmin } from "@/lib/admin";
 import { uuidSchema } from "@/lib/validation/common";
-import { DOCUMENT_LABEL } from "@/lib/validation/pro";
-import { fmtDate, fmtDateTime } from "@/lib/bookings";
+import { fmtDateTime } from "@/lib/bookings";
 import { Badge } from "@/components/ui/badge";
 import { JobCard } from "@/components/booking/job-card";
-import { DocumentReview, ProDecision } from "@/components/admin/pros";
+import { ProDecision } from "@/components/admin/pros";
 import { PRO_STATUS } from "@/lib/pro-status";
 
 export const metadata = { title: "Pro" };
-const DOC = { pending: ["To check", "amber"], verified: ["Verified", "green"], rejected: ["Rejected", "red"] } as const;
 
 export default async function AdminPro({ params }: { params: { id: string } }) {
   const ctx = await requireStaff("pros.view");
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const p = await getProForAdmin(params.id);
   if (!p) notFound();
-  const canReview = ctx.can("pros.approve");
+  const canManage = ctx.can("pros.approve");
   const status = p.status as keyof typeof PRO_STATUS;
 
   return (
@@ -39,7 +37,7 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
           </div>
           {p.status_note && <p className="mt-2 text-sm">Last note: {p.status_note}</p>}
         </div>
-        {canReview && <ProDecision proId={p.id} status={p.status} />}
+        {canManage && <ProDecision proId={p.id} status={p.status} />}
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -56,24 +54,14 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
         </section>
 
         <section className="rounded-xl border bg-card p-4">
-          <h2 className="mb-3 font-semibold">Documents</h2>
-          {p.documents.length === 0 ? <p className="text-sm text-muted-foreground">Nothing uploaded.</p> : (
-            <ul className="divide-y text-sm">
-              {p.documents.map((d) => (
-                <li key={d.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                  <FileText className="h-4 w-4 text-muted-foreground" aria-hidden />
-                  <span className="flex-1">
-                    {DOCUMENT_LABEL[d.kind as keyof typeof DOCUMENT_LABEL]} <span className="text-muted-foreground">· {fmtDate(d.created_at)}</span>
-                    {d.review_note && <span className="block text-xs text-muted-foreground">{d.review_note}</span>}
-                  </span>
-                  {d.url && <a href={d.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline">Open<ExternalLink className="h-3 w-3" /></a>}
-                  <Badge tone={DOC[d.state as keyof typeof DOC][1]}>{DOC[d.state as keyof typeof DOC][0]}</Badge>
-                  {canReview && <DocumentReview documentId={d.id} state={d.state} />}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-3 text-xs text-muted-foreground">Links expire after 10 minutes. Check the name matches the profile before approving.</p>
+          <h2 className="mb-3 font-semibold">Payout details</h2>
+          <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+            <dt className="text-muted-foreground">UPI</dt><dd>{p.bank_upi_id ?? "—"}</dd>
+            <dt className="text-muted-foreground">Account holder</dt><dd>{p.bank_account_holder ?? "—"}</dd>
+            <dt className="text-muted-foreground">Account</dt><dd>{p.bank_account_number ?? "—"}</dd>
+            <dt className="text-muted-foreground">IFSC</dt><dd>{p.bank_ifsc ?? "—"}</dd>
+          </dl>
+          <p className="mt-3 text-xs text-muted-foreground">Visible only to authorised staff. Used to pay Pros after completed jobs.</p>
         </section>
       </div>
 

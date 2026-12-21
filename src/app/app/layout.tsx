@@ -17,7 +17,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
       tabs={[
         { href: "/app", label: "Home", icon: "home" },
         { href: "/app/jobs", label: "My jobs", icon: "clipboard" },
-        { href: "/app/book", label: "Post a job", icon: "plus", primary: true },
+        { href: "/app/book", label: "What needs repair?", icon: "plus", primary: true },
         { href: "/app/notifications", label: "Alerts", icon: "bell", badge: count },
         { href: "/app/account", label: "Account", icon: "user" },
       ]}

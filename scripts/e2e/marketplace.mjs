@@ -3,7 +3,7 @@
  * End-to-end run of the whole marketplace in a real browser, against a
  * running app (APP_URL, default http://localhost:3000) and LOCAL Supabase.
  *
- *   Pro applies (profile + ID upload) → staff verify the document and approve
+ *   Pro signs up (basic info + payout details) and goes live immediately
  *   → Pro goes on duty → customer adds an address and posts a job → Pro takes
  *   it from the pool, travels, arrives, works, completes, records cash →
  *   receipt issued and visible to the customer.
@@ -29,8 +29,6 @@ const run = Date.now().toString(36);
 const pw = "E2e-pass-" + run;
 const pincode = String(500000 + (Date.now() % 99999)).padStart(6, "9");
 const emails = { staff: `staff-${run}@tt.test`, pro: `pro-${run}@tt.test`, customer: `cust-${run}@tt.test` };
-// 1×1 PNG used as the Pro's ID photo.
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const must = ({ data, error }) => { if (error) throw error; return data; };
 
 console.log(`Run ${run} · pincode ${pincode}`);
@@ -69,29 +67,19 @@ try {
   await pro.getByRole("button", { name: "Electrician" }).click();
   await pro.fill("#pro-pin", pincode);
   await pro.fill("#pro-area", "Kothrud");
-  await pro.getByRole("button", { name: "Continue" }).click();
-  await pro.locator("#doc-file").waitFor({ state: "attached", timeout: 20000 });
-  await pro.setInputFiles("#doc-file", { name: "id.png", mimeType: "image/png", buffer: PNG });
-  await pro.getByText("Photo ID").first().waitFor({ timeout: 20000 });
-  await pro.getByRole("button", { name: "Send for review" }).click();
-  const proRow = await until(async () => (await admin.from("pros").select("id,status").eq("email", emails.pro).maybeSingle()).data?.status === "pending" && (await admin.from("pros").select("id").eq("email", emails.pro).single()).data);
-  assert(proRow, "Pro application submitted (pending)");
+  await pro.fill("#pro-upi", "pro@example.com");
+  await pro.getByRole("button", { name: "Start taking jobs" }).click();
+  const proRow = await until(async () => {
+    const row = (await admin.from("pros").select("id,status,availability").eq("email", emails.pro).maybeSingle()).data;
+    return row?.status === "approved" ? row : null;
+  });
+  assert(proRow, "Pro is live immediately after saving details");
 
-  // --- Staff verify and approve ----------------------------------------
-  const ops = await session(emails.staff, { width: 1440, height: 900 });
-  await ops.goto(`/admin/pros/${proRow.id}`);
-  await ops.getByRole("button", { name: "Verify" }).click();
-  await ops.getByText("Verified").first().waitFor({ timeout: 20000 });
-  await ops.getByRole("button", { name: "Approve" }).click();
-  await ops.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
-  assert(await until(async () => (await admin.from("pros").select("status").eq("id", proRow.id).single()).data?.status === "approved"), "staff approved the Pro");
-
-  // --- Pro goes on duty -------------------------------------------------
+  // --- Pro starts on duty ------------------------------------------------
   await pro.goto("/pro");
-  await pro.getByRole("switch").click();
-  assert(await until(async () => (await admin.from("pros").select("availability").eq("id", proRow.id).single()).data?.availability === "available"), "Pro is on duty");
+  assert(proRow.availability === "available", "Pro starts on duty");
 
-  // --- Customer posts a job --------------------------------------------
+  // --- Customer tells us what needs repair ------------------------------
   const cust = await session(emails.customer, phone);
   await cust.goto("/app/addresses/new");
   await cust.fill("#addr-line1", "Flat 4, Sai Residency");

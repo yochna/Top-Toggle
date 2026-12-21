@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { authorize } from "@/lib/auth/authorize";
@@ -10,29 +10,17 @@ import { areaSchema, categorySchema, pricingSchema, slugify, subcategorySchema }
 import { holidaySchema, settingsSchema } from "@/lib/validation/settings";
 
 // ---------------------------------------------------------------------------
-// Pro review
+// Pro status
 // ---------------------------------------------------------------------------
-export async function reviewProDocument(input: unknown): Promise<ActionResult> {
-  const a = await authorize({ anyOf: ["pros.approve"] });
-  if (!a.ok) return fail(a.error);
-  const p = z.object({ documentId: uuidSchema, state: z.enum(["verified", "rejected"]), note: z.string().trim().max(300).optional() }).safeParse(input);
-  if (!p.success) return fromZod(p.error);
-  if (p.data.state === "rejected" && (p.data.note ?? "").length < 3) return fail("Say why the document was rejected.", { note: "Give a reason" });
-  const { error } = await createClient().rpc("review_pro_document", { p_document_id: p.data.documentId, p_state: p.data.state, p_note: p.data.note || null });
-  if (error) return fromDbError(error, "Could not update the document.");
-  revalidatePath("/admin/pros", "layout");
-  return { ok: true, message: p.data.state === "verified" ? "Document verified." : "Document rejected." };
-}
-
 export async function reviewPro(input: unknown): Promise<ActionResult> {
   const a = await authorize({ anyOf: ["pros.approve"] });
   if (!a.ok) return fail(a.error);
-  const p = z.object({ proId: uuidSchema, action: z.enum(["approve", "reject", "suspend", "reinstate"]), note: z.string().trim().max(500).optional() }).safeParse(input);
+  const p = z.object({ proId: uuidSchema, action: z.enum(["suspend", "reinstate"]), note: z.string().trim().max(500).optional() }).safeParse(input);
   if (!p.success) return fromZod(p.error);
   const { error } = await createClient().rpc("review_pro", { p_pro_id: p.data.proId, p_action: p.data.action, p_note: p.data.note || null });
   if (error) return fromDbError(error, "Could not update the Pro.");
   revalidatePath("/admin", "layout");
-  const done = { approve: "Approved. They've been notified.", reject: "Application returned with your note.", suspend: "Suspended. Their open jobs went back to the pool.", reinstate: "Reinstated." };
+  const done = { suspend: "Suspended. Their open jobs went back to the pool.", reinstate: "Reinstated. They can go back on duty." };
   return { ok: true, message: done[p.data.action] };
 }
 
@@ -61,6 +49,7 @@ export async function saveCategory(input: unknown): Promise<ActionResult<{ id: s
   if (r.error) return fromDbError(r.error, "Could not save the service.");
   revalidatePath("/admin/services");
   revalidatePath("/", "layout");
+  revalidateTag("catalogue");
   return { ok: true, data: { id: r.data.id }, message: v.id ? "Service updated." : "Service added." };
 }
 
@@ -75,6 +64,7 @@ export async function saveSubcategory(input: unknown): Promise<ActionResult> {
   const { error } = v.id ? await s.from("service_subcategories").update(row).eq("id", v.id) : await s.from("service_subcategories").insert(row);
   if (error) return fromDbError(error, "Could not save the issue type.");
   revalidatePath("/admin/services");
+  revalidateTag("catalogue");
   return { ok: true, message: v.id ? "Issue type updated." : "Issue type added." };
 }
 
@@ -96,6 +86,7 @@ export async function savePricing(input: unknown): Promise<ActionResult> {
   if (error) return fromDbError(error, "Could not save the price.");
   revalidatePath("/admin/services");
   revalidatePath("/", "layout");
+  revalidateTag("catalogue");
   return { ok: true, message: "Price saved. New jobs use it; existing jobs keep their price." };
 }
 
@@ -106,6 +97,7 @@ export async function removeIssuePrice(categoryId: string, subcategoryId: string
   const { error } = await createClient().from("service_pricing").update({ is_active: false }).eq("category_id", categoryId).eq("subcategory_id", subcategoryId).eq("is_active", true);
   if (error) return fromDbError(error);
   revalidatePath("/admin/services");
+  revalidateTag("catalogue");
   return { ok: true, message: "Issue price removed. The service price applies." };
 }
 
@@ -118,6 +110,7 @@ export async function saveArea(input: unknown): Promise<ActionResult> {
   const { error } = await createClient().from("service_areas").upsert({ pincode: v.pincode, area_name: v.areaName, city: v.city, state: v.state, is_active: v.isActive });
   if (error) return fromDbError(error, "Could not save the area.");
   revalidatePath("/admin/areas");
+  revalidateTag("service-areas");
   return { ok: true, message: `Pincode ${v.pincode} saved.` };
 }
 

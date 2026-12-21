@@ -10,11 +10,11 @@ import { cn } from "@/lib/utils";
  * steps a customer sees in the app. Tap the switch to replay.
  */
 const STEPS = [
-  { label: "Posted", line: "Sent to Pros who do electrical work near NIBM" },
-  { label: "Pro assigned", line: "A Pro claimed it. You get their name and number." },
+  { label: "Request sent", line: "Offered to well-rated electricians near NIBM in 5-minute windows" },
+  { label: "Pro accepted", line: "The first to accept gets the job. You see their name and rating." },
   { label: "On the way", line: "Follow them on a map while they travel, if they share location" },
   { label: "Working", line: "Extra parts? You approve the estimate first." },
-  { label: "Done", line: "Pay cash or UPI to the Pro. Receipt in the app." },
+  { label: "Done", line: "Complete with a PIN, pay cash or UPI, then rate the visit." },
 ];
 
 export function SwitchPanel() {

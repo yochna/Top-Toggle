@@ -63,7 +63,7 @@ export default async function CustomerHome() {
           <div className="rounded-2xl border border-dashed bg-card p-5">
             <p className="font-medium">No active jobs</p>
             <p className="mt-0.5 text-sm text-muted-foreground">Post one and Pros who work near you will see it.</p>
-            <Button asChild className="mt-4"><Link href="/app/book"><Plus />Post a job</Link></Button>
+            <Button asChild className="mt-4"><Link href="/app/book"><Plus />What needs repair?</Link></Button>
           </div>
         )}
       </section>

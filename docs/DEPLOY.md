@@ -115,14 +115,13 @@ modify or drop v1 tables.
   public launch, especially the privacy contact and liability wording.
 - [ ] Smoke test on production with real accounts (`npm run test:e2e` refuses
   non-local databases by design):
-  1. Sign up as a Pro at `/pro/join`, upload an ID.
-  2. In `/admin/pros`, verify the ID and approve.
-  3. Pro turns on duty.
-  4. Sign up as a customer, add an address in a served pincode, post a job.
-  5. Pro takes it from the pool, marks travel, arrival, work, completion.
-  6. Pro records cash; customer sees the receipt on the job.
-  7. Call the cron route with the bearer secret; expect HTTP 200 with a JSON summary (`email` reads `pending_integration` until Resend keys are set).
-- [ ] Check `/admin/audit` shows the approval and setting changes made above.
+  1. Sign up as a Pro at `/pro/join`, add basic and payout details. Confirm it is live straight away.
+  2. Pro turns on duty.
+  3. Sign up as a customer, add an address in a served pincode, tell us what needs repair.
+  4. Pro takes it from the pool, marks travel, arrival, work, completion.
+  5. Pro records cash; customer sees the receipt on the job.
+  6. Call the cron route with the bearer secret; expect HTTP 200 with a JSON summary (`email` reads `pending_integration` until Resend keys are set).
+- [ ] Check `/admin/audit` shows the account and setting changes made above.
 - [ ] Delete or suspend the test accounts.
 
 ## Not available at launch

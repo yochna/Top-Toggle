@@ -3,12 +3,12 @@ import { Ban, Clock, FileText, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ProStatus } from "@/lib/pro";
 
-/** Shown instead of jobs until the Pro is approved. */
+/** Shown when a Pro still needs to finish setup or is stopped by staff. */
 export function ProStatusCard({ status, note }: { status: ProStatus; note: string | null }) {
   const c = {
-    draft: { icon: FileText, title: "Finish your application", body: "Add a photo ID and send your profile for review.", cta: "Continue" },
-    pending: { icon: Clock, title: "We're checking your application", body: "You'll get a notification once it's reviewed. You can't see or take jobs until then.", cta: null },
-    rejected: { icon: XCircle, title: "Your application wasn't approved", body: note ?? "Update your details and send it again.", cta: "Update and resend" },
+    draft: { icon: FileText, title: "Finish your setup", body: "Add your basic details and payout information to start taking jobs.", cta: "Continue" },
+    pending: { icon: Clock, title: "Finish your setup", body: "Save your profile once more and you'll be live straight away.", cta: "Continue" },
+    rejected: { icon: XCircle, title: "Update your details", body: note ?? "Check your details and save again to start taking jobs.", cta: "Update details" },
     suspended: { icon: Ban, title: "Your account is suspended", body: note ?? "Contact support to find out more.", cta: null },
     approved: { icon: Clock, title: "", body: "", cta: null },
   }[status];

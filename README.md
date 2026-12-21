@@ -1,14 +1,14 @@
 # Tap & Toggle
 
-A home-repair marketplace. Customers post a job; verified independent
+A home-repair marketplace. Customers tell us what needs repair; independent
 professionals ("Pros") near them pick it up from an open-job pool; a staff
-console runs approvals, dispatch, catalogue, prices, payments, complaints and
-reports.
+console runs account controls, dispatch, catalogue, prices, payments,
+complaints and reports.
 
 | App | Path | For |
 |---|---|---|
 | Customer | `/app` | Anyone signed in who isn't staff. Mobile-first. |
-| Pro | `/pro`, `/pro/join` | Self-signup, then staff approval. Mobile-first. |
+| Pro | `/pro`, `/pro/join` | Self-service signup; live once the profile is saved. Mobile-first. |
 | Staff console | `/admin` | Staff with roles: super admin, operations, support, finance. Desktop-first. |
 
 Stack: Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres
@@ -71,7 +71,7 @@ grants roles in **Team & roles** (`/admin/team`).
 Nothing is bookable until staff set it up. In the console:
 
 1. **Service areas** (`/admin/areas`): add each pincode you serve. Customers
-   can post jobs only to these pincodes; the landing page checks them live.
+   can request repairs only in these pincodes; the landing page checks them live.
 2. **Services & pricing** (`/admin/services`): the default categories are
    seeded. Hide the ones you don't offer, add issues, and set prices
    (fixed, inspection/visit charge, or quote after visit). A service with no
@@ -80,9 +80,10 @@ Nothing is bookable until staff set it up. In the console:
    working days and hours, slot length and capacity, cancellation cutoffs,
    how long a job may stay unclaimed before staff are alerted, Pro travel
    radius limits, holidays.
-4. **Pros** (`/admin/pros`): Pros apply at `/pro/join` with their skills,
-   base pincode or map location, travel radius and a photo ID. Verify the
-   document, then approve. Only approved Pros who are on duty see the pool.
+4. **Pros** (`/admin/pros`): Pros sign up at `/pro/join` with their skills,
+   base pincode or map location, travel radius and UPI or bank details. No photo
+   ID or approval wait: they go live as soon as they save. Only Pros on duty see
+   the pool; staff can suspend an account if needed.
 
 ## Scheduled work
 
@@ -117,6 +118,6 @@ npm run test:e2e
 ```
 
 Drives the whole flow in Chromium against `npm run dev` and local Supabase:
-Pro applies, staff approve, customer posts, Pro claims and completes, cash is
-recorded and the customer sees the receipt. Seeds its own users and a
-throwaway pincode; refuses to run against a non-local Supabase.
+Pro signs up and goes live, customer requests a repair, Pro claims and
+completes it, cash is recorded and the customer sees the receipt. Seeds its
+own users and a throwaway pincode; refuses to run against a non-local Supabase.

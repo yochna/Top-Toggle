@@ -57,8 +57,8 @@ export const LIVE_STATUSES: BookingStatus[] = ["assigned", "on_the_way", "arrive
 
 /** Customer-facing progress steps. */
 export const PROGRESS: { key: BookingStatus[]; label: string }[] = [
-  { key: ["open"], label: "Posted" },
-  { key: ["assigned"], label: "Pro assigned" },
+  { key: ["open"], label: "Request sent" },
+  { key: ["assigned"], label: "Pro accepted" },
   { key: ["on_the_way", "arrived"], label: "On the way" },
   { key: ["in_progress", "awaiting_approval"], label: "Working" },
   { key: ["work_completed", "closed"], label: "Done" },

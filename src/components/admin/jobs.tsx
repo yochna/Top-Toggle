@@ -70,7 +70,7 @@ export function AssignPanel({ bookingId, suggestions, currentProId }: { bookingI
   const sorted = [...suggestions].sort((a, b) => Number(eligible(b)) - Number(eligible(a)) || Number(b.in_area) - Number(a.in_area) || Number(b.on_duty) - Number(a.on_duty) || (a.distance_km ?? 999) - (b.distance_km ?? 999));
   return (
     <div className="space-y-3">
-      {sorted.length === 0 ? <p className="text-sm text-muted-foreground">No approved Pros yet.</p> : (
+      {sorted.length === 0 ? <p className="text-sm text-muted-foreground">No live Pros yet.</p> : (
         <ul className="max-h-80 divide-y overflow-y-auto rounded-lg border">
           {sorted.map((p) => {
             const ok = eligible(p);

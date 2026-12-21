@@ -10,11 +10,11 @@ export default function TermsPage() {
       <div className="mt-8 space-y-6 text-[15px] leading-7">
         <section>
           <h2 className="text-lg font-semibold">The service</h2>
-          <p className="mt-1">Tap &amp; Toggle connects customers who need home repairs with independent service professionals (&ldquo;Pros&rdquo;). We verify each Pro&apos;s photo ID before approving them. The Pro who takes your job carries out the work.</p>
+          <p className="mt-1">Tap &amp; Toggle connects customers who need home repairs with independent service professionals (&ldquo;Pros&rdquo;). Pros sign up with basic details and a way to be paid. The Pro who takes your job carries out the work.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Your account</h2>
-          <p className="mt-1">Keep your sign-in details private. Post jobs only for addresses where you are allowed to arrange work. Don&apos;t upload unlawful content or other people&apos;s personal information.</p>
+          <p className="mt-1">Keep your sign-in details private. Request repairs only for addresses where you are allowed to arrange work. Don&apos;t upload unlawful content or other people&apos;s personal information.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Estimates and payments</h2>

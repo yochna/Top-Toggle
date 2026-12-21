@@ -8,14 +8,12 @@ import { todayIn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/icons";
-import { PhotoUpload, DocumentUpload } from "@/components/pro/uploads";
+import { PhotoUpload } from "@/components/pro/uploads";
 import { DeleteLeaveButton, LeaveForm } from "@/components/pro/job-actions";
-import { DOCUMENT_LABEL } from "@/lib/validation/pro";
 
 export const metadata = { title: "Profile" };
 
-const STATUS = { draft: ["Not sent", "neutral"], pending: ["Under review", "amber"], approved: ["Approved", "green"], rejected: ["Not approved", "red"], suspended: ["Suspended", "red"] } as const;
-const DOC_STATE = { pending: ["Being checked", "amber"], verified: ["Verified", "green"], rejected: ["Rejected", "red"] } as const;
+const STATUS = { draft: ["Finish setup", "neutral"], pending: ["Finish setup", "amber"], approved: ["Live", "green"], rejected: ["Update details", "red"], suspended: ["Suspended", "red"] } as const;
 
 export default async function ProProfilePage() {
   const ctx = await requirePro();
@@ -82,17 +80,12 @@ export default async function ProProfilePage() {
       )}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold">Documents</h2>
-        <ul className="divide-y rounded-2xl border bg-card text-sm">
-          {pro.documents.map((d) => (
-            <li key={d.id} className="flex items-center gap-3 px-4 py-2.5">
-              <span className="flex-1">{DOCUMENT_LABEL[d.kind]}<span className="text-muted-foreground"> · {fmtDate(d.createdAt)}</span>{d.note && <span className="block text-xs text-muted-foreground">{d.note}</span>}</span>
-              <Badge tone={DOC_STATE[d.state][1]}>{DOC_STATE[d.state][0]}</Badge>
-            </li>
-          ))}
-          {pro.documents.length === 0 && <li className="px-4 py-3 text-muted-foreground">No documents yet.</li>}
-        </ul>
-        {pro.status !== "suspended" && <DocumentUpload userId={ctx.userId} defaultKind="certificate" />}
+        <h2 className="text-lg font-bold">Payout details</h2>
+        <p className="text-sm text-muted-foreground">Only you and authorised staff can see these.</p>
+        <dl className="divide-y rounded-2xl border bg-card text-sm">
+          <div className="flex gap-4 px-4 py-3"><dt className="w-24 shrink-0 text-muted-foreground">UPI</dt><dd>{pro.bankUpiId ?? "—"}</dd></div>
+          <div className="flex gap-4 px-4 py-3"><dt className="w-24 shrink-0 text-muted-foreground">Bank</dt><dd>{pro.bankAccountNumber ? `A/c ••••${pro.bankAccountNumber.slice(-4)} · ${pro.bankIfsc ?? ""}` : pro.bankAccountHolder || "—"}</dd></div>
+        </dl>
       </section>
     </div>
   );

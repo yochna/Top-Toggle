@@ -20,24 +20,18 @@ INSERT INTO public.staff_roles(user_id, role_id) SELECT :sup, id FROM public.rol
 INSERT INTO public.service_areas(pincode, area_name, city) VALUES ('411045', 'Baner', 'Pune');
 SELECT id AS carp FROM public.service_categories WHERE slug = 'carpenter' \gset
 INSERT INTO public.service_pricing(category_id, pricing_type, amount) VALUES (:'carp', 'inspection', 149);
-INSERT INTO storage.objects(bucket_id, name, metadata) VALUES ('pro-documents', :prou || '/id.pdf', '{"mimetype":"application/pdf","size":5000}');
 SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date + 2) AS day2 \gset
 
--- A carpenter Pro in Baner, approved by operations.
+-- A carpenter Pro in Baner, live straight after signup.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.save_pro_profile('Carpenter Pro', '+919800000010', NULL, 9, ARRAY[:'carp']::uuid[], 'Baner', '411045', 18.559, 73.786, 8, NULL) AS pid \gset
-SELECT public.add_pro_document('id_proof', :prou || '/id.pdf') AS doc \gset
-SELECT public.submit_pro_application();
+SELECT public.save_pro_profile('Carpenter Pro', '+919800000010', NULL, 9, ARRAY[:'carp']::uuid[], 'Baner', '411045', 18.559, 73.786, 8, NULL, 'carpenter@upi', NULL, NULL, NULL) AS pid \gset
 SELECT set_config('request.jwt.claim.sub', :fin, false);
-SELECT public.t_expect(format('SELECT public.review_pro(%L, ''approve'')', :'pid'), '42501', 'finance approves pros');
-SELECT set_config('request.jwt.claim.sub', :sup, false);
-SELECT public.review_pro_document(:'doc', 'verified');
-SELECT public.review_pro(:'pid', 'approve');
+SELECT public.t_expect(format('SELECT public.review_pro(%L, ''suspend'')', :'pid'), '42501', 'finance reviews pros');
 SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.set_my_availability('available');
 
--- Customer posts; Pro claims and works.
+-- Customer requests a repair; Pro claims and works.
 SELECT set_config('request.jwt.claim.sub', :cus, false);
 SELECT public.save_address(NULL, 'Home', 'Cust', '+919833333333', 'B-4 Baner Rd', NULL, NULL, 'Baner', 'Pune', 'MH', '411045', 18.561, 73.789, 'map') AS addr \gset
 SELECT (public.create_booking(:'addr', :'carp', NULL, 'Wardrobe door hinge broken', 'normal', :'day2', '12:00')->>'id') AS b \gset
