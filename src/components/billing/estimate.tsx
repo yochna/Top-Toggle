@@ -50,7 +50,7 @@ export function EstimateView({ estimate, compact }: { estimate: EstimateProps; c
   );
 }
 
-/** Resident approves/rejects; the office decides on the resident's behalf with a note. */
+/** Customer approves/rejects; staff can decide on the customer's behalf with a note. */
 export function EstimateDecision({ estimateId, office }: { estimateId: string; office?: boolean }) {
   const [open, setOpen] = useState<null | "approve" | "reject">(null);
   const [note, setNote] = useState("");
@@ -67,8 +67,8 @@ export function EstimateDecision({ estimateId, office }: { estimateId: string; o
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{open === "approve" ? "Approve on the resident's behalf" : "Reject estimate"}</DialogTitle>
-            <DialogDescription>{office ? "Record how the resident gave their decision." : "The technician and office will see your reason."}</DialogDescription>
+            <DialogTitle>{open === "approve" ? "Approve on the customer's behalf" : "Reject estimate"}</DialogTitle>
+            <DialogDescription>{office ? "Record how the customer gave their decision." : "The Pro will see your reason."}</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
             <Label htmlFor="est-note">{office ? "Note" : "Reason"}</Label>
@@ -109,7 +109,7 @@ export function EstimateForm({ bookingId, trigger, revising }: { bookingId: stri
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{revising ? "Revise estimate" : "Send estimate"}</DialogTitle>
-          <DialogDescription>The resident must approve before you continue. {revising ? "This replaces the estimate waiting for approval." : ""}</DialogDescription>
+          <DialogDescription>The customer must approve before you continue. {revising ? "This replaces the estimate waiting for approval." : ""}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">

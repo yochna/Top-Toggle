@@ -4,7 +4,7 @@ import { updateSession } from "@/lib/supabase/middleware";
 const PROTECTED = ["/app", "/admin", "/pro", "/receipts", "/go"];
 
 /**
- * Authentication gate only. Authorisation (which portal, which society,
+ * Authentication gate only. Authorisation (which portal,
  * which permission) is enforced server-side in each layout and by RLS.
  */
 export async function middleware(request: NextRequest) {

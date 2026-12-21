@@ -33,7 +33,7 @@ export type Ledger = {
   refunds: { id: string; amount: number; reason: string; reference: string | null; processed_at: string | null }[];
 };
 
-/** Payment ledger for a booking, or null if none yet / not visible (technicians). */
+/** Payment ledger for a booking, or null if none yet / not visible (not your job). */
 export async function getLedger(bookingId: string): Promise<Ledger | null> {
   const { data } = await createClient()
     .from("payments")

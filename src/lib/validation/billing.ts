@@ -24,8 +24,9 @@ export const decideEstimateSchema = z.object({
   note: z.string().trim().max(500).nullish().transform((v) => v || null),
 });
 
-/** Methods the office can record. Online gateway payments are not enabled. */
+/** Methods staff can record (Pros: cash and UPI only). Online gateway payments are not enabled. */
 export const PAYMENT_METHODS = ["cash", "upi", "bank_transfer", "card", "other"] as const;
+export const PRO_PAYMENT_METHODS = ["cash", "upi"] as const;
 export const PAYMENT_METHOD_LABEL: Record<string, string> = {
   cash: "Cash", upi: "UPI", bank_transfer: "Bank transfer", card: "Card (terminal)", other: "Other", gateway: "Online (gateway)",
 };

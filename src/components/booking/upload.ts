@@ -10,13 +10,13 @@ export function checkPhoto(f: File): string | null {
 }
 
 /** Uploads photos to the private booking-media bucket; returns storage paths. */
-export async function uploadBookingPhotos(societyId: string, bookingId: string, files: File[]) {
+export async function uploadBookingPhotos(bookingId: string, files: File[]) {
   const supabase = createClient();
   const paths: string[] = [];
   const failed: string[] = [];
   for (const f of files) {
     const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
-    const path = `${societyId}/${bookingId}/${crypto.randomUUID()}.${ext}`;
+    const path = `${bookingId}/${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage.from("booking-media").upload(path, f, { contentType: f.type, upsert: false });
     if (error) failed.push(f.name);
     else paths.push(path);

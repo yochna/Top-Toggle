@@ -20,7 +20,7 @@ export function renderNotificationEmail(n: NotificationEmail, appUrl: string) {
 <tr><td style="padding:12px 28px 0;font-size:18px;font-weight:600">${escapeHtml(n.title)}</td></tr>
 <tr><td style="padding:8px 28px 0;font-size:15px;line-height:1.5;white-space:pre-wrap">${escapeHtml(n.body)}</td></tr>
 ${href ? `<tr><td style="padding:20px 28px 0"><a href="${escapeHtml(href)}" style="display:inline-block;background:#16A36A;color:#ffffff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:10px">Open in Tap &amp; Toggle</a></td></tr>` : ""}
-<tr><td style="padding:24px 28px;font-size:12px;color:#718078">You get this because you use Tap &amp; Toggle with your society. You can turn off email updates in your profile.</td></tr>
+<tr><td style="padding:24px 28px;font-size:12px;color:#718078">You get this because you have a Tap &amp; Toggle account. You can turn off email updates in your profile.</td></tr>
 </table></td></tr></table></body></html>`;
   const text = `${greeting}\n\n${n.title}\n\n${n.body}${href ? `\n\nOpen: ${href}` : ""}\n\n— ${from}\nTurn off email updates in your profile.`;
   return { subject, html, text };

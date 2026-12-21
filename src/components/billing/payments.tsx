@@ -67,8 +67,8 @@ function TxList({ l, canVoid }: { l: LedgerProps; canVoid?: boolean }) {
   );
 }
 
-/** Resident view: amounts and receipts, and a clear note that payment is offline. */
-export function ResidentPayment({ ledger }: { ledger: LedgerProps }) {
+/** Customer view: amounts and receipts, and a clear note that payment is offline. */
+export function CustomerPayment({ ledger }: { ledger: LedgerProps }) {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
@@ -76,7 +76,7 @@ export function ResidentPayment({ ledger }: { ledger: LedgerProps }) {
         <PaymentStatusBadge status={ledger.status} payable={ledger.payable} />
       </div>
       <Totals l={ledger} />
-      {ledger.payable - ledger.paid > 0 && <p className="text-xs text-muted-foreground">Pay at the society office (cash, UPI or bank transfer). Online payment isn't available yet. You'll get a receipt here once it's recorded.</p>}
+      {ledger.payable - ledger.paid > 0 && <p className="text-xs text-muted-foreground">Pay the Pro in cash or by UPI once the work is done. Online payment isn't available yet. Your receipt appears here when the payment is recorded.</p>}
       <TxList l={ledger} />
     </section>
   );
@@ -119,7 +119,7 @@ function RecordPaymentDialog({ bookingId, due, disabled }: { bookingId: string; 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Record payment</DialogTitle>
-          <DialogDescription>For money already received by the office. A numbered receipt is issued.</DialogDescription>
+          <DialogDescription>For money already received. A numbered receipt is issued.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5"><Label htmlFor="pay-amount">Amount (₹)</Label><Input id="pay-amount" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
@@ -177,7 +177,7 @@ function RefundDialog({ bookingId, max }: { bookingId: string; max: number }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button size="sm" variant="outline"><Undo2 />Refund</Button></DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>Record refund</DialogTitle><DialogDescription>Record money already paid back to the resident (up to {inr(max)}).</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Record refund</DialogTitle><DialogDescription>Record money already paid back to the customer (up to {inr(max)}).</DialogDescription></DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5"><Label htmlFor="rf-amount">Amount (₹)</Label><Input id="rf-amount" type="number" min="0" max={max} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
           <div className="space-y-1.5"><Label htmlFor="rf-reason">Reason</Label><Textarea id="rf-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} /></div>

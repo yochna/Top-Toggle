@@ -95,7 +95,7 @@ export function RescheduleDialog({ bookingId, slots, trigger }: { bookingId: str
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Choose a new time</DialogTitle>
-          <DialogDescription>If a technician was already scheduled, the office will re-confirm with them.</DialogDescription>
+          <DialogDescription>Your job goes back to Pros nearby with the new time. If a Pro had taken it, they&apos;re released.</DialogDescription>
         </DialogHeader>
         <SlotPicker slots={slots} date={date} slot={slot} onChange={(d, s) => { setDate(d); setSlot(s); }} />
         <DialogFooter>
@@ -108,7 +108,7 @@ export function RescheduleDialog({ bookingId, slots, trigger }: { bookingId: str
   );
 }
 
-export function AddPhotosDialog({ bookingId, societyId, kind = "issue", trigger }: { bookingId: string; societyId: string; kind?: "issue" | "before" | "after"; trigger?: React.ReactNode }) {
+export function AddPhotosDialog({ bookingId, kind = "issue", trigger }: { bookingId: string; kind?: "issue" | "before" | "after"; trigger?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [pending, start] = useTransition();
@@ -125,7 +125,7 @@ export function AddPhotosDialog({ bookingId, societyId, kind = "issue", trigger 
             disabled={!files.length}
             onClick={() =>
               start(async () => {
-                const up = await uploadBookingPhotos(societyId, bookingId, files);
+                const up = await uploadBookingPhotos(bookingId, files);
                 const r = up.paths.length ? await registerAttachments(bookingId, kind, up.paths) : { ok: false as const, error: "Upload failed." };
                 if (!r.ok) return void toast.error(r.error);
                 if (up.failed.length) toast.warning(`${up.failed.length} photo(s) failed to upload.`);
@@ -144,12 +144,12 @@ export function AddPhotosDialog({ bookingId, societyId, kind = "issue", trigger 
   );
 }
 
-/** Resident's choices once the technician marks the work complete. */
+/** Customer's choices once the Pro marks the work complete. */
 export function CompletionPrompt({ bookingId }: { bookingId: string }) {
   return (
     <div className="rounded-2xl border border-primary/30 bg-secondary/60 p-4">
       <div className="font-medium">Is the problem fixed?</div>
-      <p className="mt-0.5 text-sm text-muted-foreground">Confirm to close the request, or tell us what's still wrong.</p>
+      <p className="mt-0.5 text-sm text-muted-foreground">Confirm to close the job, or tell the Pro what's still wrong.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <TransitionButton bookingId={bookingId} to="closed"><CheckCircle2 />Yes, it's fixed</TransitionButton>
         <NoteTransitionDialog
@@ -170,12 +170,12 @@ export function CancelDialog({ bookingId }: { bookingId: string }) {
     <NoteTransitionDialog
       bookingId={bookingId}
       to="cancelled"
-      title="Cancel request"
-      description="The office and any assigned technician will be told."
+      title="Cancel job"
+      description="If a Pro has taken it, they'll be told."
       label="Reason"
       placeholder="e.g. Fixed it myself"
       destructive
-      trigger={<Button variant="ghost" className="text-destructive hover:text-destructive"><XCircle />Cancel request</Button>}
+      trigger={<Button variant="ghost" className="text-destructive hover:text-destructive"><XCircle />Cancel job</Button>}
     />
   );
 }

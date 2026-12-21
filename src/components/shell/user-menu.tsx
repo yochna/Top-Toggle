@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, Check, Download, LayoutGrid, LogOut, User } from "lucide-react";
+import { Check, Download, LayoutGrid, LogOut, User } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,17 +10,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { signOut, switchSociety } from "@/app/(auth)/actions";
+import { signOut } from "@/app/(auth)/actions";
 import { initials } from "@/lib/utils";
 import { useInstallPrompt } from "@/components/pwa/use-install-prompt";
 
 export type ShellUser = {
   name: string;
   email: string | null;
-  societies: { id: string; name: string }[];
-  activeSocietyId: string | null;
   portals: { href: string; label: string; current: boolean }[];
-  isPlatformAdmin: boolean;
   profileHref?: string;
 };
 
@@ -58,24 +55,6 @@ export function UserMenu({ user, compact }: { user: ShellUser; compact?: boolean
               </Link>
             </DropdownMenuItem>
           ))}
-        {user.isPlatformAdmin && (
-          <DropdownMenuItem asChild>
-            <Link href="/platform"><LayoutGrid />Platform admin</Link>
-          </DropdownMenuItem>
-        )}
-        {user.societies.length > 1 && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>Society</DropdownMenuLabel>
-            {user.societies.map((s) => (
-              <DropdownMenuItem key={s.id} onSelect={() => switchSociety(s.id, "/go")}>
-                <Building2 />
-                <span className="flex-1 truncate">{s.name}</span>
-                {s.id === user.activeSocietyId && <Check className="!text-primary" />}
-              </DropdownMenuItem>
-            ))}
-          </>
-        )}
         <DropdownMenuSeparator />
         {install.canInstall && (
           <DropdownMenuItem onSelect={() => install.prompt()}>

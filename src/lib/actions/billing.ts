@@ -12,11 +12,11 @@ import {
 function refresh() {
   revalidatePath("/app", "layout");
   revalidatePath("/admin", "layout");
-  revalidatePath("/technician", "layout");
+  revalidatePath("/pro", "layout");
 }
 
 export async function submitEstimate(input: unknown): Promise<ActionResult> {
-  const a = await authorize("jobs.work", "bookings.manage");
+  const a = await authorize();
   if (!a.ok) return fail(a.error);
   const p = estimateSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
@@ -39,14 +39,14 @@ export async function decideEstimate(input: unknown): Promise<ActionResult> {
 }
 
 export async function recordPayment(input: unknown): Promise<ActionResult<{ receiptId: string; receiptNumber: string }>> {
-  const a = await authorize("payments.record");
+  const a = await authorize();
   if (!a.ok) return fail(a.error);
   const p = recordPaymentSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
   const supabase = createClient();
   let paidAt: string | null = null;
   if (p.data.paidOn && p.data.paidOn !== todayIn()) {
-    const { data, error } = await supabase.rpc("tt_local_ts", { p_society_id: a.auth.societyId, p_date: p.data.paidOn, p_time: "12:00" });
+    const { data, error } = await supabase.rpc("tt_local_ts", { p_date: p.data.paidOn, p_time: "12:00" });
     if (error) return fromDbError(error);
     paidAt = data as string;
   }
@@ -61,7 +61,7 @@ export async function recordPayment(input: unknown): Promise<ActionResult<{ rece
 }
 
 export async function recordRefund(input: unknown): Promise<ActionResult> {
-  const a = await authorize("payments.refund");
+  const a = await authorize({ anyOf: ["payments.refund"] });
   if (!a.ok) return fail(a.error);
   const p = refundSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
@@ -72,7 +72,7 @@ export async function recordRefund(input: unknown): Promise<ActionResult> {
 }
 
 export async function voidPayment(input: unknown): Promise<ActionResult> {
-  const a = await authorize("payments.refund");
+  const a = await authorize({ anyOf: ["payments.refund"] });
   if (!a.ok) return fail(a.error);
   const p = voidSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
@@ -83,7 +83,7 @@ export async function voidPayment(input: unknown): Promise<ActionResult> {
 }
 
 export async function setAmountPayable(input: unknown): Promise<ActionResult> {
-  const a = await authorize("payments.record");
+  const a = await authorize({ anyOf: ["payments.record"] });
   if (!a.ok) return fail(a.error);
   const p = payableSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);

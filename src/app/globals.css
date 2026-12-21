@@ -63,3 +63,12 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Map pins (Leaflet divIcons) */
+.tt-pin { position: relative; display: flex; height: 36px; width: 36px; align-items: center; justify-content: center; }
+.tt-pin-home { height: 34px; width: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #176B43; box-shadow: 0 6px 14px rgba(23,107,67,.35); border: 2px solid #fff; }
+.tt-pin-home svg { transform: rotate(45deg); }
+.tt-pin-dot { position: relative; height: 16px; width: 16px; border-radius: 9999px; background: #16A36A; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.tt-pin-pulse { position: absolute; inset: 4px; border-radius: 9999px; background: rgba(22,163,106,.35); animation: pulse-ring 1.8s cubic-bezier(.2,.7,.2,1) infinite; }
+@keyframes pulse-ring { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(2.2); opacity: 0; } }
+.leaflet-container { font-family: var(--font-sans), system-ui, sans-serif; }

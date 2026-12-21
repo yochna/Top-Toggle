@@ -34,13 +34,16 @@ export function ProgressBar({ status }: { status: BookingStatus }) {
 export type HistoryItem = { id: number; to_status: BookingStatus; event: string; note: string | null; created_at: string; actor?: string | null };
 
 const EVENT_LABEL: Record<string, string> = {
-  created: "Request raised",
-  assigned: "Technician assigned",
-  reassigned: "Technician changed",
-  accepted: "Technician confirmed the visit",
-  declined: "Technician declined",
+  created: "Job posted",
+  claimed: "A Pro took the job",
+  assigned: "Pro assigned by our team",
+  reassigned: "Pro changed",
+  released: "Pro released the job. Back to finding a Pro",
   rescheduled: "Rescheduled",
-  reopened: "Reopened — not fixed",
+  reopened: "Reopened, not fixed",
+  estimate_submitted: "Estimate sent for approval",
+  estimate_approved: "Estimate approved",
+  estimate_rejected: "Estimate declined",
 };
 
 export function Timeline({ items, timeZone = "Asia/Kolkata" }: { items: HistoryItem[]; timeZone?: string }) {

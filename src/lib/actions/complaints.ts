@@ -13,13 +13,13 @@ function refresh() {
 }
 
 export async function raiseComplaint(input: unknown): Promise<ActionResult<{ id: string; reference: string }>> {
-  const a = await authorize("bookings.create");
+  const a = await authorize();
   if (!a.ok) return fail(a.error);
   const p = raiseComplaintSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
-  if (!(await rateLimit(`complaint:${a.auth.ctx.userId}`, 10, 60 * 60_000))) return fail("Too many complaints in a short time. Please try again later.");
+  if (!(await rateLimit(`complaint:${a.ctx.userId}`, 10, 60 * 60_000))) return fail("Too many complaints in a short time. Please try again later.");
   const { data, error } = await createClient().rpc("raise_complaint", {
-    p_society_id: a.auth.societyId, p_booking_id: p.data.bookingId, p_subject: p.data.subject,
+    p_booking_id: p.data.bookingId, p_subject: p.data.subject,
     p_description: p.data.description, p_wants_revisit: p.data.wantsRevisit,
   });
   if (error) return fromDbError(error, "Could not submit the complaint.");
@@ -40,7 +40,7 @@ export async function updateComplaint(input: unknown): Promise<ActionResult> {
 }
 
 export async function createRevisit(input: unknown): Promise<ActionResult<{ id: string; reference: string }>> {
-  const a = await authorize("complaints.manage");
+  const a = await authorize({ anyOf: ["complaints.manage"] });
   if (!a.ok) return fail(a.error);
   const p = revisitSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);

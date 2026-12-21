@@ -2,8 +2,9 @@
 
 import { cn } from "@/lib/utils";
 import { fmtClock } from "@/lib/bookings";
+import type { SlotRow } from "@/lib/actions/bookings";
+export type { SlotRow };
 
-export type SlotRow = { day: string; slot: string | null; available: boolean; reason: string | null };
 
 const dayFmt = new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "UTC" });
 const numFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -42,7 +43,7 @@ export function SlotPicker({ slots, date, slot, onChange }: { slots: SlotRow[]; 
         })}
       </div>
       {closed ? (
-        <p className="text-sm text-muted-foreground">{closed.reason === "holiday" ? "Society holiday — no visits." : "No visits on this day."}</p>
+        <p className="text-sm text-muted-foreground">{closed.reason === "holiday" ? "Holiday. No visits this day." : "No visits on this day."}</p>
       ) : daySlots.length ? (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Time">
           {daySlots.map((s) => {

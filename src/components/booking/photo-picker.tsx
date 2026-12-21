@@ -47,7 +47,7 @@ export function PhotoPicker({ files, onChange, required }: { files: File[]; onCh
           </label>
         )}
       </div>
-      <p className="mt-1.5 text-xs text-muted-foreground">{required ? "A photo is required for this service." : "Optional — a photo helps the technician come prepared."} Up to {MAX_PHOTOS}.</p>
+      <p className="mt-1.5 text-xs text-muted-foreground">{required ? "A photo is required for this service. " : ""}Up to {MAX_PHOTOS} photos.</p>
     </div>
   );
 }

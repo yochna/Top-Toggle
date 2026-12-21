@@ -36,7 +36,7 @@ export function ComplaintForm({ booking }: { booking: { id: string; label: strin
       {booking && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={wantsRevisit} onChange={(e) => setWantsRevisit(e.target.checked)} />
-          I'd like a technician to come back and fix it
+          I'd like a Pro to come back and fix it
         </label>
       )}
       <Button type="submit" size="lg" className="w-full" loading={pending} disabled={subject.trim().length < 3 || description.trim().length < 5}>Submit complaint</Button>
@@ -44,8 +44,8 @@ export function ComplaintForm({ booking }: { booking: { id: string; label: strin
   );
 }
 
-/** Resident: comment while open, or reopen within 14 days of an outcome. */
-export function ResidentComplaintReply({ complaintId, status, canReopen }: { complaintId: string; status: ComplaintStatus; canReopen: boolean }) {
+/** Customer: comment while open, or reopen within 14 days of an outcome. */
+export function CustomerComplaintReply({ complaintId, status, canReopen }: { complaintId: string; status: ComplaintStatus; canReopen: boolean }) {
   const [note, setNote] = useState("");
   const { pending, run } = useAction();
   const closed = status === "resolved" || status === "rejected";
@@ -87,13 +87,13 @@ export function OfficeComplaintActions({ complaintId, status }: { complaintId: s
         </NativeSelect>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="c-note">{outcome ? "Outcome for the resident" : "Note"}</Label>
+        <Label htmlFor="c-note">{outcome ? "Outcome for the customer" : "Note"}</Label>
         <Textarea id="c-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
       </div>
       {!outcome && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
-          Internal note (hidden from the resident)
+          Internal note (hidden from the customer)
         </label>
       )}
       <Button className="w-full" loading={pending} disabled={needsNote && note.trim().length < 3}
@@ -120,7 +120,7 @@ export function RevisitDialog({ complaintId, slots }: { complaintId: string; slo
           <Button loading={pending} disabled={!date || !slot}
             onClick={() => run(() => createRevisit({ complaintId, date, slot }), {
               refresh: false,
-              onSuccess: (r) => { setOpen(false); if (r.ok && r.data) { toast.message("Assign a technician to the revisit."); router.push(`/admin/bookings/${r.data.id}`); } },
+              onSuccess: (r) => { setOpen(false); if (r.ok && r.data) { toast.message("Revisit booked. It's offered to the original Pro first."); router.push(`/admin/jobs/${r.data.id}`); } },
             })}>
             Book revisit
           </Button>

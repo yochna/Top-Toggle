@@ -7,9 +7,9 @@ import { Logo } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 import { UserMenu, type ShellUser } from "./user-menu";
 
-export type TabItem = { href: string; label: string; icon: IconName; badge?: number };
+export type TabItem = { href: string; label: string; icon: IconName; badge?: number; primary?: boolean };
 
-/** Mobile-first app frame with a bottom tab bar (resident & technician). */
+/** Mobile-first app frame with a bottom tab bar (customers & Pros). */
 export function MobileShell({
   tabs,
   user,
@@ -30,7 +30,7 @@ export function MobileShell({
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
           <Logo withText={false} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold leading-tight">{title}</div>
+            <div className="truncate font-display text-[15px] font-bold leading-tight">{title}</div>
             {subtitle && <div className="truncate text-xs text-muted-foreground">{subtitle}</div>}
           </div>
           <UserMenu user={user} compact />
@@ -52,7 +52,13 @@ export function MobileShell({
                     active ? "text-primary" : "text-muted-foreground",
                   )}
                 >
-                  <Icon name={t.icon} className="h-[22px] w-[22px]" />
+                  {t.primary ? (
+                    <span className={cn("-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-[0_8px_20px_-6px_rgba(22,163,106,.7)] ring-4 ring-background transition-transform active:scale-95", active && "bg-brand-deep")}>
+                      <Icon name={t.icon} className="h-6 w-6" />
+                    </span>
+                  ) : (
+                    <Icon name={t.icon} className="h-[22px] w-[22px]" />
+                  )}
                   {t.label}
                   {!!t.badge && (
                     <span className="absolute left-1/2 top-1.5 ml-2 min-w-[18px] rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-[18px] text-white">

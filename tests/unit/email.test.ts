@@ -5,17 +5,17 @@ import { sendWithResend } from "../../src/lib/email/resend.ts";
 
 test("escapes HTML in user-supplied text", () => {
   assert.equal(escapeHtml(`<b>"x" & 'y'</b>`), "&lt;b&gt;&quot;x&quot; &amp; &#39;y&#39;&lt;/b&gt;");
-  const m = renderNotificationEmail({ title: "<script>", body: "a & b", link: null, societyName: "Palm <Court>", toName: null }, "https://app.example");
+  const m = renderNotificationEmail({ title: "<script>", body: "a & b", link: null, businessName: "Palm <Court>", toName: null }, "https://app.example");
   assert.ok(!m.html.includes("<script>"));
   assert.ok(m.html.includes("Palm &lt;Court&gt;"));
 });
 
 test("links only to app paths, made absolute", () => {
-  const ok = renderNotificationEmail({ title: "t", body: "b", link: "/app/requests/1", societyName: null, toName: "Rita Resident" }, "https://app.example/");
+  const ok = renderNotificationEmail({ title: "t", body: "b", link: "/app/requests/1", businessName: null, toName: "Rita Resident" }, "https://app.example/");
   assert.ok(ok.html.includes('href="https://app.example/app/requests/1"'));
   assert.ok(ok.text.includes("Hello Rita,"));
   for (const bad of ["https://evil.example", "//evil.example", "javascript:alert(1)"]) {
-    const m = renderNotificationEmail({ title: "t", body: "b", link: bad, societyName: null, toName: null }, "https://app.example");
+    const m = renderNotificationEmail({ title: "t", body: "b", link: bad, businessName: null, toName: null }, "https://app.example");
     assert.ok(!m.html.includes("evil") && !m.html.includes("javascript"), bad);
   }
 });
