@@ -1,0 +1,70 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Icon, type IconName } from "@/components/icons";
+import { Logo } from "@/components/brand/logo";
+import { cn } from "@/lib/utils";
+import { UserMenu, type ShellUser } from "./user-menu";
+
+export type TabItem = { href: string; label: string; icon: IconName; badge?: number };
+
+/** Mobile-first app frame with a bottom tab bar (resident & technician). */
+export function MobileShell({
+  tabs,
+  user,
+  title,
+  subtitle,
+  children,
+}: {
+  tabs: TabItem[];
+  user: ShellUser;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  return (
+    <div className="min-h-dvh bg-background">
+      <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
+          <Logo withText={false} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold leading-tight">{title}</div>
+            {subtitle && <div className="truncate text-xs text-muted-foreground">{subtitle}</div>}
+          </div>
+          <UserMenu user={user} compact />
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5">{children}</main>
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur" aria-label="Primary">
+        <ul className="mx-auto grid max-w-3xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+          {tabs.map((t) => {
+            const root = t.href.split("/").length <= 2;
+            const active = root ? pathname === t.href : pathname.startsWith(t.href);
+            return (
+              <li key={t.href}>
+                <Link
+                  href={t.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative flex flex-col items-center gap-1 pb-1 pt-2.5 text-[11px] font-medium",
+                    active ? "text-primary" : "text-muted-foreground",
+                  )}
+                >
+                  <Icon name={t.icon} className="h-[22px] w-[22px]" />
+                  {t.label}
+                  {!!t.badge && (
+                    <span className="absolute left-1/2 top-1.5 ml-2 min-w-[18px] rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-[18px] text-white">
+                      {t.badge > 99 ? "99+" : t.badge}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
+  );
+}

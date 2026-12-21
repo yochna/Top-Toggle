@@ -1,93 +1,54 @@
 import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
 
+/**
+ * Tap & Toggle design tokens. Colours are CSS variables (see globals.css) so
+ * components can be themed per surface without new classes.
+ */
 const config: Config = {
-  content: [
-    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/config/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  content: ["./src/**/*.{ts,tsx}"],
   theme: {
+    container: { center: true, padding: "1rem", screens: { "2xl": "1280px" } },
     extend: {
       colors: {
+        border: "hsl(var(--border))",
+        input: "hsl(var(--input))",
+        ring: "hsl(var(--ring))",
+        background: "hsl(var(--background))",
+        foreground: "hsl(var(--foreground))",
+        primary: { DEFAULT: "hsl(var(--primary))", foreground: "hsl(var(--primary-foreground))" },
+        secondary: { DEFAULT: "hsl(var(--secondary))", foreground: "hsl(var(--secondary-foreground))" },
+        muted: { DEFAULT: "hsl(var(--muted))", foreground: "hsl(var(--muted-foreground))" },
+        accent: { DEFAULT: "hsl(var(--accent))", foreground: "hsl(var(--accent-foreground))" },
+        destructive: { DEFAULT: "hsl(var(--destructive))", foreground: "hsl(var(--destructive-foreground))" },
+        warning: { DEFAULT: "hsl(var(--warning))", foreground: "hsl(var(--warning-foreground))" },
+        card: { DEFAULT: "hsl(var(--card))", foreground: "hsl(var(--card-foreground))" },
+        popover: { DEFAULT: "hsl(var(--popover))", foreground: "hsl(var(--popover-foreground))" },
         brand: {
-          teal: {
-            50: "#f2fbf9",
-            100: "#dff5f0",
-            200: "#b9e8dd",
-            300: "#86d4c3",
-            400: "#4fb8a3",
-            500: "#2a9a86",
-            700: "#1a6f63", // Deep Teal Primary
-            800: "#165a52",
-            900: "#134a44",
-            950: "#0b2e2b",
-          },
-          amber: {
-            50: "#fff9ed",
-            100: "#ffefc9",
-            200: "#f9dc8e",
-            300: "#f2c85f",
-            400: "#ebb23a",
-            500: "#e09a1f", // Warm Amber Accent
-            600: "#c47a12",
-            700: "#9d5a10",
-            800: "#7f4713",
-            900: "#683b14",
-            950: "#3d1f07",
-          },
-          grey: {
-            50: "#fbfaf7",
-            100: "#f5f3ee",
-            200: "#e8e4dc",
-            300: "#d6d1c7",
-            400: "#a9a49a",
-            500: "#7a766f",
-            600: "#5f5c57",
-            700: "#454340",
-            800: "#2d2c2a",
-            900: "#1c1c1a",
-            950: "#121211",
-          },
+          green: "#16A36A",
+          deep: "#176B43",
+          charcoal: "#202B29",
+          bg: "#F7F9F7",
+          muted: "#718078",
+          mint: "#DDF5E9",
+          lime: "#C8F169",
         },
-        paper: "#fbfaf7",
-        ink: "#1c1c1a",
+      },
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
+        xl: "calc(var(--radius) + 4px)",
       },
       fontFamily: {
-        sans: ["var(--font-body)", "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
       },
       boxShadow: {
-        soft: "0 2px 8px rgba(28, 28, 26, 0.04), 0 8px 24px rgba(28, 28, 26, 0.04)",
-        lift: "0 8px 24px rgba(28, 28, 26, 0.08), 0 2px 6px rgba(28, 28, 26, 0.04)",
-        glow: "0 0 0 1px rgba(26, 111, 99, 0.12), 0 8px 24px rgba(26, 111, 99, 0.08)",
-      },
-      keyframes: {
-        "fade-up": {
-          "0%": { opacity: "0", transform: "translateY(14px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
-        },
-        "fade-in": {
-          "0%": { opacity: "0" },
-          "100%": { opacity: "1" },
-        },
-        "slide-in": {
-          "0%": { opacity: "0", transform: "translateX(-10px)" },
-          "100%": { opacity: "1", transform: "translateX(0)" },
-        },
-        "slow-float": {
-          "0%, 100%": { transform: "translateY(0px)" },
-          "50%": { transform: "translateY(-6px)" },
-        },
-      },
-      animation: {
-        "fade-up": "fade-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) both",
-        "fade-in": "fade-in 0.5s ease-out both",
-        "slide-in": "slide-in 0.5s ease-out both",
-        "slow-float": "slow-float 5s ease-in-out infinite",
+        card: "0 1px 2px rgba(32, 43, 41, 0.04), 0 1px 1px rgba(32, 43, 41, 0.03)",
+        raised: "0 4px 16px rgba(32, 43, 41, 0.06), 0 1px 3px rgba(32, 43, 41, 0.05)",
       },
     },
   },
-  plugins: [],
+  plugins: [animate],
 };
 export default config;

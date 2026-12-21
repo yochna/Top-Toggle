@@ -1,0 +1,55 @@
+import { z } from "zod";
+
+/** Accepts Indian 10-digit mobiles or full E.164; returns E.164. */
+export function normalizePhone(input: string): string | null {
+  const digits = input.replace(/[^\d+]/g, "");
+  if (/^[6-9]\d{9}$/.test(digits)) return `+91${digits}`;
+  if (/^0[6-9]\d{9}$/.test(digits)) return `+91${digits.slice(1)}`;
+  if (/^91[6-9]\d{9}$/.test(digits)) return `+${digits}`;
+  if (/^\+[1-9]\d{7,14}$/.test(digits)) return digits;
+  return null;
+}
+
+export const phoneSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter a phone number")
+  .transform((v, ctx) => {
+    const p = normalizePhone(v);
+    if (!p) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid mobile number" });
+      return z.NEVER;
+    }
+    return p;
+  });
+
+export const optionalPhoneSchema = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v, ctx) => {
+    if (!v) return null;
+    const p = normalizePhone(v);
+    if (!p) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid mobile number" });
+      return z.NEVER;
+    }
+    return p;
+  });
+
+export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address").max(254);
+export const optionalEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .optional()
+  .transform((v) => (v ? v : null))
+  .pipe(z.string().email("Enter a valid email address").nullable());
+
+export const uuidSchema = z.string().uuid();
+
+/** Only allow same-origin relative redirects. */
+export function safeNext(next: string | null | undefined, fallback = "/go"): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  return next;
+}

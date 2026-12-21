@@ -1,0 +1,29 @@
+import Link from "next/link";
+import { Logo } from "@/components/brand/logo";
+import { Button } from "@/components/ui/button";
+
+export default function MarketingLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-background">
+      <header className="sticky top-0 z-30 border-b border-transparent bg-background/90 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+          <Link href="/" aria-label="Tap & Toggle home"><Logo /></Link>
+          <nav className="flex items-center gap-2">
+            <Button asChild variant="ghost" className="hidden sm:inline-flex"><Link href="/#societies">For societies</Link></Button>
+            <Button asChild><Link href="/login">Sign in</Link></Button>
+          </nav>
+        </div>
+      </header>
+      {children}
+      <footer className="border-t">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <span>© {new Date().getFullYear()} Tap &amp; Toggle</span>
+          <nav className="flex gap-5">
+            <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+            <Link href="/terms" className="hover:text-foreground">Terms</Link>
+          </nav>
+        </div>
+      </footer>
+    </div>
+  );
+}

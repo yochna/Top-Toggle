@@ -1,36 +1,34 @@
-﻿import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { updateSession } from "@/lib/supabase/middleware";
 
-function hasCookie(req: NextRequest, name: string) {
-  return Boolean(req.cookies.get(name)?.value);
-}
+const PROTECTED = ["/app", "/admin", "/technician", "/platform", "/select-society", "/no-access"];
 
-export function middleware(req: NextRequest) {
-  const { pathname, search } = req.nextUrl;
+/**
+ * Authentication gate only. Authorisation (which portal, which society,
+ * which permission) is enforced server-side in each layout and by RLS.
+ */
+export async function middleware(request: NextRequest) {
+  const { response, user } = await updateSession(request);
+  const { pathname, search } = request.nextUrl;
 
-  if (pathname.startsWith("/admin")) {
-    if (pathname === "/admin/login" || pathname === "/admin/reset-password") return NextResponse.next();
-    if (!hasCookie(req, "tt_admin_session")) {
-      const url = req.nextUrl.clone();
-      url.pathname = "/admin/login";
-      url.searchParams.set("next", pathname + search);
-      return NextResponse.redirect(url);
-    }
+  if (!user && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "";
+    url.searchParams.set("next", pathname + search);
+    return NextResponse.redirect(url);
   }
 
-  if (pathname.startsWith("/pro")) {
-    if (pathname === "/pro/login") return NextResponse.next();
-    if (!hasCookie(req, "tt_pro_session")) {
-      const url = req.nextUrl.clone();
-      url.pathname = "/pro/login";
-      url.searchParams.set("next", pathname + search);
-      return NextResponse.redirect(url);
-    }
+  if (user && (pathname === "/login" || pathname === "/signup")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/go";
+    url.search = "";
+    return NextResponse.redirect(url);
   }
 
-  return NextResponse.next();
+  return response;
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/pro/:path*"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|sw.js|offline|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
 };

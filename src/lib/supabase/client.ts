@@ -1,14 +1,12 @@
-import { createClient } from "@supabase/supabase-js";
-import { Database } from "@/types/database";
+"use client";
+import { createBrowserClient } from "@supabase/ssr";
 
-const supabaseUrl =
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
+let client: ReturnType<typeof createBrowserClient> | undefined;
 
-const supabaseAnonKey =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-anon-key";
-
-/**
- * Public browser-side Supabase client.
- * Constrained by Row Level Security (RLS) in Supabase.
- */
-export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey);
+/** Browser client (anon key + user session). Used for Storage uploads and realtime. */
+export function createClient() {
+  if (!client) {
+    client = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  }
+  return client;
+}
