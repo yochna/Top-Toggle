@@ -53,4 +53,4 @@ the same change.
 
 - No automated browser tests for most staff pages (they were checked by hand).
 - Pro-side job timeline reuses customer-facing event wording.
-- Production deploy not done; `next build` hasn't been run in this environment.
+- Not deployed yet. `npm run build` passes; follow `docs/DEPLOY.md`.

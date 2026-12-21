@@ -15,6 +15,7 @@ Stack: Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgre
 with RLS, Storage) · React Hook Form + Zod · Leaflet maps · Recharts.
 
 Status and the list of pending integrations: [docs/PROGRESS.md](docs/PROGRESS.md).
+Going live: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Local setup
 

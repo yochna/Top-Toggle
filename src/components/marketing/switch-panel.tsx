@@ -105,7 +105,7 @@ export function SwitchPanel() {
             >
               <span
                 className={cn(
-                  "absolute inset-x-0 h-1/2 transition-all duration-300 ease-[cubic-bezier(.3,1.6,.5,1)]",
+                  "absolute inset-x-0 h-1/2 transition-all duration-300 ease-spring",
                   on ? "top-0 bg-gradient-to-b from-[#e2e7e1] to-[#f4f6f3]" : "top-1/2 bg-gradient-to-t from-[#e2e7e1] to-[#f4f6f3]",
                 )}
               />
