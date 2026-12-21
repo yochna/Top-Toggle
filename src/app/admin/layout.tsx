@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requirePortal } from "@/lib/auth/context";
 import { shellUserFor } from "@/lib/auth/shell-user";
+import { unreadCount } from "@/lib/notifications";
 import { AdminShell, type NavGroup, type NavItem } from "@/components/shell/admin-shell";
 
 export const metadata: Metadata = { title: { default: "Society console", template: "%s · Society console" } };
@@ -9,15 +10,16 @@ export const dynamic = "force-dynamic";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await requirePortal("admin");
   const { can, membership } = session;
+  const unread = await unreadCount(membership.society_id);
 
   const pick = (...items: (NavItem | false)[]) => items.filter(Boolean) as NavItem[];
   const groups: NavGroup[] = [
-    { items: pick({ href: "/admin", label: "Dashboard", icon: "dashboard" }) },
+    { items: pick({ href: "/admin", label: "Dashboard", icon: "dashboard" }, { href: "/admin/notifications", label: "Notifications", icon: "bell", badge: unread }) },
     {
       label: "Operations",
       items: pick(
-        can("bookings.view_all") && { href: "/admin/bookings", label: "Bookings", icon: "clipboard", soon: true },
-        can("bookings.view_all") && { href: "/admin/appointments", label: "Appointments", icon: "calendar", soon: true },
+        can("bookings.view_all") && { href: "/admin/bookings", label: "Bookings", icon: "clipboard" },
+        can("bookings.view_all") && { href: "/admin/appointments", label: "Appointments", icon: "calendar" },
         can("complaints.view") && { href: "/admin/complaints", label: "Complaints", icon: "complaint", soon: true },
         can("payments.view") && { href: "/admin/payments", label: "Payments", icon: "receipt", soon: true },
         can("reports.view") && { href: "/admin/reports", label: "Reports", icon: "bar-chart", soon: true },

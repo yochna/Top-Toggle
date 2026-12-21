@@ -162,7 +162,33 @@ DO $$ BEGIN
 EXCEPTION WHEN raise_exception OR insufficient_privilege THEN
   IF SQLERRM LIKE 'ASSERTION%' THEN RAISE; END IF;
 END $$;
+SELECT tests.assert((SELECT count(*) FROM public.job_contact(:'bk')) = 0, 'no resident contact before accepting');
+SELECT tests.assert((SELECT count(*) FROM public.apartment_residents) = 0, 'technician cannot read the resident roster');
 SELECT public.respond_assignment(:'bk', true);
+SELECT tests.assert((SELECT full_name FROM public.job_contact(:'bk')) = 'Res One', 'resident contact after accepting');
+SELECT set_config('request.jwt.claim.sub', :btec2, false);
+SELECT tests.assert((SELECT count(*) FROM public.job_contact(:'bk')) = 0, 'other technician gets no contact');
+-- Own availability: allowed values only, and only while the society allows it.
+SELECT public.set_my_availability(:'soc', 'busy');
+DO $$ BEGIN
+  PERFORM public.set_my_availability((SELECT id FROM public.societies WHERE code = 'BKT'), 'on_leave');
+  RAISE EXCEPTION 'ASSERTION FAILED: technician set own leave';
+EXCEPTION WHEN invalid_parameter_value THEN NULL; END $$;
+SELECT set_config('request.jwt.claim.sub', :bres, false);
+DO $$ BEGIN
+  PERFORM public.set_my_availability((SELECT id FROM public.societies WHERE code = 'BKT'), 'busy');
+  RAISE EXCEPTION 'ASSERTION FAILED: resident set technician availability';
+EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
+RESET ROLE;
+SELECT tests.assert((SELECT availability FROM public.technicians WHERE id = :'t2') = 'busy', 'technician updated own availability');
+UPDATE public.society_settings SET technicians_set_own_availability = false WHERE society_id = :'soc';
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :btec2, false);
+DO $$ BEGIN
+  PERFORM public.set_my_availability((SELECT id FROM public.societies WHERE code = 'BKT'), 'available');
+  RAISE EXCEPTION 'ASSERTION FAILED: self-service availability while disabled';
+EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
+SELECT set_config('request.jwt.claim.sub', :btech, false);
 SELECT public.transition_booking(:'bk', 'on_the_way');
 SELECT public.transition_booking(:'bk', 'arrived');
 SELECT public.transition_booking(:'bk', 'in_progress');
@@ -182,6 +208,8 @@ SELECT set_config('request.jwt.claim.sub', :btech, false);
 SELECT public.transition_booking(:'bk', 'work_completed');
 SELECT set_config('request.jwt.claim.sub', :bres, false);
 SELECT public.transition_booking(:'bk', 'closed');
+SELECT set_config('request.jwt.claim.sub', :btech, false);
+SELECT tests.assert((SELECT count(*) FROM public.job_contact(:'bk')) = 0, 'no contact once the job is closed');
 RESET ROLE;
 SELECT tests.assert((SELECT status = 'closed' AND closed_at IS NOT NULL AND completed_at IS NOT NULL FROM public.bookings WHERE id = :'bk'), 'booking closed');
 SELECT tests.assert((SELECT status FROM public.booking_assignments WHERE booking_id = :'bk' AND technician_id = :'t1' AND status <> 'cancelled') = 'completed', 'assignment completed');
