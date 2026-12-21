@@ -19,7 +19,7 @@ const PROMISES = [
   },
   {
     claim: "You see the visit charge before you book.",
-    how: "Where a service has a set price, it's shown while you book and saved with the job, so it can't change later.",
+    how: "Where a service has a set price, it's shown while you book and saved with the job. Later price-list changes don't affect it.",
   },
   {
     claim: "Nothing extra without your yes.",

@@ -9,7 +9,8 @@
     "lint": "node ./node_modules/next/dist/bin/next lint",
     "test": "node --experimental-strip-types --no-warnings scripts/run-tests.mjs",
     "test:db": "node scripts/db-test.mjs",
-    "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.mjs"
+    "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.mjs",
+    "test:e2e": "node --env-file=.env.local scripts/e2e/marketplace.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

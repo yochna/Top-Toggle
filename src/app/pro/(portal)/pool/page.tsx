@@ -45,7 +45,7 @@ export default async function PoolPage() {
       ) : (
         <ul className="space-y-3">
           {jobs.map((j) => (
-            <li key={j.id} className="overflow-hidden rounded-2xl border bg-card">
+            <li key={j.id} data-job={j.id} className="overflow-hidden rounded-2xl border bg-card">
               {j.is_offer && <div className="bg-brand-spark/20 px-4 py-1.5 text-xs font-medium text-amber-900">Offered to you first for a few minutes</div>}
               <div className="space-y-3 p-4">
                 <div className="flex items-start gap-3">

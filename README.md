@@ -1,0 +1,113 @@
+# Tap & Toggle
+
+A home-repair marketplace. Customers post a job; verified independent
+professionals ("Pros") near them pick it up from an open-job pool; a staff
+console runs approvals, dispatch, catalogue, prices, payments, complaints and
+reports.
+
+| App | Path | For |
+|---|---|---|
+| Customer | `/app` | Anyone signed in who isn't staff. Mobile-first. |
+| Pro | `/pro`, `/pro/join` | Self-signup, then staff approval. Mobile-first. |
+| Staff console | `/admin` | Staff with roles: super admin, operations, support, finance. Desktop-first. |
+
+Stack: Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres
+with RLS, Storage) · React Hook Form + Zod · Leaflet maps · Recharts.
+
+Status and the list of pending integrations: [docs/PROGRESS.md](docs/PROGRESS.md).
+
+## Local setup
+
+Needs Node 20+, Docker and the Supabase CLI (`npx supabase`).
+
+```bash
+npm install
+```
+
+```bash
+npx supabase start
+```
+
+```bash
+cp .env.example .env.local
+```
+
+Fill `.env.local` with the URL, anon key and service-role key printed by
+`supabase start` (`npx supabase status` shows them again). Every variable is
+documented in [.env.example](.env.example).
+
+```bash
+npm run dev
+```
+
+Migrations in `supabase/migrations` are applied by `supabase start`; to start
+the database over, run `npx supabase db reset --local`.
+
+## First administrator
+
+Staff accounts can't be created from the app. Create the first super admin
+with the service-role key, from a trusted machine:
+
+```bash
+npm run bootstrap:admin -- owner@your-domain.in "Owner Name"
+```
+
+If the email has no account, Supabase sends an invite to set a password. If
+it has one, it is promoted. An account with a Pro profile is refused: use a
+separate email for staff. Further staff: they sign up, then a super admin
+grants roles in **Team & roles** (`/admin/team`).
+
+> Staff membership itself is only written by this script (the `staff_members`
+> table has no insert policy), so run it once per new staff member.
+
+## Opening for business
+
+Nothing is bookable until staff set it up. In the console:
+
+1. **Service areas** (`/admin/areas`): add each pincode you serve. Customers
+   can post jobs only to these pincodes; the landing page checks them live.
+2. **Services & pricing** (`/admin/services`): the default categories are
+   seeded. Hide the ones you don't offer, add issues, and set prices
+   (fixed, inspection/visit charge, or quote after visit). A service with no
+   price is posted as "Quote after visit".
+3. **Settings** (`/admin/settings`): business name and support contact,
+   working days and hours, slot length and capacity, cancellation cutoffs,
+   how long a job may stay unclaimed before staff are alerted, Pro travel
+   radius limits, holidays.
+4. **Pros** (`/admin/pros`): Pros apply at `/pro/join` with their skills,
+   base pincode or map location, travel radius and a photo ID. Verify the
+   document, then approve. Only approved Pros who are on duty see the pool.
+
+## Scheduled work
+
+`GET /api/cron/notifications` (protected by `CRON_SECRET`) does two things:
+re-opens expired direct offers and alerts staff about unclaimed jobs, then
+sends queued emails. `vercel.json` runs it every 5 minutes, which needs a
+Vercel plan with sub-daily crons; otherwise call it from any scheduler with
+`Authorization: Bearer $CRON_SECRET`. Without it, unclaimed-job alerts are not
+sent.
+
+## Tests
+
+```bash
+npm test
+```
+
+Unit tests in `tests/unit`.
+
+```bash
+PGHOST=/path/to/socket PGPORT=5432 PGUSER=postgres npm run test:db
+```
+
+Applies every migration to a throwaway database on any local Postgres and runs
+`supabase/tests/*.test.sql`: job flow, RLS isolation, money, reviews,
+complaints, reports, email queue, config audit.
+
+```bash
+npm run test:e2e
+```
+
+Drives the whole flow in Chromium against `npm run dev` and local Supabase:
+Pro applies, staff approve, customer posts, Pro claims and completes, cash is
+recorded and the customer sees the receipt. Seeds its own users and a
+throwaway pincode; refuses to run against a non-local Supabase.

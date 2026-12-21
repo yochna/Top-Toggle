@@ -1,19 +1,56 @@
 # Development progress
 
-| Phase | Scope | Status | Verified by |
-|---|---|---|---|
-| 1 | Auth (email + phone OTP), multi-tenant schema, RLS, RBAC, platform console | Done | `test:db` 10, `test:e2e:phase1` |
-| 2 | Society setup: structure, residents, technicians, vendors, services, pricing, imports | Done | `test:db` 20, `test:e2e:phase2` |
-| 3 | Booking wizard, admin booking console, assignment, technician app, in-app notifications | Done | `test:db` 30, `test:e2e:phase3` |
-| 4 | Estimates, manual payments, receipts, refunds, reviews, complaints, free revisits | Done | `test:db` 40, `test:e2e:phase4` |
-| 5 | Email queue + worker, email opt-out, reports with charts and CSV export, audit log viewer, integrations status | Done (email sending pending keys) | `test:db` 50, `npm test`, `test:e2e:phase5` |
-| 6 | PWA/offline, security review, full documentation | Not started | — |
+The society-based v2 plan was replaced by a marketplace model (customers,
+Pros, staff). The old plan is kept in `docs/legacy/` for reference only.
+
+"Verified" below means the named test exercises it against a real local
+Supabase; it does not mean a feature is production-ready.
+
+| Area | Built | Verified by |
+|---|---|---|
+| Schema, RLS, RBAC (staff roles + permissions) | Marketplace tables, RLS on every table, SECURITY DEFINER RPCs for job and money writes | `test:db` 10, 20 |
+| Customer app `/app` | Addresses (pincode, map pin, "use my location"), post a job with photos and time slot, follow status, live Pro location while travelling, approve/reject estimates, receipts, rating, complaints, notifications | `test:db` 10, `test:e2e` |
+| Pro app `/pro` | Apply (skills, base, radius, service pincodes, photo ID), duty toggle, open-job pool with distance, claim/release, travel → arrive → work → complete, live location sharing, estimates, cash/UPI recording, time off | `test:db` 10, 20, `test:e2e` |
+| Matching | Approved, on duty, has the skill, not on leave, within radius of base or serving the pincode; first claim wins; direct offers expire back to the pool | `test:db` 10 |
+| Staff console `/admin` | Dashboard, jobs (filters, assign with suggestions, notes, cancel), Pro review (signed document links, verify, approve/reject/suspend), customers, complaints + free revisit, payments (record, change payable, refund, void), services and pricing, service areas, settings and holidays, team roles, notifications, reports + CSV, audit log | `test:db` 20, 30, `test:e2e` (approval path); other pages checked in a browser, no automated test |
+| Audit | Job and money RPCs log to `audit_logs`; config tables edited directly (settings, holidays, areas, catalogue, pricing, staff, roles) are logged by trigger with changed fields | `test:db` 30 |
+| Email | Queue + worker, per-user opt-out; sending needs Resend keys | `test:db` 20, `npm test` |
+| Landing page | Live pincode check, catalogue from the database, claims matched to behaviour (see below) | Manual |
+| PWA | Web manifest only (installable). No service worker, no offline mode. | — |
 
 ## Pending integrations
 
 | Integration | State | What works without it | To enable |
 |---|---|---|---|
-| Email (Resend) | Code complete, **pending keys** | Emails are queued per notification and marked `pending_integration` by the worker; never reported as sent. In-app notifications work. | Set `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` (verified domain) and `CRON_SECRET`; schedule `GET /api/cron/notifications` (vercel.json: every 5 min, needs Vercel Pro; on Hobby use an external scheduler or Supabase pg_cron + pg_net). |
-| Phone OTP (SMS) | Pending provider | Email sign-in | Configure an SMS provider in Supabase → Authentication → Phone. |
-| Online payments (Razorpay) | Not built | Manual payments with numbered receipts | Future phase; `gateway` method is refused by `record_payment`. |
-| WhatsApp (official Business API) | Not built | In-app + email | Future phase; official API only. |
+| Email (Resend) | Code complete, **pending keys** | Emails are queued and marked `pending_integration`; never reported as sent. In-app notifications work. | `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` (verified domain), `CRON_SECRET`, and a scheduler for `/api/cron/notifications`. |
+| Scheduler for the sweeper | **Needs configuring** | Everything except unclaimed-job alerts and expiry of direct offers | `vercel.json` runs it every 5 min (needs sub-daily crons); or any external scheduler with the bearer secret. |
+| Phone OTP (SMS) | Pending provider | Email sign-in | SMS provider in Supabase → Authentication → Phone. |
+| Map tiles | Works with any XYZ tile URL | Without `NEXT_PUBLIC_MAP_TILE_URL` maps are hidden; pincode + "use my location" still work | Use a tile provider for production (OSM's public server forbids heavy use). |
+| Reverse geocoding | Not built | Customer types the address and drops a pin | — |
+| Online payments (Razorpay) | Not built | Cash/UPI recorded by the Pro or staff, numbered receipts | `record_payment` refuses the `gateway` method until built. |
+| WhatsApp (official Business API) | Not built | In-app + email | Official API only. |
+
+The same list is shown to staff at `/admin/settings` (from `src/lib/integrations.ts`).
+
+## Landing page claims
+
+Each promise on `/` and what enforces it:
+
+| Claim | Enforced by |
+|---|---|
+| Every Pro is checked; until approved they can't see or claim jobs | `tt_pro_matches` and `claim_booking` require `status = 'approved'`; approval is staff-only (`reviewPro`). |
+| Set prices shown while booking and saved with the job | `create_booking` snapshots the active price onto the booking. Staff can still change the payable amount with a reason (audited). |
+| Nothing extra without your yes | An estimate moves the job to `awaiting_approval`; the customer decides in the app, or staff record the customer's decision with a mandatory note (e.g. "Approved by phone"). The Pro can't approve it. |
+| Address private until a Pro takes the job | `open_jobs` returns area, pincode and distance only; `job_contact` returns address and phone to the assigned Pro while the job is active. |
+| Pay after the work, cash or UPI, receipt in the app; no online payments yet | `record_payment` (Pro: cash/UPI only), `payment_receipts`; gateway refused. |
+| Rate every visit, complain from the job page, free revisit | `submit_review`, `raise_complaint`, `create_revisit` (support role). |
+| Follow the Pro on a map while they travel, if they share | `pro_locations` written only while `on_the_way`; rows deleted on any other status. |
+
+If behaviour changes, update the claim in `src/app/(marketing)/page.tsx` in
+the same change.
+
+## Known gaps
+
+- No automated browser tests for most staff pages (they were checked by hand).
+- Pro-side job timeline reuses customer-facing event wording.
+- Production deploy not done; `next build` hasn't been run in this environment.
