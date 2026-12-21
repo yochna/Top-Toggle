@@ -10,7 +10,8 @@
     "test": "node --experimental-strip-types --no-warnings scripts/run-tests.mjs",
     "test:db": "node scripts/db-test.mjs",
     "test:e2e:phase1": "node --env-file=.env.local scripts/e2e/phase1.mjs",
-    "bootstrap:platform-admin": "node --env-file=.env.local scripts/bootstrap-platform-admin.mjs"
+    "bootstrap:platform-admin": "node --env-file=.env.local scripts/bootstrap-platform-admin.mjs",
+    "test:e2e:phase2": "node --env-file=.env.local scripts/e2e/phase2.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

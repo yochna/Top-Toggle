@@ -24,6 +24,7 @@ export function DataTable<T>({
   empty = "Nothing here yet.",
   pageSize = 25,
   onRowClick,
+  hiddenColumns = [],
 }: {
   columns: ColumnDef<T, unknown>[];
   data: T[];
@@ -32,6 +33,8 @@ export function DataTable<T>({
   empty?: React.ReactNode;
   pageSize?: number;
   onRowClick?: (row: T) => void;
+  /** Column ids kept for searching but not shown. */
+  hiddenColumns?: string[];
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
@@ -45,7 +48,7 @@ export function DataTable<T>({
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize } },
+    initialState: { pagination: { pageSize }, columnVisibility: Object.fromEntries(hiddenColumns.map((c) => [c, false])) },
   });
   const rows = table.getRowModel().rows;
   const total = table.getFilteredRowModel().rows.length;
@@ -104,7 +107,7 @@ export function DataTable<T>({
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={columns.length} className="px-5 py-12 text-center text-muted-foreground">{empty}</td>
+                <td colSpan={table.getVisibleLeafColumns().length} className="px-5 py-12 text-center text-muted-foreground">{empty}</td>
               </tr>
             )}
           </tbody>

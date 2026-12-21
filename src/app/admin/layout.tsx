@@ -26,7 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     {
       label: "Society",
       items: pick(
-        (can("residents.view") || can("residents.manage")) && { href: "/admin/residents", label: "Residents", icon: "users", soon: true },
+        (can("residents.view") || can("residents.manage")) && { href: "/admin/residents", label: "Residents", icon: "users" },
         can("structure.manage") && { href: "/admin/buildings", label: "Buildings", icon: "building" },
         can("technicians.view") && { href: "/admin/technicians", label: "Technicians", icon: "user-cog", soon: true },
         can("vendors.manage") && { href: "/admin/vendors", label: "Vendors", icon: "store", soon: true },
