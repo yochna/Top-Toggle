@@ -206,6 +206,17 @@ export function BookingForm() {
           <p className="text-base text-brand-grey-600 mt-3 leading-relaxed">
             Share a few details and we'll match you with a vetted local pro. Clear pricing, no marketplace noise.
           </p>
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+            {[{n:'1',t:'Share the issue',d:'Pick a service, add details or photos.'},{n:'2',t:'We match a pro',d:'Highest-rated available tech gets the offer.'},{n:'3',t:'Confirm & relax',d:'Pay the ?50 booking fee after acceptance.'}].map((step) => (
+              <div key={step.n} className="rounded-2xl bg-brand-grey-50 border border-brand-grey-200 p-4 shadow-soft">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="w-6 h-6 rounded-full bg-white border border-brand-teal-200 text-brand-teal-800 text-[11px] font-bold flex items-center justify-center">{step.n}</span>
+                  <p className="text-sm font-semibold text-brand-grey-900">{step.t}</p>
+                </div>
+                <p className="text-xs text-brand-grey-600 leading-relaxed">{step.d}</p>
+              </div>
+            ))}
+          </div>
         </div>
 
         {serverState?.success ? (
@@ -409,7 +420,7 @@ export function BookingForm() {
 
             {/* Urgent / Emergency Hazard Toggle */}
             <div>
-              <label className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50/90 border border-amber-200 cursor-pointer hover:bg-amber-100/60 transition">
+              <label className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50/80 border border-amber-200 cursor-pointer hover:bg-amber-50 transition">
                 <input
                   type="checkbox"
                   checked={isEmergency}
@@ -417,12 +428,12 @@ export function BookingForm() {
                   className="w-4 h-4 mt-0.5 rounded text-amber-600 focus:ring-amber-500 border-amber-300 shrink-0"
                 />
                 <div className="flex-1">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Urgent Hazard / Active Emergency</span>
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-amber-950">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                    <span>This is an urgent hazard</span>
                   </div>
-                  <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
-                    Check if you have an active pipe burst, severe leak, sparking switchboard, or sudden power outage. Flags for priority dispatch within 30 minutes in NIBM.
+                  <p className="text-xs text-amber-800 mt-1 leading-relaxed">
+                    Active leak, burst pipe, sparking, or power outage? We?ll prioritise dispatch.
                   </p>
                 </div>
               </label>
@@ -531,7 +542,7 @@ export function BookingForm() {
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-950 leading-relaxed flex items-start gap-3">
               <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <span>
-                <strong>How booking works:</strong> We offer your request to the highest-rated available technicians (5 minutes each). When one accepts, confirm with a non-refundable <strong>?50 booking fee</strong> by UPI. The repair bill is paid directly to the technician after the job.
+                <strong>How booking works:</strong> We offer your request to the highest-rated available technicians (5 minutes each). When one accepts, confirm with a non-refundable <strong>₹50 booking fee</strong> by UPI. The repair bill is paid directly to the technician after the job.
               </span>
             </div>
 
@@ -583,7 +594,7 @@ export function BookingForm() {
             </button>
 
             <p className="text-center text-xs text-brand-grey-500 leading-relaxed">
-              Free upfront estimate <span className="mx-1 text-brand-grey-300">?</span> ?50 booking fee after acceptance <span className="mx-1 text-brand-grey-300">?</span> 7-day workmanship warranty
+              Free upfront estimate <span className="mx-1 text-brand-grey-300">•</span> ₹50 booking fee after acceptance <span className="mx-1 text-brand-grey-300">•</span> 7-day workmanship warranty
             </p>
           </form>
         )}

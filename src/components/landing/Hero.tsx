@@ -21,7 +21,7 @@ export function Hero() {
               <span className="flex items-center justify-center w-6 h-6 rounded-full bg-brand-teal-100 text-brand-teal-700">
                 <MapPin className="w-3.5 h-3.5" />
               </span>
-              <span>Serving NIBM, Nyati, Sus &amp; Phase 1–2, Pune</span>
+              <span>Serving NIBM, Nyati, Sus &amp; Phase 1?2, Pune</span>
             </div>
 
             <div className="space-y-5">
@@ -87,7 +87,7 @@ export function Hero() {
                       </span>
                       <div>
                         <p className="text-sm font-bold text-brand-grey-900">Plumbing</p>
-                        <p className="text-[11px] text-brand-teal-800 font-medium">The “Tap” side</p>
+                        <p className="text-[11px] text-brand-teal-800 font-medium">The "Tap" side</p>
                       </div>
                     </div>
                     <p className="text-xs text-brand-grey-600 leading-relaxed">Leaks, taps, flush tanks, clogged drains, fittings &amp; more.</p>
@@ -100,7 +100,7 @@ export function Hero() {
                       </span>
                       <div>
                         <p className="text-sm font-bold text-brand-grey-900">Electrical</p>
-                        <p className="text-[11px] text-brand-amber-800 font-medium">The “Toggle” side</p>
+                        <p className="text-[11px] text-brand-amber-800 font-medium">The "Toggle" side</p>
                       </div>
                     </div>
                     <p className="text-xs text-brand-grey-600 leading-relaxed">Switches, MCB trips, fans, lights, fittings &amp; fault checks.</p>
@@ -109,7 +109,7 @@ export function Hero() {
 
                 <div className="rounded-2xl bg-brand-grey-50 border border-brand-grey-200 p-4 flex items-start gap-3">
                   <div className="w-9 h-9 rounded-full bg-white border border-brand-grey-200 flex items-center justify-center text-brand-teal-700 shrink-0">
-                    <span className="font-display font-semibold text-base">₹</span>
+                    <span className="font-display font-semibold text-base">?</span>
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-brand-grey-900">Transparent by default</p>
