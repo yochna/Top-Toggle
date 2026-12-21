@@ -26,9 +26,6 @@ export type ProFormValues = {
   radiusKm: number;
   servicePincodes: string;
   bankUpiId: string;
-  bankAccountHolder: string;
-  bankAccountNumber: string;
-  bankIfsc: string;
 };
 
 export function ProProfileForm({
@@ -208,31 +205,13 @@ export function ProProfileForm({
       <section className="space-y-4">
         <div>
           <h2 className="font-display text-lg font-semibold">Where should we pay you?</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Add a UPI ID, or your bank details. Only you and authorised staff can see these. No photo ID is needed.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Add your UPI ID so we can pay you. Only you and authorised staff can see it. No photo ID is needed.</p>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="pro-upi">UPI ID (preferred)</Label>
+          <Label htmlFor="pro-upi">UPI ID</Label>
           <Input id="pro-upi" placeholder="name@bank" autoComplete="off" value={v.bankUpiId} onChange={(e) => set("bankUpiId", e.target.value)} aria-invalid={!!errors.bankUpiId} />
           <FieldError message={errors.bankUpiId} />
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5 sm:col-span-3">
-            <Label htmlFor="pro-holder">Account holder name</Label>
-            <Input id="pro-holder" autoComplete="off" value={v.bankAccountHolder} onChange={(e) => set("bankAccountHolder", e.target.value)} aria-invalid={!!errors.bankAccountHolder} />
-            <FieldError message={errors.bankAccountHolder} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="pro-account">Account number</Label>
-            <Input id="pro-account" inputMode="numeric" autoComplete="off" maxLength={18} value={v.bankAccountNumber} onChange={(e) => set("bankAccountNumber", e.target.value.replace(/\D/g, ""))} aria-invalid={!!errors.bankAccountNumber} />
-            <FieldError message={errors.bankAccountNumber} />
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="pro-ifsc">IFSC</Label>
-            <Input id="pro-ifsc" placeholder="ABCD0123456" maxLength={11} autoComplete="off" value={v.bankIfsc} onChange={(e) => set("bankIfsc", e.target.value.toUpperCase())} aria-invalid={!!errors.bankIfsc} />
-            <FieldError message={errors.bankIfsc} />
-          </div>
-        </div>
-        <p className="text-xs text-muted-foreground">UPI is enough. Fill the bank fields only if you want to be paid by bank transfer.</p>
       </section>
 
       <Button type="submit" size="lg" className="w-full" loading={pending}>{submitLabel}</Button>

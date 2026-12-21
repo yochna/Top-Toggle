@@ -44,7 +44,7 @@ const PROMISES = [
 
 const PRO_STEPS = [
   { title: "Tell us what you do", body: "Your skills, your base location and how far you'll travel." },
-  { title: "Add your payout details", body: "A UPI ID or bank details. No photo ID, no waiting for a review." },
+  { title: "Add your UPI ID", body: "That's all we need to pay you. No photo ID, no waiting for a review." },
   { title: "Go on duty", body: "Open jobs near you appear in your pool, with the area, time slot and distance." },
   { title: "Claim the ones you want", body: "First to claim gets the job. Plans changed? Release it back with a reason." },
 ];

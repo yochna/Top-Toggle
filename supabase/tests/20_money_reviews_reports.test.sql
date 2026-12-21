@@ -25,7 +25,7 @@ SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date + 2) AS day2 \gset
 -- A carpenter Pro in Baner, live straight after signup.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.save_pro_profile('Carpenter Pro', '+919800000010', NULL, 9, ARRAY[:'carp']::uuid[], 'Baner', '411045', 18.559, 73.786, 8, NULL, 'carpenter@upi', NULL, NULL, NULL) AS pid \gset
+SELECT public.save_pro_profile('Carpenter Pro', '+919800000010', NULL, 9, ARRAY[:'carp']::uuid[], 'Baner', '411045', 18.559, 73.786, 8, NULL, 'carpenter@upi') AS pid \gset
 SELECT set_config('request.jwt.claim.sub', :fin, false);
 SELECT public.t_expect(format('SELECT public.review_pro(%L, ''suspend'')', :'pid'), '42501', 'finance reviews pros');
 SELECT set_config('request.jwt.claim.sub', :prou, false);

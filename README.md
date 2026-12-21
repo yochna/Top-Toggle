@@ -81,7 +81,7 @@ Nothing is bookable until staff set it up. In the console:
    how long a job may stay unclaimed before staff are alerted, Pro travel
    radius limits, holidays.
 4. **Pros** (`/admin/pros`): Pros sign up at `/pro/join` with their skills,
-   base pincode or map location, travel radius and UPI or bank details. No photo
+   base pincode or map location, travel radius and a UPI ID for payouts. No photo
    ID or approval wait: they go live as soon as they save. Only Pros on duty see
    the pool; staff can suspend an account if needed.
 

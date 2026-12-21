@@ -83,8 +83,7 @@ export default async function ProProfilePage() {
         <h2 className="text-lg font-bold">Payout details</h2>
         <p className="text-sm text-muted-foreground">Only you and authorised staff can see these.</p>
         <dl className="divide-y rounded-2xl border bg-card text-sm">
-          <div className="flex gap-4 px-4 py-3"><dt className="w-24 shrink-0 text-muted-foreground">UPI</dt><dd>{pro.bankUpiId ?? "—"}</dd></div>
-          <div className="flex gap-4 px-4 py-3"><dt className="w-24 shrink-0 text-muted-foreground">Bank</dt><dd>{pro.bankAccountNumber ? `A/c ••••${pro.bankAccountNumber.slice(-4)} · ${pro.bankIfsc ?? ""}` : pro.bankAccountHolder || "—"}</dd></div>
+          <div className="flex gap-4 px-4 py-3"><dt className="w-24 shrink-0 text-muted-foreground">UPI ID</dt><dd>{pro.bankUpiId ?? "—"}</dd></div>
         </dl>
       </section>
     </div>

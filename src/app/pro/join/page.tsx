@@ -47,7 +47,7 @@ export default async function JoinPage({ searchParams }: { searchParams: { edit?
             : "Tell us what you do, where you work and how we should pay you. No ID upload or review — you're live as soon as you save."}
         </p>
         <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-brand-deep">
-          <CheckCircle2 className="h-4 w-4" aria-hidden /> Basic info + payout details only. Takes about two minutes.
+          <CheckCircle2 className="h-4 w-4" aria-hidden /> Basic info + UPI ID only. Takes about two minutes.
         </p>
       </div>
       <div className="mt-8">
@@ -69,9 +69,6 @@ export default async function JoinPage({ searchParams }: { searchParams: { edit?
             radiusKm: pro?.radiusKm ?? settings.defaultRadiusKm,
             servicePincodes: (pro?.servicePincodes ?? []).join(", "),
             bankUpiId: pro?.bankUpiId ?? "",
-            bankAccountHolder: pro?.bankAccountHolder ?? "",
-            bankAccountNumber: pro?.bankAccountNumber ?? "",
-            bankIfsc: pro?.bankIfsc ?? "",
           }}
         />
       </div>

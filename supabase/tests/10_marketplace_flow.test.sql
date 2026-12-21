@@ -51,28 +51,32 @@ SELECT public.t_assert(to_regprocedure('public.add_pro_document(public.pro_docum
 SELECT public.t_assert(to_regprocedure('public.submit_pro_application()') IS NULL, 'application RPC removed');
 SELECT public.t_assert(to_regprocedure('public.review_pro_document(uuid,public.review_state,text)') IS NULL, 'document review RPC removed');
 SELECT public.t_assert(NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname IN ('p_pro_documents_read', 'p_pro_documents_insert')), 'document storage policies removed');
+SELECT public.t_assert(to_regprocedure('public.save_pro_profile(text,text,text,integer,uuid[],text,text,numeric,numeric,numeric,text[],text,text,text,text)') IS NULL, 'bank-details payout RPC removed');
+SELECT public.t_assert(to_regprocedure('public.save_pro_profile(text,text,text,integer,uuid[],text,text,numeric,numeric,numeric,text[],text)') IS NOT NULL, 'UPI-only payout RPC present');
 
 -- ---------------------------------------------------------------------------
 -- Pro onboarding
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :pro1, false);
 -- Pune Camp, 10 km radius, electrician. UPI payout is enough to go live.
-SELECT public.save_pro_profile('Pro One', '+919800000001', 'Wiring and fans', 6, ARRAY[:'elec']::uuid[], 'Camp', '411001', 18.5196, 73.8553, 10, NULL, 'pro1@upi', NULL, NULL, NULL) AS p1 \gset
+SELECT public.save_pro_profile('Pro One', '+919800000001', 'Wiring and fans', 6, ARRAY[:'elec']::uuid[], 'Camp', '411001', 18.5196, 73.8553, 10, NULL, 'pro1@upi') AS p1 \gset
 SELECT public.t_assert((SELECT status FROM public.pros WHERE id = :'p1') = 'approved', 'pro1 live immediately');
 SELECT public.t_expect($q$UPDATE public.pros SET status = 'approved'$q$, '42501', 'pro self-edits status');
 
 -- Pro two: Mumbai (far), electrician, but lists 411038 as an extra pincode.
 SELECT set_config('request.jwt.claim.sub', :pro2, false);
-SELECT public.save_pro_profile('Pro Two', '+919800000002', NULL, 2, ARRAY[:'elec']::uuid[], 'Andheri', '400053', 19.1136, 72.8697, 10, ARRAY['411038'], NULL, 'Pro Two', '123456789', 'HDFC0001234') AS p2 \gset
+SELECT public.save_pro_profile('Pro Two', '+919800000002', NULL, 2, ARRAY[:'elec']::uuid[], 'Andheri', '400053', 19.1136, 72.8697, 10, ARRAY['411038'], 'pro2@upi') AS p2 \gset
 
 -- Pro three: Pune, plumber only.
 SELECT set_config('request.jwt.claim.sub', :pro3, false);
-SELECT public.save_pro_profile('Pro Three', '+919800000003', NULL, 4, ARRAY[:'plum']::uuid[], 'Camp', '411001', 18.52, 73.856, 10, NULL, 'pro3@upi', NULL, NULL, NULL) AS p3 \gset
+SELECT public.save_pro_profile('Pro Three', '+919800000003', NULL, 4, ARRAY[:'plum']::uuid[], 'Camp', '411001', 18.52, 73.856, 10, NULL, 'pro3@upi') AS p3 \gset
 -- A Pro cannot see other Pros.
 SELECT public.t_assert((SELECT count(*) FROM public.pros) = 1, 'pro sees only self');
 
 SELECT set_config('request.jwt.claim.sub', :adm, false);
 SELECT public.t_assert((SELECT count(*) FROM public.pros WHERE status = 'approved') = 3, 'all three live');
+SELECT public.t_assert((SELECT bank_upi_id FROM public.pros WHERE id = :'p2') = 'pro2@upi', 'pro2 payout is UPI');
+SELECT public.t_assert((SELECT count(*) FROM public.pros WHERE bank_account_holder IS NOT NULL OR bank_account_number IS NOT NULL OR bank_ifsc IS NOT NULL) = 0, 'no bank payout details stored');
 SELECT set_config('request.jwt.claim.sub', :pro1, false); SELECT public.set_my_availability('available');
 SELECT set_config('request.jwt.claim.sub', :pro2, false); SELECT public.set_my_availability('available');
 SELECT set_config('request.jwt.claim.sub', :pro3, false); SELECT public.set_my_availability('available');

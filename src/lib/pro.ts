@@ -19,9 +19,6 @@ export type MyPro = {
   radiusKm: number;
   servicePincodes: string[];
   bankUpiId: string | null;
-  bankAccountHolder: string | null;
-  bankAccountNumber: string | null;
-  bankIfsc: string | null;
   status: ProStatus;
   statusNote: string | null;
   availability: "available" | "off_duty";
@@ -38,7 +35,7 @@ export async function getMyPro(): Promise<MyPro | null> {
   if (!user) return null;
   const { data: p, error } = await supabase
     .from("pros")
-    .select("id, full_name, phone, bio, experience_years, photo_path, base_area, base_pincode, base_lat, base_lng, radius_km, service_pincodes, bank_upi_id, bank_account_holder, bank_account_number, bank_ifsc, status, status_note, availability, rating_avg, rating_count, jobs_completed, pro_skills(category_id)")
+    .select("id, full_name, phone, bio, experience_years, photo_path, base_area, base_pincode, base_lat, base_lng, radius_km, service_pincodes, bank_upi_id, status, status_note, availability, rating_avg, rating_count, jobs_completed, pro_skills(category_id)")
     .eq("user_id", user.id)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -58,9 +55,6 @@ export async function getMyPro(): Promise<MyPro | null> {
     radiusKm: Number(p.radius_km),
     servicePincodes: p.service_pincodes ?? [],
     bankUpiId: p.bank_upi_id,
-    bankAccountHolder: p.bank_account_holder,
-    bankAccountNumber: p.bank_account_number,
-    bankIfsc: p.bank_ifsc,
     status: p.status,
     statusNote: p.status_note,
     availability: p.availability,

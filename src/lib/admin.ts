@@ -122,8 +122,7 @@ type AdminProJob = { id: string; reference: string; status: BookingStatus; prior
 export type ProAdmin = {
   id: string; full_name: string; phone: string; email: string | null; bio: string | null; experience_years: number;
   base_area: string | null; base_pincode: string; base_lat: number | null; base_lng: number | null; radius_km: number;
-  service_pincodes: string[]; bank_upi_id: string | null; bank_account_holder: string | null;
-  bank_account_number: string | null; bank_ifsc: string | null;
+  service_pincodes: string[]; bank_upi_id: string | null;
   status: ProStatus; status_note: string | null; submitted_at: string | null;
   rating_avg: number | null; rating_count: number; jobs_completed: number; releases_count: number;
   photoUrl: string | null; skills: string[]; jobs: AdminProJob[];

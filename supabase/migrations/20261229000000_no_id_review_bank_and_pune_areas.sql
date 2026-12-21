@@ -1,6 +1,6 @@
--- No photo-ID review gate. Pros register with basic info plus payout details
--- and are active as soon as they save. Also add the two Pune pincodes the
--- owner asked for. Safe to re-run.
+-- No photo-ID review gate. Pros register with basic info plus a UPI ID and are
+-- active as soon as they save. Also add the two Pune pincodes the owner asked
+-- for. Safe to re-run.
 BEGIN;
 
 ALTER TABLE public.pros
@@ -37,8 +37,8 @@ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
--- Remove the document-review path entirely. Basic information and payout
--- details are all we need; there is nothing for staff to verify or approve.
+-- Remove the document-review path entirely. Basic information and a UPI ID
+-- are all we need; there is nothing for staff to verify or approve.
 DROP FUNCTION IF EXISTS public.add_pro_document(public.pro_document_kind, text);
 DROP FUNCTION IF EXISTS public.submit_pro_application();
 DROP FUNCTION IF EXISTS public.review_pro_document(uuid, public.review_state, text);
@@ -103,14 +103,14 @@ END $$;
 REVOKE ALL ON FUNCTION public.review_pro(uuid, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.review_pro(uuid, text, text) TO authenticated;
 
--- Replace the old signature so callers cannot silently keep the no-bank version.
-DROP FUNCTION IF EXISTS public.save_pro_profile(text, text, text, integer, uuid[], text, text, numeric, numeric, numeric, text[]);
+-- Payouts use UPI only. Drop the temporary bank-details signature so no caller
+-- can keep sending account numbers or IFSC codes.
+DROP FUNCTION IF EXISTS public.save_pro_profile(text, text, text, integer, uuid[], text, text, numeric, numeric, numeric, text[], text, text, text, text);
 
 CREATE OR REPLACE FUNCTION public.save_pro_profile(
   p_full_name text, p_phone text, p_bio text, p_experience_years integer, p_skills uuid[],
   p_base_area text, p_base_pincode text, p_base_lat numeric, p_base_lng numeric, p_radius_km numeric,
-  p_service_pincodes text[], p_bank_upi_id text, p_bank_account_holder text,
-  p_bank_account_number text, p_bank_ifsc text
+  p_service_pincodes text[], p_bank_upi_id text
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   s public.app_settings := public.tt_settings();
@@ -118,9 +118,6 @@ DECLARE
   v_pins text[];
   v_p text;
   v_upi text := nullif(btrim(coalesce(p_bank_upi_id, '')), '');
-  v_holder text := nullif(btrim(coalesce(p_bank_account_holder, '')), '');
-  v_account text := nullif(btrim(coalesce(p_bank_account_number, '')), '');
-  v_ifsc text := nullif(upper(btrim(coalesce(p_bank_ifsc, ''))), '');
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
   IF public.is_staff() THEN RAISE EXCEPTION 'Staff accounts cannot register as a Pro.' USING ERRCODE = 'P0001'; END IF;
@@ -141,28 +138,24 @@ BEGIN
   END LOOP;
   IF cardinality(v_pins) > 50 THEN RAISE EXCEPTION 'List up to 50 extra pincodes.' USING ERRCODE = 'P0001'; END IF;
 
-  -- Basic info is enough to start. We only need a way to pay them.
-  IF v_upi IS NULL AND (v_holder IS NULL OR v_account IS NULL OR v_ifsc IS NULL) THEN
-    RAISE EXCEPTION 'Add a UPI ID, or your account holder name, account number and IFSC.' USING ERRCODE = 'P0001';
-  END IF;
-  IF v_upi IS NOT NULL AND length(v_upi) > 120 THEN RAISE EXCEPTION 'UPI ID is too long.' USING ERRCODE = 'P0001'; END IF;
-  IF v_account IS NOT NULL AND v_account !~ '^[0-9]{9,18}$' THEN RAISE EXCEPTION 'Enter a valid bank account number.' USING ERRCODE = 'P0001'; END IF;
-  IF v_ifsc IS NOT NULL AND v_ifsc !~ '^[A-Z]{4}0[A-Z0-9]{6}$' THEN RAISE EXCEPTION 'Enter a valid IFSC.' USING ERRCODE = 'P0001'; END IF;
+  -- Basic info plus a UPI ID is enough to start taking jobs.
+  IF v_upi IS NULL THEN RAISE EXCEPTION 'Add your UPI ID.' USING ERRCODE = 'P0001'; END IF;
+  IF v_upi !~ '^[^[:space:]@]+@[^[:space:]@]+$' THEN RAISE EXCEPTION 'Enter a valid UPI ID (e.g. name@bank).' USING ERRCODE = 'P0001'; END IF;
+  IF length(v_upi) > 120 THEN RAISE EXCEPTION 'UPI ID is too long.' USING ERRCODE = 'P0001'; END IF;
 
   INSERT INTO public.pros(user_id, full_name, phone, email, bio, experience_years, base_area, base_pincode, base_lat, base_lng,
-    radius_km, service_pincodes, bank_upi_id, bank_account_holder, bank_account_number, bank_ifsc,
-    status, availability, submitted_at, approved_at)
+    radius_km, service_pincodes, bank_upi_id, status, availability, submitted_at, approved_at)
   SELECT auth.uid(), trim(p_full_name), p_phone, p.email, nullif(trim(p_bio), ''), greatest(0, least(coalesce(p_experience_years, 0), 60)),
     nullif(trim(p_base_area), ''), p_base_pincode, round(p_base_lat, 6), round(p_base_lng, 6), round(p_radius_km, 1), v_pins,
-    v_upi, v_holder, v_account, nullif(v_ifsc, ''), 'approved', 'available', now(), now()
+    v_upi, 'approved', 'available', now(), now()
   FROM public.profiles p WHERE p.id = auth.uid()
   ON CONFLICT (user_id) DO UPDATE SET
     full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, bio = EXCLUDED.bio,
     experience_years = EXCLUDED.experience_years, base_area = EXCLUDED.base_area, base_pincode = EXCLUDED.base_pincode,
     base_lat = EXCLUDED.base_lat, base_lng = EXCLUDED.base_lng, radius_km = EXCLUDED.radius_km,
     service_pincodes = EXCLUDED.service_pincodes,
-    bank_upi_id = EXCLUDED.bank_upi_id, bank_account_holder = EXCLUDED.bank_account_holder,
-    bank_account_number = EXCLUDED.bank_account_number, bank_ifsc = EXCLUDED.bank_ifsc,
+    bank_upi_id = EXCLUDED.bank_upi_id,
+    bank_account_holder = NULL, bank_account_number = NULL, bank_ifsc = NULL,
     status = CASE WHEN pros.status = 'suspended' THEN pros.status ELSE 'approved' END,
     status_note = CASE WHEN pros.status = 'suspended' THEN pros.status_note ELSE NULL END,
     availability = CASE WHEN pros.status = 'suspended' THEN pros.availability ELSE 'available' END,
@@ -173,12 +166,12 @@ BEGIN
   DELETE FROM public.pro_skills WHERE pro_id = v_id AND category_id <> ALL (p_skills);
   INSERT INTO public.pro_skills(pro_id, category_id) SELECT v_id, k FROM unnest(p_skills) k ON CONFLICT DO NOTHING;
   UPDATE public.profiles SET full_name = coalesce(full_name, trim(p_full_name)) WHERE id = auth.uid();
-  PERFORM public.tt_audit('pro.profile_saved', 'pros', v_id, jsonb_build_object('skills', p_skills, 'payout', coalesce(v_upi, 'bank')));
+  PERFORM public.tt_audit('pro.profile_saved', 'pros', v_id, jsonb_build_object('skills', p_skills, 'payout', v_upi));
   RETURN v_id;
 END $$;
 
-REVOKE ALL ON FUNCTION public.save_pro_profile(text, text, text, integer, uuid[], text, text, numeric, numeric, numeric, text[], text, text, text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.save_pro_profile(text, text, text, integer, uuid[], text, text, numeric, numeric, numeric, text[], text, text, text, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.save_pro_profile(text, text, text, integer, uuid[], text, text, numeric, numeric, numeric, text[], text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.save_pro_profile(text, text, text, integer, uuid[], text, text, numeric, numeric, numeric, text[], text) TO authenticated;
 
 -- Pune pincodes requested by the owner.
 INSERT INTO public.service_areas(pincode, area_name, city, state) VALUES

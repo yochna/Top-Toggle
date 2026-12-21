@@ -31,10 +31,7 @@ export async function saveProProfile(input: unknown): Promise<ActionResult<{ id:
     p_base_lng: v.baseLng,
     p_radius_km: v.radiusKm,
     p_service_pincodes: v.servicePincodes,
-    p_bank_upi_id: v.bankUpiId || null,
-    p_bank_account_holder: v.bankAccountHolder || null,
-    p_bank_account_number: v.bankAccountNumber || null,
-    p_bank_ifsc: v.bankIfsc || null,
+    p_bank_upi_id: v.bankUpiId,
   });
   if (error) return fromDbError(error, "Could not save your profile.");
   refresh();

@@ -56,10 +56,7 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
         <section className="rounded-xl border bg-card p-4">
           <h2 className="mb-3 font-semibold">Payout details</h2>
           <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
-            <dt className="text-muted-foreground">UPI</dt><dd>{p.bank_upi_id ?? "—"}</dd>
-            <dt className="text-muted-foreground">Account holder</dt><dd>{p.bank_account_holder ?? "—"}</dd>
-            <dt className="text-muted-foreground">Account</dt><dd>{p.bank_account_number ?? "—"}</dd>
-            <dt className="text-muted-foreground">IFSC</dt><dd>{p.bank_ifsc ?? "—"}</dd>
+            <dt className="text-muted-foreground">UPI ID</dt><dd>{p.bank_upi_id ?? "—"}</dd>
           </dl>
           <p className="mt-3 text-xs text-muted-foreground">Visible only to authorised staff. Used to pay Pros after completed jobs.</p>
         </section>
