@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { processEmailQueue, emailConfigured } from "@/lib/email/worker";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -15,13 +16,20 @@ function authorized(req: Request) {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-/** Email delivery worker. Called by Vercel Cron (or any scheduler) with `Authorization: Bearer $CRON_SECRET`. */
+/**
+ * Scheduled worker. Called by Vercel Cron (or any scheduler) with
+ * `Authorization: Bearer $CRON_SECRET`. It (1) runs the job sweeper, which
+ * alerts staff about jobs no Pro has claimed and opens expired revisit offers
+ * to the pool, then (2) sends queued notification emails.
+ */
 export async function GET(req: Request) {
   if (!process.env.CRON_SECRET) return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 503 });
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
-    const counts = await processEmailQueue({ limit: 100, budgetMs: 45_000 });
-    return NextResponse.json({ email: emailConfigured() ? "configured" : "pending_integration", ...counts });
+    const { data: sweep, error } = await createAdminClient().rpc("tt_sweep_jobs");
+    if (error) throw new Error(`sweep: ${error.message}`);
+    const counts = await processEmailQueue({ limit: 100, budgetMs: 40_000 });
+    return NextResponse.json({ sweep, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
   } catch (e) {
     console.error("[cron/notifications]", e);
     return NextResponse.json({ error: "worker failed" }, { status: 500 });

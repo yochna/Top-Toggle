@@ -1,0 +1,53 @@
+import { requireStaff } from "@/lib/auth/context";
+import { createClient } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/ui/misc";
+import { HolidayForm, RemoveHoliday, SettingsForm } from "@/components/admin/settings";
+import { fmtDate } from "@/lib/bookings";
+import { todayIn } from "@/lib/utils";
+import { INTEGRATIONS } from "@/lib/integrations";
+
+export const metadata = { title: "Settings" };
+
+export default async function AdminSettings() {
+  await requireStaff("settings.manage");
+  const s = createClient();
+  const [{ data: st, error }, { data: holidays }] = await Promise.all([
+    s.from("app_settings").select("*").single(),
+    s.from("holidays").select("holiday_on, name").gte("holiday_on", todayIn()).order("holiday_on"),
+  ]);
+  if (error) throw new Error(error.message);
+  return (
+    <div className="max-w-4xl space-y-8">
+      <PageHeader title="Settings" description="Applies to new jobs straight away." />
+      <SettingsForm initial={{
+        businessName: st.business_name, supportPhone: st.support_phone ?? "", supportEmail: st.support_email ?? "",
+        workingDays: st.working_days, workStart: st.work_start, workEnd: st.work_end, slotMinutes: st.slot_minutes,
+        maxBookingsPerSlot: st.max_bookings_per_slot, bookingHorizonDays: st.booking_horizon_days, cancelCutoffHours: st.cancel_cutoff_hours,
+        rescheduleCutoffHours: st.reschedule_cutoff_hours, emergencyEnabled: st.emergency_enabled, unclaimedAlertMinutes: st.unclaimed_alert_minutes,
+        revisitOfferMinutes: st.revisit_offer_minutes, defaultRadiusKm: Number(st.default_radius_km), maxRadiusKm: Number(st.max_radius_km),
+        maxActiveJobsPerPro: st.max_active_jobs_per_pro,
+      }} />
+
+      <section className="space-y-3 rounded-xl border bg-card p-5">
+        <h2 className="font-semibold">Holidays</h2>
+        <p className="text-sm text-muted-foreground">No booking windows are offered on these days.</p>
+        <HolidayForm />
+        <ul className="divide-y text-sm">
+          {(holidays ?? []).map((h) => <li key={h.holiday_on} className="flex items-center gap-3 py-2"><span className="flex-1">{fmtDate(`${h.holiday_on}T12:00:00Z`)} · {h.name}</span><RemoveHoliday day={h.holiday_on} /></li>)}
+        </ul>
+      </section>
+
+      <section className="space-y-3 rounded-xl border bg-card p-5">
+        <h2 className="font-semibold">Integrations</h2>
+        <ul className="divide-y text-sm">
+          {INTEGRATIONS.map((i) => (
+            <li key={i.name} className="flex items-start gap-3 py-2.5">
+              <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${i.configured ? "bg-primary" : "bg-amber-500"}`} aria-hidden />
+              <span className="flex-1"><span className="font-medium">{i.name}</span> <span className="text-muted-foreground">· {i.configured ? "configured" : "pending"}</span><span className="block text-muted-foreground">{i.note}</span></span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,195 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { authorize } from "@/lib/auth/authorize";
+import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
+import { uuidSchema } from "@/lib/validation/common";
+import { areaSchema, categorySchema, pricingSchema, slugify, subcategorySchema } from "@/lib/validation/services";
+import { holidaySchema, settingsSchema } from "@/lib/validation/settings";
+
+// ---------------------------------------------------------------------------
+// Pro review
+// ---------------------------------------------------------------------------
+export async function reviewProDocument(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["pros.approve"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ documentId: uuidSchema, state: z.enum(["verified", "rejected"]), note: z.string().trim().max(300).optional() }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  if (p.data.state === "rejected" && (p.data.note ?? "").length < 3) return fail("Say why the document was rejected.", { note: "Give a reason" });
+  const { error } = await createClient().rpc("review_pro_document", { p_document_id: p.data.documentId, p_state: p.data.state, p_note: p.data.note || null });
+  if (error) return fromDbError(error, "Could not update the document.");
+  revalidatePath("/admin/pros", "layout");
+  return { ok: true, message: p.data.state === "verified" ? "Document verified." : "Document rejected." };
+}
+
+export async function reviewPro(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["pros.approve"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ proId: uuidSchema, action: z.enum(["approve", "reject", "suspend", "reinstate"]), note: z.string().trim().max(500).optional() }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await createClient().rpc("review_pro", { p_pro_id: p.data.proId, p_action: p.data.action, p_note: p.data.note || null });
+  if (error) return fromDbError(error, "Could not update the Pro.");
+  revalidatePath("/admin", "layout");
+  const done = { approve: "Approved. They've been notified.", reject: "Application returned with your note.", suspend: "Suspended. Their open jobs went back to the pool.", reinstate: "Reinstated." };
+  return { ok: true, message: done[p.data.action] };
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue (RLS: services.manage / pricing.manage)
+// ---------------------------------------------------------------------------
+export async function saveCategory(input: unknown): Promise<ActionResult<{ id: string }>> {
+  const a = await authorize({ anyOf: ["services.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = categorySchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const v = p.data;
+  const row = {
+    name: v.name,
+    description: v.description,
+    icon: v.icon,
+    display_order: v.displayOrder,
+    estimated_duration_minutes: v.estimatedDurationMinutes,
+    allow_emergency: v.allowEmergency,
+    is_active: v.isActive,
+  };
+  const s = createClient();
+  const r = v.id
+    ? await s.from("service_categories").update(row).eq("id", v.id).select("id").single()
+    : await s.from("service_categories").insert({ ...row, slug: `${slugify(v.name)}-${Math.random().toString(36).slice(2, 6)}` }).select("id").single();
+  if (r.error) return fromDbError(r.error, "Could not save the service.");
+  revalidatePath("/admin/services");
+  revalidatePath("/", "layout");
+  return { ok: true, data: { id: r.data.id }, message: v.id ? "Service updated." : "Service added." };
+}
+
+export async function saveSubcategory(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["services.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = subcategorySchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const v = p.data;
+  const s = createClient();
+  const row = { category_id: v.categoryId, name: v.name, is_other: v.isOther, is_active: v.isActive };
+  const { error } = v.id ? await s.from("service_subcategories").update(row).eq("id", v.id) : await s.from("service_subcategories").insert(row);
+  if (error) return fromDbError(error, "Could not save the issue type.");
+  revalidatePath("/admin/services");
+  return { ok: true, message: v.id ? "Issue type updated." : "Issue type added." };
+}
+
+/** Replaces the active price for a category (or one issue type) with a new row; old rows are kept inactive for history. */
+export async function savePricing(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["pricing.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = pricingSchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const v = p.data;
+  const s = createClient();
+  let off = s.from("service_pricing").update({ is_active: false }).eq("category_id", v.categoryId).eq("is_active", true);
+  off = v.subcategoryId ? off.eq("subcategory_id", v.subcategoryId) : off.is("subcategory_id", null);
+  const { error: e1 } = await off;
+  if (e1) return fromDbError(e1, "Could not update the price.");
+  const { error } = await s.from("service_pricing").insert({
+    category_id: v.categoryId, subcategory_id: v.subcategoryId, pricing_type: v.pricingType, amount: v.amount, notes: v.notes, is_active: true,
+  });
+  if (error) return fromDbError(error, "Could not save the price.");
+  revalidatePath("/admin/services");
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Price saved. New jobs use it; existing jobs keep their price." };
+}
+
+export async function removeIssuePrice(categoryId: string, subcategoryId: string): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["pricing.manage"] });
+  if (!a.ok) return fail(a.error);
+  if (!uuidSchema.safeParse(categoryId).success || !uuidSchema.safeParse(subcategoryId).success) return fail("Unknown price.");
+  const { error } = await createClient().from("service_pricing").update({ is_active: false }).eq("category_id", categoryId).eq("subcategory_id", subcategoryId).eq("is_active", true);
+  if (error) return fromDbError(error);
+  revalidatePath("/admin/services");
+  return { ok: true, message: "Issue price removed. The service price applies." };
+}
+
+export async function saveArea(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["areas.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = areaSchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const v = p.data;
+  const { error } = await createClient().from("service_areas").upsert({ pincode: v.pincode, area_name: v.areaName, city: v.city, state: v.state, is_active: v.isActive });
+  if (error) return fromDbError(error, "Could not save the area.");
+  revalidatePath("/admin/areas");
+  return { ok: true, message: `Pincode ${v.pincode} saved.` };
+}
+
+// ---------------------------------------------------------------------------
+// Settings & team (RLS: settings.manage / staff.manage)
+// ---------------------------------------------------------------------------
+export async function saveSettings(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["settings.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = settingsSchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const v = p.data;
+  const { error, count } = await createClient().from("app_settings").update({
+    business_name: v.businessName, support_phone: v.supportPhone, support_email: v.supportEmail,
+    working_days: v.workingDays, work_start: v.workStart, work_end: v.workEnd, slot_minutes: v.slotMinutes,
+    max_bookings_per_slot: v.maxBookingsPerSlot, booking_horizon_days: v.bookingHorizonDays,
+    cancel_cutoff_hours: v.cancelCutoffHours, reschedule_cutoff_hours: v.rescheduleCutoffHours,
+    emergency_enabled: v.emergencyEnabled, unclaimed_alert_minutes: v.unclaimedAlertMinutes,
+    revisit_offer_minutes: v.revisitOfferMinutes, default_radius_km: v.defaultRadiusKm, max_radius_km: v.maxRadiusKm,
+    max_active_jobs_per_pro: v.maxActiveJobsPerPro,
+  }, { count: "exact" }).eq("id", true);
+  if (error) return fromDbError(error, "Could not save settings.");
+  if (!count) return fail("You don't have permission to change settings.");
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Settings saved." };
+}
+
+export async function addHoliday(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["settings.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = holidaySchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await createClient().from("holidays").upsert({ holiday_on: p.data.holidayOn, name: p.data.name });
+  if (error) return fromDbError(error, "Could not save the holiday.");
+  revalidatePath("/admin/settings");
+  return { ok: true, message: "Holiday saved. No slots are offered that day." };
+}
+
+export async function removeHoliday(day: string): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["settings.manage"] });
+  if (!a.ok) return fail(a.error);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return fail("Unknown date.");
+  const { error } = await createClient().from("holidays").delete().eq("holiday_on", day);
+  if (error) return fromDbError(error);
+  revalidatePath("/admin/settings");
+  return { ok: true, message: "Holiday removed." };
+}
+
+export async function setStaffRole(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["staff.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ userId: uuidSchema, roleId: uuidSchema, on: z.boolean() }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  if (p.data.userId === a.ctx.userId) return fail("You can't change your own roles.");
+  const s = createClient();
+  const { error } = p.data.on
+    ? await s.from("staff_roles").insert({ user_id: p.data.userId, role_id: p.data.roleId })
+    : await s.from("staff_roles").delete().eq("user_id", p.data.userId).eq("role_id", p.data.roleId);
+  if (error) return fromDbError(error, "Could not change the role.");
+  revalidatePath("/admin/team");
+  return { ok: true, message: p.data.on ? "Role added." : "Role removed." };
+}
+
+export async function setStaffActive(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["staff.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ userId: uuidSchema, active: z.boolean() }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  if (p.data.userId === a.ctx.userId) return fail("You can't deactivate yourself.");
+  const { error, count } = await createClient().from("staff_members").update({ is_active: p.data.active }, { count: "exact" }).eq("user_id", p.data.userId);
+  if (error) return fromDbError(error, "Could not update the team member.");
+  if (!count) return fail("Team member not found.");
+  revalidatePath("/admin/team");
+  return { ok: true, message: p.data.active ? "Access restored." : "Access removed." };
+}
