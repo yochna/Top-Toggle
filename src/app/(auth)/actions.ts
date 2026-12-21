@@ -1,8 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -17,7 +15,6 @@ import {
   signUpSchema,
   verifyOtpSchema,
 } from "@/lib/validation/auth";
-import { ACTIVE_SOCIETY_COOKIE, getContext } from "@/lib/auth/context";
 
 const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
 const MINUTE = 60_000;
@@ -131,31 +128,5 @@ export async function updatePassword(input: unknown): Promise<ActionResult> {
 
 export async function signOut() {
   await createClient().auth.signOut();
-  cookies().delete(ACTIVE_SOCIETY_COOKIE);
   redirect("/login");
-}
-
-export async function switchSociety(societyId: string, next?: string): Promise<void> {
-  const ctx = await getContext();
-  if (!ctx) redirect("/login");
-  if (!ctx.memberships.some((m) => m.society_id === societyId)) redirect("/select-society");
-  cookies().set(ACTIVE_SOCIETY_COOKIE, societyId, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 180,
-  });
-  revalidatePath("/", "layout");
-  redirect(safeNext(next));
-}
-
-/** Picks up roster entries (resident / technician) added after the user signed up. */
-export async function claimMemberships(): Promise<ActionResult<number>> {
-  const supabase = createClient();
-  const { data, error } = await supabase.rpc("claim_my_memberships");
-  if (error) return fail("We couldn't check your society listing right now.");
-  revalidatePath("/", "layout");
-  const n = Number(data ?? 0);
-  return n > 0 ? { ok: true, data: n } : { ok: true, data: 0, message: "We couldn't find you on a society roster yet." };
 }

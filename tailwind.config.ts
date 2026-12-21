@@ -32,6 +32,8 @@ const config: Config = {
           muted: "#718078",
           mint: "#DDF5E9",
           lime: "#C8F169",
+          plate: "#E9EDE8",
+          spark: "#F2B33D",
         },
       },
       borderRadius: {
@@ -42,6 +44,15 @@ const config: Config = {
       },
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "var(--font-sans)", "ui-sans-serif", "sans-serif"],
+      },
+      keyframes: {
+        "rise": { from: { opacity: "0", transform: "translateY(8px)" }, to: { opacity: "1", transform: "none" } },
+        "pulse-ring": { "0%": { transform: "scale(.8)", opacity: ".6" }, "100%": { transform: "scale(2.4)", opacity: "0" } },
+      },
+      animation: {
+        rise: "rise .5s cubic-bezier(.2,.7,.2,1) both",
+        "pulse-ring": "pulse-ring 1.8s cubic-bezier(.2,.7,.2,1) infinite",
       },
       boxShadow: {
         card: "0 1px 2px rgba(32, 43, 41, 0.04), 0 1px 1px rgba(32, 43, 41, 0.03)",

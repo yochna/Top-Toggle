@@ -1,114 +1,182 @@
 import Link from "next/link";
-import { ArrowRight, CalendarCheck, CheckCircle2, ClipboardCheck, Droplets, Hammer, LayoutDashboard, ShieldCheck, Smartphone, UserCheck, Wrench, Zap } from "lucide-react";
+import { Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/icons";
+import { SwitchPanel } from "@/components/marketing/switch-panel";
+import { PincodeCheck } from "@/components/marketing/pincode-check";
+import { getCatalogue, type CatalogueCategory } from "@/lib/catalogue";
 
-const steps = [
-  { icon: Smartphone, title: "Tap what needs fixing", body: "Pick a service, describe the issue, add a photo and a time that suits you. Your flat is already filled in." },
-  { icon: ClipboardCheck, title: "The office assigns a pro", body: "Society staff see every request in one place and assign the right technician — no WhatsApp chasing." },
-  { icon: CalendarCheck, title: "Track every step", body: "Assigned, on the way, arrived, done. Approve any extra charges before work goes ahead." },
-  { icon: CheckCircle2, title: "Confirm, pay and rate", body: "Confirm the fix, pay the recorded amount, get a receipt and rate the visit." },
+export const dynamic = "force-dynamic";
+
+/*
+ * Every promise on this page is enforced in the database. If you change one,
+ * change the rule it points to (see docs/PROGRESS.md › "Landing page claims").
+ */
+const PROMISES = [
+  {
+    claim: "Every Pro is checked before their first job.",
+    how: "Pros upload a photo ID. Our team verifies it and approves the account. Until then they can't see or claim jobs.",
+  },
+  {
+    claim: "You see the visit charge before you book.",
+    how: "Where a service has a set price, it's shown while you book and saved with the job, so it can't change later.",
+  },
+  {
+    claim: "Nothing extra without your yes.",
+    how: "Need parts or more work? The Pro sends an itemised estimate. The job pauses until you approve it.",
+  },
+  {
+    claim: "Your address stays private until a Pro takes the job.",
+    how: "Pros browsing open jobs see the area, pincode and distance only. The street address and phone go to the one Pro who claims it.",
+  },
+  {
+    claim: "Pay after the work, the way you already do.",
+    how: "Pay the Pro in cash or by UPI. They record it and you get a receipt in the app. We don't take online payments yet.",
+  },
+  {
+    claim: "If it isn't right, tell us.",
+    how: "Rate every visit and raise a complaint from the job page. Our support team can book a free revisit.",
+  },
 ];
 
-function PhonePreview() {
-  const tiles = [
-    { icon: Zap, label: "Electrician" },
-    { icon: Droplets, label: "Plumber" },
-    { icon: Hammer, label: "Carpenter" },
-    { icon: Wrench, label: "General" },
-  ];
-  return (
-    <div className="relative mx-auto w-full max-w-[320px]">
-      <div className="rounded-[2.25rem] border-[10px] border-brand-charcoal bg-background shadow-raised">
-        <div className="px-5 pb-6 pt-6">
-          <p className="text-xs text-muted-foreground">Good evening, Riya</p>
-          <p className="mt-0.5 text-xs font-medium">Tower B · Flat 1204</p>
-          <p className="mt-4 text-lg font-semibold">What needs fixing?</p>
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            {tiles.map(({ icon: I, label }) => (
-              <div key={label} className="rounded-xl border bg-card p-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-secondary-foreground"><I className="h-4 w-4" /></span>
-                <span className="mt-2 block text-[13px] font-medium">{label}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 rounded-xl border bg-card p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-medium">Switchboard sparking</span>
-              <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">On the way</span>
-            </div>
-            <div className="mt-2 h-1.5 rounded-full bg-muted"><div className="h-1.5 w-3/5 rounded-full bg-primary" /></div>
-            <p className="mt-2 text-[11px] text-muted-foreground">Suresh · arriving 4:30 pm</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+const PRO_STEPS = [
+  { title: "Tell us what you do", body: "Your skills, your base location and how far you'll travel." },
+  { title: "Upload a photo ID", body: "Our team checks it. You'll get a notification when you're approved." },
+  { title: "Go on duty", body: "Open jobs near you appear in your pool, with the area, time slot and distance." },
+  { title: "Claim the ones you want", body: "First to claim gets the job. Plans changed? Release it back with a reason." },
+];
+
+async function loadCatalogue(): Promise<CatalogueCategory[] | null> {
+  try {
+    return await getCatalogue();
+  } catch (e) {
+    console.error("[landing]", e);
+    return null;
+  }
 }
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const catalogue = await loadCatalogue();
+
   return (
     <main>
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-12 lg:grid-cols-[1.1fr_1fr] lg:pt-20">
+      {/* Hero */}
+      <section className="mx-auto grid max-w-6xl gap-10 px-5 pb-16 pt-8 md:grid-cols-[1.15fr_1fr] md:items-center md:gap-12 md:pb-24 md:pt-14">
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium text-secondary-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" /> For residential societies in India
-          </span>
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.08] sm:text-5xl">
-            Your neighbourhood.<br />Your services.<br /><span className="text-primary">One tap away.</span>
+          <h1 className="max-w-[13ch] text-balance font-display text-[2.75rem] font-extrabold leading-[0.98] tracking-[-0.035em] text-brand-charcoal sm:text-6xl lg:text-[4.5rem]">
+            Post the repair. A nearby Pro takes it.
           </h1>
-          <p className="mt-5 max-w-lg text-lg text-muted-foreground">
-            Residents book the society&apos;s electricians, plumbers and approved vendors in seconds. The office runs every job from one clean console.
+          <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-brand-muted">
+            Electricians, plumbers, carpenters and more. Describe what&apos;s wrong, pick a time, and Pros who work in your
+            area get it straight away. You&apos;ll know who&apos;s coming and when.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg"><Link href="/login">Sign in<ArrowRight /></Link></Button>
-            <Button asChild size="lg" variant="outline"><Link href="#societies">Bring it to your society</Link></Button>
+            <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Post a job</Link></Button>
+            <Button asChild size="xl" variant="outline" className="rounded-xl px-7 text-[15px]"><Link href="/pro/join">Join as a Pro</Link></Button>
+          </div>
+          <div className="mt-10">
+            <p className="mb-2.5 text-sm font-medium text-brand-charcoal">Do we cover your area?</p>
+            <PincodeCheck />
           </div>
         </div>
-        <PhonePreview />
+        <SwitchPanel />
       </section>
 
-      <section className="border-y bg-card">
-        <div className="mx-auto max-w-6xl px-5 py-16">
-          <h2 className="text-2xl font-semibold">How it works</h2>
-          <ol className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map(({ icon: I, title, body }, i) => (
-              <li key={title} className="relative">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-secondary-foreground"><I className="h-5 w-5" /></span>
-                <span className="absolute right-0 top-0 text-xs font-medium text-muted-foreground">0{i + 1}</span>
-                <h3 className="mt-4 font-semibold">{title}</h3>
-                <p className="mt-1.5 text-sm text-muted-foreground">{body}</p>
+      {/* Services */}
+      <section id="services" className="border-t bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
+          <div className="max-w-2xl">
+            <h2 className="font-display text-3xl font-bold leading-tight tracking-[-0.02em] sm:text-4xl">What you can book</h2>
+            <p className="mt-3 text-brand-muted">Pick the closest match. If nothing fits, choose &ldquo;Something else&rdquo; and describe it.</p>
+          </div>
+          {catalogue === null ? (
+            <p className="mt-10 rounded-xl border border-dashed p-6 text-brand-muted">The service list couldn&apos;t load right now. Refresh to try again.</p>
+          ) : catalogue.length === 0 ? (
+            <p className="mt-10 rounded-xl border border-dashed p-6 text-brand-muted">No services are open for booking yet.</p>
+          ) : (
+            <ul className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {catalogue.map((c) => {
+                const named = c.subs.filter((s) => !s.isOther);
+                return (
+                  <li key={c.id} className="flex gap-4">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-mint text-brand-deep">
+                      <Icon name={c.icon} className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="font-display text-lg font-semibold leading-snug">{c.name}</h3>
+                      {c.description && <p className="mt-0.5 text-sm text-brand-muted">{c.description}</p>}
+                      {named.length > 0 && (
+                        <p className="mt-2 text-sm leading-relaxed text-brand-charcoal/80">
+                          {named.slice(0, 4).map((s) => s.name).join(", ")}
+                          {named.length > 4 && `, and ${named.length - 4} more`}
+                        </p>
+                      )}
+                      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                        <span className="font-medium text-brand-deep">{c.price ?? "Priced after inspection"}</span>
+                        {c.allowEmergency && (
+                          <span className="inline-flex items-center gap-1 text-[#9a5b00]">
+                            <Siren className="h-3.5 w-3.5" aria-hidden /> Emergency requests
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {/* Promises, each with the rule behind it */}
+      <section className="mx-auto max-w-6xl px-5 py-16 md:py-24">
+        <h2 className="max-w-[20ch] font-display text-3xl font-bold leading-tight tracking-[-0.02em] sm:text-4xl">
+          What we promise, and how the app keeps it
+        </h2>
+        <dl className="mt-12 divide-y divide-brand-charcoal/10 border-y border-brand-charcoal/10">
+          {PROMISES.map((p) => (
+            <div key={p.claim} className="grid gap-2 py-6 md:grid-cols-[1.1fr_1fr] md:gap-12 md:py-7">
+              <dt className="font-display text-xl font-semibold leading-snug tracking-[-0.01em] sm:text-2xl">{p.claim}</dt>
+              <dd className="max-w-[52ch] text-brand-muted md:pt-1">{p.how}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {/* For Pros */}
+      <section id="pros" className="bg-brand-charcoal text-white">
+        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-16 md:grid-cols-[1fr_1.2fr] md:py-24">
+          <div>
+            <h2 className="font-display text-4xl font-bold leading-[1.02] tracking-[-0.03em] text-white sm:text-5xl">
+              Pick the jobs you want.
+            </h2>
+            <p className="mt-5 max-w-[42ch] text-white/70">
+              No middleman calling you with work. Jobs in your trade and your area show up in one list. You choose what
+              to take, and the customer&apos;s details unlock when you claim it.
+            </p>
+            <Button asChild size="xl" variant="secondary" className="mt-8 rounded-xl px-7 text-[15px]">
+              <Link href="/pro/join">Apply as a Pro</Link>
+            </Button>
+          </div>
+          <ol className="grid gap-px overflow-hidden rounded-2xl bg-white/10 sm:grid-cols-2">
+            {PRO_STEPS.map((s, i) => (
+              <li key={s.title} className="bg-brand-charcoal p-6">
+                <span className="font-display text-4xl font-extrabold tabular-nums text-brand-green">{i + 1}</span>
+                <h3 className="mt-3 font-display text-lg font-semibold text-white">{s.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-white/65">{s.body}</p>
               </li>
             ))}
           </ol>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-16">
-        <div className="grid gap-5 md:grid-cols-3">
-          {[
-            { icon: Smartphone, who: "Residents", points: ["Book in under a minute", "Live status, no follow-up calls", "Approve estimates before work", "History and receipts in one place"] },
-            { icon: LayoutDashboard, who: "Society office", points: ["Every request, one dashboard", "Suggested technicians by skill and availability", "Pricing, slots and holidays per society", "Reports on response time and spend"] },
-            { icon: UserCheck, who: "Technicians", points: ["Today’s jobs with flat and contact", "Accept, travel, arrive, complete", "Before / after photos and estimates", "Set availability and leave"] },
-          ].map(({ icon: I, who, points }) => (
-            <div key={who} className="rounded-2xl border bg-card p-6 shadow-card">
-              <I className="h-5 w-5 text-primary" />
-              <h3 className="mt-3 font-semibold">{who}</h3>
-              <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-                {points.map((p) => <li key={p} className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{p}</li>)}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section id="societies" className="mx-auto max-w-6xl px-5 pb-20">
-        <div className="flex flex-col gap-6 rounded-3xl bg-brand-deep px-8 py-10 text-white sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold text-white">Run maintenance for 500–2,000 flats</h2>
-            <p className="mt-2 max-w-xl text-white/80">Each society gets its own private workspace: residents, technicians, pricing and reports stay isolated from every other society.</p>
-            <p className="mt-3 inline-flex items-center gap-2 text-sm text-white/80"><ShieldCheck className="h-4 w-4" />Built for India&apos;s DPDP Act — minimal data, clear consent.</p>
-          </div>
-          <Button asChild size="lg" variant="secondary" className="shrink-0"><Link href="/login">Society admin sign in</Link></Button>
+      {/* Closing */}
+      <section className="mx-auto max-w-6xl px-5 py-16 md:py-20">
+        <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
+          <h2 className="max-w-[18ch] font-display text-3xl font-bold leading-tight tracking-[-0.02em] sm:text-4xl">
+            Something not working at home?
+          </h2>
+          <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Post a job</Link></Button>
         </div>
       </section>
     </main>

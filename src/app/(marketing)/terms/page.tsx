@@ -10,19 +10,19 @@ export default function TermsPage() {
       <div className="mt-8 space-y-6 text-[15px] leading-7">
         <section>
           <h2 className="text-lg font-semibold">The service</h2>
-          <p className="mt-1">Tap &amp; Toggle is software your society uses to take and manage maintenance requests. Work is carried out by your society&apos;s staff or vendors it has approved; the society sets prices and is responsible for the work.</p>
+          <p className="mt-1">Tap &amp; Toggle connects customers who need home repairs with independent service professionals (&ldquo;Pros&rdquo;). We verify each Pro&apos;s photo ID before approving them. The Pro who takes your job carries out the work.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Your account</h2>
-          <p className="mt-1">Keep your sign-in details private. Book only for flats you are authorised for. Don&apos;t upload unlawful content or other people&apos;s personal information.</p>
+          <p className="mt-1">Keep your sign-in details private. Post jobs only for addresses where you are allowed to arrange work. Don&apos;t upload unlawful content or other people&apos;s personal information.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Estimates and payments</h2>
-          <p className="mt-1">Chargeable extra work needs your approval in the app. Payments are recorded by your society; online payments, where enabled, are processed by a licensed payment gateway.</p>
+          <p className="mt-1">Chargeable extra work needs your approval in the app. You pay the Pro directly in cash or by UPI after the work; the payment is recorded in the app and a receipt is issued. Online payment is not offered yet.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Emergencies</h2>
-          <p className="mt-1">For fire, gas leaks, electrocution or flooding risk, call emergency services and your society&apos;s security desk first. The app is not an emergency service.</p>
+          <p className="mt-1">For fire, gas leaks, electrocution or flooding risk, call emergency services (112) first. The app is not an emergency service.</p>
         </section>
       </div>
     </main>

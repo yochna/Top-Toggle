@@ -1,9 +1,7 @@
 /** Booking display helpers shared by all portals (no server-only imports). */
 export const BOOKING_STATUSES = [
-  "submitted",
-  "received",
+  "open",
   "assigned",
-  "confirmed",
   "on_the_way",
   "arrived",
   "in_progress",
@@ -15,13 +13,12 @@ export const BOOKING_STATUSES = [
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export type BookingPriority = "normal" | "urgent" | "emergency";
 
+/** Customer-facing labels. Mirrors public.tt_status_label. */
 export const STATUS_LABEL: Record<BookingStatus, string> = {
-  submitted: "Submitted",
-  received: "Received",
-  assigned: "Technician assigned",
-  confirmed: "Visit confirmed",
-  on_the_way: "On the way",
-  arrived: "Technician arrived",
+  open: "Finding a Pro",
+  assigned: "Pro assigned",
+  on_the_way: "Pro on the way",
+  arrived: "Pro arrived",
   in_progress: "Work in progress",
   awaiting_approval: "Estimate to approve",
   work_completed: "Work completed",
@@ -29,11 +26,22 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
   cancelled: "Cancelled",
 };
 
+/** Pro-facing labels. */
+export const PRO_STATUS_LABEL: Record<BookingStatus, string> = {
+  open: "Open",
+  assigned: "Claimed",
+  on_the_way: "On the way",
+  arrived: "Arrived",
+  in_progress: "Working",
+  awaiting_approval: "Waiting for approval",
+  work_completed: "Completed",
+  closed: "Closed",
+  cancelled: "Cancelled",
+};
+
 export const STATUS_TONE: Record<BookingStatus, "neutral" | "green" | "blue" | "amber" | "red" | "violet"> = {
-  submitted: "amber",
-  received: "amber",
+  open: "amber",
   assigned: "blue",
-  confirmed: "blue",
   on_the_way: "violet",
   arrived: "violet",
   in_progress: "violet",
@@ -43,13 +51,15 @@ export const STATUS_TONE: Record<BookingStatus, "neutral" | "green" | "blue" | "
   cancelled: "red",
 };
 
-export const OPEN_STATUSES: BookingStatus[] = ["submitted", "received", "assigned", "confirmed", "on_the_way", "arrived", "in_progress", "awaiting_approval", "work_completed"];
+export const ACTIVE_STATUSES: BookingStatus[] = ["open", "assigned", "on_the_way", "arrived", "in_progress", "awaiting_approval", "work_completed"];
+/** A Pro is attached and the job is not finished. */
+export const LIVE_STATUSES: BookingStatus[] = ["assigned", "on_the_way", "arrived", "in_progress", "awaiting_approval", "work_completed"];
 
-/** Resident-facing progress steps. */
+/** Customer-facing progress steps. */
 export const PROGRESS: { key: BookingStatus[]; label: string }[] = [
-  { key: ["submitted", "received"], label: "Requested" },
-  { key: ["assigned", "confirmed"], label: "Scheduled" },
-  { key: ["on_the_way", "arrived"], label: "On site" },
+  { key: ["open"], label: "Posted" },
+  { key: ["assigned"], label: "Pro assigned" },
+  { key: ["on_the_way", "arrived"], label: "On the way" },
   { key: ["in_progress", "awaiting_approval"], label: "Working" },
   { key: ["work_completed", "closed"], label: "Done" },
 ];
@@ -61,6 +71,12 @@ export function progressIndex(s: BookingStatus) {
 export const PRIORITY_LABEL: Record<BookingPriority, string> = { normal: "Normal", urgent: "Urgent", emergency: "Emergency" };
 
 const TZ = "Asia/Kolkata";
+
+export function fmtKm(km: number | string | null | undefined) {
+  if (km === null || km === undefined) return null;
+  const n = Number(km);
+  return n < 1 ? `${Math.max(100, Math.round(n * 10) * 100)} m` : `${n.toFixed(n < 10 ? 1 : 0)} km`;
+}
 
 export function fmtDateTime(iso: string | null | undefined, timeZone = TZ) {
   if (!iso) return "—";

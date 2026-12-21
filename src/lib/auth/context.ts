@@ -1,72 +1,68 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { PORTAL_HOME, portalsFor, type Permission, type Portal } from "./permissions";
+import { PORTAL_HOME, type Permission, type Portal } from "./permissions";
 
-export const ACTIVE_SOCIETY_COOKIE = "tt_society";
-
-export type Membership = {
-  member_id: string;
-  society_id: string;
-  society_name: string;
-  society_code: string;
-  society_status: "onboarding" | "active" | "suspended" | "deactivated";
-  roles: string[];
-  permissions: Permission[];
-};
+export type ProStatus = "draft" | "pending" | "approved" | "rejected" | "suspended";
 
 export type AppContext = {
   userId: string;
   email: string | null;
   phone: string | null;
-  isPlatformAdmin: boolean;
   profile: { id: string; full_name: string | null; email: string | null; phone: string | null } | null;
-  memberships: Membership[];
+  isStaff: boolean;
+  permissions: Permission[];
+  pro: { id: string; status: ProStatus; availability: "available" | "off_duty"; full_name: string } | null;
+  addresses: number;
+  can: (p: Permission) => boolean;
 };
 
-/** Signed-in user's memberships, roles and permissions. Cached per request. */
+/** Signed-in user's identity, staff permissions and Pro record. Cached per request. */
 export const getContext = cache(async (): Promise<AppContext | null> => {
   const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
-
   const { data, error } = await supabase.rpc("my_context");
   if (error) throw new Error(`Could not load your account: ${error.message}`);
-  const ctx = (data ?? {}) as {
-    is_platform_admin?: boolean;
+  const c = (data ?? {}) as {
     profile?: AppContext["profile"];
-    memberships?: Membership[];
+    is_staff?: boolean;
+    permissions?: Permission[];
+    pro?: AppContext["pro"];
+    addresses?: number;
   };
+  const permissions = c.permissions ?? [];
   return {
     userId: user.id,
     email: user.email ?? null,
     phone: user.phone ? `+${user.phone.replace(/^\+/, "")}` : null,
-    isPlatformAdmin: Boolean(ctx.is_platform_admin),
-    profile: ctx.profile ?? null,
-    memberships: ctx.memberships ?? [],
+    profile: c.profile ?? null,
+    isStaff: Boolean(c.is_staff),
+    permissions,
+    pro: c.pro ?? null,
+    addresses: Number(c.addresses ?? 0),
+    can: (p) => permissions.includes(p),
   };
 });
 
-export function getActiveMembership(ctx: AppContext): Membership | null {
-  if (ctx.memberships.length === 0) return null;
-  const chosen = cookies().get(ACTIVE_SOCIETY_COOKIE)?.value;
-  const match = ctx.memberships.find((m) => m.society_id === chosen);
-  if (match) return match;
-  return ctx.memberships.length === 1 ? ctx.memberships[0]! : null;
+export function displayName(ctx: AppContext) {
+  return ctx.pro?.full_name || ctx.profile?.full_name || ctx.email || ctx.phone || "Account";
 }
 
-/** Where a signed-in user should land. */
+/** Portals this user can open, most specific first. */
+export function portalsFor(ctx: AppContext): Portal[] {
+  const out: Portal[] = [];
+  if (ctx.isStaff) out.push("admin");
+  if (ctx.pro) out.push("pro");
+  if (!ctx.isStaff) out.push("customer");
+  return out;
+}
+
 export function homePathFor(ctx: AppContext): string {
-  if (ctx.memberships.length === 0) return ctx.isPlatformAdmin ? "/platform" : "/no-access";
-  const active = getActiveMembership(ctx);
-  if (!active) return "/select-society";
-  const portals = portalsFor(active.permissions);
-  if (portals.length === 0) return ctx.isPlatformAdmin ? "/platform" : "/no-access";
-  return PORTAL_HOME[portals[0]!];
+  return PORTAL_HOME[portalsFor(ctx)[0] ?? "customer"];
 }
 
 export async function requireUser(): Promise<AppContext> {
@@ -75,37 +71,25 @@ export async function requireUser(): Promise<AppContext> {
   return ctx;
 }
 
-export async function requirePlatformAdmin(): Promise<AppContext> {
+/** Staff console gate; optionally a specific permission. */
+export async function requireStaff(permission?: Permission): Promise<AppContext> {
   const ctx = await requireUser();
-  if (!ctx.isPlatformAdmin) redirect(homePathFor(ctx));
+  if (!ctx.isStaff) redirect(homePathFor(ctx));
+  if (permission && !ctx.can(permission)) redirect("/admin?denied=" + encodeURIComponent(permission));
   return ctx;
 }
 
-export type PortalSession = {
-  ctx: AppContext;
-  membership: Membership;
-  portals: Portal[];
-  can: (p: Permission) => boolean;
-};
-
-/** Gate for a portal layout/page. Redirects if the user cannot use it. */
-export async function requirePortal(portal: Portal): Promise<PortalSession> {
+/** Pro app gate. Users without a Pro record are sent to onboarding. */
+export async function requirePro(opts: { approved?: boolean } = {}): Promise<AppContext & { pro: NonNullable<AppContext["pro"]> }> {
   const ctx = await requireUser();
-  const membership = getActiveMembership(ctx);
-  if (!membership) redirect(ctx.memberships.length ? "/select-society" : homePathFor(ctx));
-  const portals = portalsFor(membership.permissions);
-  if (!portals.includes(portal)) redirect(homePathFor(ctx));
-  return {
-    ctx,
-    membership,
-    portals,
-    can: (p: Permission) => membership.permissions.includes(p),
-  };
+  if (!ctx.pro) redirect("/pro/join");
+  if (opts.approved && ctx.pro.status !== "approved") redirect("/pro");
+  return ctx as AppContext & { pro: NonNullable<AppContext["pro"]> };
 }
 
-/** Use inside server actions/pages that need a specific permission. */
-export async function requirePermission(portal: Portal, permission: Permission): Promise<PortalSession> {
-  const session = await requirePortal(portal);
-  if (!session.can(permission)) redirect(PORTAL_HOME[portal] + "?denied=" + encodeURIComponent(permission));
-  return session;
+/** Customer app gate. Staff accounts use the console instead. */
+export async function requireCustomer(): Promise<AppContext> {
+  const ctx = await requireUser();
+  if (ctx.isStaff) redirect("/admin");
+  return ctx;
 }

@@ -15,20 +15,21 @@ export default function PrivacyPage() {
       <div className="mt-8 space-y-6 text-[15px] leading-7">
         <section>
           <h2 className="text-lg font-semibold">Who decides what data is used</h2>
-          <p className="mt-1">Your residential society is the data fiduciary for its residents&apos; and technicians&apos; records. Tap &amp; Toggle processes that data on the society&apos;s behalf to run service bookings.</p>
+          <p className="mt-1">Tap &amp; Toggle is the data fiduciary for the data customers and Pros give us to arrange home-service visits.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">What we collect</h2>
           <ul className="mt-1 list-disc space-y-1 pl-5">
-            <li>Name, mobile number and/or email, and the flat you live in — to identify you and route requests.</li>
+            <li>Name, mobile number and/or email, and the addresses you save — to identify you and send your job to Pros in that area.</li>
+            <li>For Pros: skills, base location, travel radius and the ID documents you upload for verification.</li>
             <li>Service requests, photos you upload, appointment times, estimates, payments and ratings.</li>
             <li>Sign-in and security logs.</li>
           </ul>
-          <p className="mt-2">We do not sell data, show ads, or track location continuously.</p>
+          <p className="mt-2">Location: if you pin your address on the map or use your phone&apos;s location, we store that point with the address. A Pro&apos;s live location is shared only while they are on the way to a job, and deleted when they arrive or the job ends. We do not sell data or show ads.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Who can see it</h2>
-          <p className="mt-1">Society administrators and helpdesk staff of <em>your</em> society; the technician assigned to your job (only your name, flat and contact for that job); members of your own household for shared bookings. No other society can see your data.</p>
+          <p className="mt-1">Pros browsing open jobs see the service, description, area, pincode and distance — not your name, street address or phone. Those are shown only to the Pro who takes your job, while the job is active. Our operations and support staff see what they need for their role. Customers see a Pro&apos;s name, photo, rating and, during an active job, their phone number.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Photos</h2>
@@ -40,7 +41,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2 className="text-lg font-semibold">Contact</h2>
-          <p className="mt-1">Write to your society office, or {contact ? <a className="underline" href={`mailto:${contact}`}>{contact}</a> : "the platform privacy contact (to be published before launch)"}.</p>
+          <p className="mt-1">Write to {contact ? <a className="underline" href={`mailto:${contact}`}>{contact}</a> : "our privacy contact (to be published before launch)"}.</p>
         </section>
       </div>
     </main>
