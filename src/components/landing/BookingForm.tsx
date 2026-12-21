@@ -433,7 +433,7 @@ export function BookingForm() {
                     <span>This is an urgent hazard</span>
                   </div>
                   <p className="text-xs text-amber-800 mt-1 leading-relaxed">
-                    Active leak, burst pipe, sparking, or power outage? We?ll prioritise dispatch.
+                    Active leak, burst pipe, sparking, or power outage? We'll prioritise dispatch.
                   </p>
                 </div>
               </label>

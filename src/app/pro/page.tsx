@@ -179,7 +179,7 @@ export default function ProDashboardPage() {
             <span className="text-[11px] text-brand-grey-600 block">
               {isOnDuty
                 ? "Highest-rated pros receive a 5-minute window to accept"
-                : "Tap “Go On Duty” to receive future requests"}
+                : "Tap \"Go On Duty\" to receive future requests"}
             </span>
           </div>
         </div>
@@ -216,7 +216,7 @@ export default function ProDashboardPage() {
 
           <div>
             <h3 className="font-display text-xl font-semibold text-brand-grey-900 leading-tight">
-              {currentInFieldJob.customer?.flat_no || "Flat Entry"} · {currentInFieldJob.customer?.name}
+              {currentInFieldJob.customer?.flat_no || "Flat Entry"} ? {currentInFieldJob.customer?.name}
             </h3>
             <p className="text-xs text-brand-grey-700 mt-1 line-clamp-1">
               {currentInFieldJob.description}
