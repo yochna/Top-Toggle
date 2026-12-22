@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Schibsted_Grotesk } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
 import { WhatsAppSupport } from "@/components/support/whatsapp-support";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-// Display face: a sturdy, slightly condensed grotesk with ink-trap detailing.
-const display = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-display", weight: ["500", "600", "700", "800", "900"], display: "swap" });
+// One variable family: weight and size carry the hierarchy.
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
@@ -19,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#16A36A",
+  themeColor: "#0E7A57",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -27,7 +26,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" className={`${inter.variable} ${display.variable}`}>
+    <html lang="en-IN" className={jakarta.variable}>
       <body className="min-h-dvh font-sans">
         {children}
         <WhatsAppSupport />

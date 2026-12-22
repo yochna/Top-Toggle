@@ -8,7 +8,7 @@ import { AlertTriangle, ArrowLeft, Check, ChevronRight, MapPin, PenLine, Plus, S
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Icon } from "@/components/icons";
+import { ServiceArt } from "@/components/service-art";
 import { cn } from "@/lib/utils";
 import { fmtClock, inr } from "@/lib/bookings";
 import { createBooking, registerAttachments } from "@/lib/actions/bookings";
@@ -211,10 +211,10 @@ export function BookingWizard({
                     if (priority === "emergency" && !(c.allowEmergency && emergency.enabled)) setPriority("normal");
                     setStep("issue");
                   }}
-                  className={cn("flex w-full items-center gap-3 rounded-2xl border bg-card p-3.5 text-left shadow-card transition-transform hover:-translate-y-0.5", catId === c.id && "border-primary")}
+                  className={cn("group h-full w-full overflow-hidden rounded-3xl border bg-card text-left transition hover:border-primary/40 hover:shadow-raised active:scale-[.98]", catId === c.id && "border-primary")}
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-secondary-foreground"><Icon name={c.icon} className="h-5 w-5" /></span>
-                  <span className="text-[15px] font-medium leading-tight">{c.name}</span>
+                  <ServiceArt icon={c.icon} className="h-28 sm:h-36" />
+                  <span className="block px-4 py-3.5 text-lg font-bold leading-tight tracking-[-0.02em]">{c.name}</span>
                 </button>
               </li>
             ))}

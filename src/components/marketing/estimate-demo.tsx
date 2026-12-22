@@ -8,8 +8,8 @@ import { Check, Phone, Star } from "lucide-react";
 export function EstimateDemo() {
   return (
     <figure className="relative mx-auto w-full max-w-[340px]">
-      <div className="rounded-[2.6rem] bg-brand-charcoal p-2.5 shadow-[0_40px_80px_-40px_rgba(32,43,41,.55)]">
-        <div className="overflow-hidden rounded-[2.1rem] bg-[#F7F9F7]">
+      <div className="rounded-[2.6rem] bg-brand-charcoal p-2.5 shadow-[0_40px_80px_-40px_rgba(16,29,54,.55)]">
+        <div className="overflow-hidden rounded-[2.1rem] bg-[#FBF9F3]">
           {/* status bar */}
           <div className="flex items-center justify-between px-6 pb-2 pt-3 text-[11px] font-semibold text-brand-charcoal">
             <span>4:52</span>
@@ -27,7 +27,7 @@ export function EstimateDemo() {
             </div>
 
             {/* Pro */}
-            <div className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgba(32,43,41,.06)]">
+            <div className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgba(16,29,54,.06)]">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-deep text-xs font-semibold text-white">RP</span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-brand-charcoal">Ravi P.</p>
@@ -41,7 +41,7 @@ export function EstimateDemo() {
             </div>
 
             {/* Estimate */}
-            <div className="rounded-2xl bg-white p-4 shadow-[0_8px_24px_-12px_rgba(23,107,67,.35)] ring-1 ring-brand-green/25">
+            <div className="rounded-2xl bg-white p-4 shadow-[0_8px_24px_-12px_rgba(10,79,57,.35)] ring-1 ring-brand-green/25">
               <p className="text-sm font-semibold text-brand-charcoal">Estimate for extra work</p>
               <p className="mt-0.5 text-[12px] text-brand-muted">Capacitor has failed. Replace and test.</p>
               <dl className="mt-3 space-y-1.5 text-[13px]">

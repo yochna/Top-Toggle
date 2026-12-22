@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useInView } from "framer-motion";
 import { Check, Home, RotateCcw, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Hero illustration: one example job, played once on load. A small area map
+ * One example job, played once when it scrolls into view. A small area map
  * shows the Pro travelling to the home while the ticket below walks through
  * the same five stages a customer sees in the app. Everything here is labelled
  * as an example; nothing is live data.
@@ -25,6 +26,8 @@ const HOME = { x: 300, y: 44 };
 export function HeroDemo() {
   const [step, setStep] = useState(-1);
   const [t, setT] = useState(0); // 0..1 along the route
+  const box = useRef<HTMLElement>(null);
+  const seen = useInView(box, { once: true, amount: 0.4 });
   const path = useRef<SVGPathElement>(null);
   const timers = useRef<number[]>([]);
   const raf = useRef<number | null>(null);
@@ -66,10 +69,10 @@ export function HeroDemo() {
   }
 
   useEffect(() => {
-    play();
+    if (seen) play();
     return clear;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [seen]);
 
   const pro = (() => {
     const p = path.current;
@@ -82,8 +85,8 @@ export function HeroDemo() {
   const current = STEPS[Math.max(step, 0)]!;
 
   return (
-    <figure className="relative mx-auto w-full max-w-[460px]">
-      <div className="overflow-hidden rounded-[28px] border border-brand-charcoal/10 bg-white shadow-[0_30px_60px_-30px_rgba(23,107,67,.35)]">
+    <figure ref={box} className="relative mx-auto w-full max-w-[500px]">
+      <div className="overflow-hidden rounded-[28px] border border-brand-charcoal/10 bg-white shadow-[0_30px_60px_-30px_rgba(10,79,57,.35)]">
         {/* Map */}
         <div className="relative">
           <svg viewBox="0 0 360 200" className="block h-auto w-full" role="img" aria-label="Map: the Pro travels from their base to the customer's home">
@@ -99,8 +102,8 @@ export function HeroDemo() {
             {/* streets */}
             <path d="M44 0 V200 M0 104 H360 M190 0 V200 M0 44 H360 M276 44 V200 M117 44 V104" stroke="#fff" strokeWidth="12" strokeLinecap="round" fill="none" />
             {/* route */}
-            <path ref={path} d={ROUTE} fill="none" stroke="#16A36A" strokeOpacity={step >= 1 ? 0.35 : 0} strokeWidth="4" strokeDasharray="2 8" strokeLinecap="round" className="transition-[stroke-opacity] duration-500" />
-            <path d={ROUTE} fill="none" stroke="#176B43" strokeWidth="4" strokeLinecap="round" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - t} />
+            <path ref={path} d={ROUTE} fill="none" stroke="#0E7A57" strokeOpacity={step >= 1 ? 0.35 : 0} strokeWidth="4" strokeDasharray="2 8" strokeLinecap="round" className="transition-[stroke-opacity] duration-500" />
+            <path d={ROUTE} fill="none" stroke="#0A4F39" strokeWidth="4" strokeLinecap="round" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - t} />
           </svg>
 
           {/* Home pin */}

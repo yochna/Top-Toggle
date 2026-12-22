@@ -19,7 +19,7 @@ function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () =
     <nav className="flex flex-col gap-5 px-3">
       {groups.map((g, i) => (
         <div key={i}>
-          {g.label && <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.label}</div>}
+          {g.label && <div className="px-3 pb-1.5 text-xs font-semibold text-muted-foreground">{g.label}</div>}
           <ul className="space-y-0.5">
             {g.items.map((item) => {
               const root = item.href.split("/").length <= 2;
@@ -27,7 +27,7 @@ function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () =
               if (item.soon) {
                 return (
                   <li key={item.href}>
-                    <span className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground/70" title="Coming in a later release">
+                    <span className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2 text-sm text-muted-foreground/70" title="Coming in a later release">
                       <Icon name={item.icon} className="h-4 w-4" />
                       <span className="flex-1">{item.label}</span>
                       <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">Soon</span>
@@ -42,7 +42,7 @@ function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () =
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
                       active ? "bg-secondary text-secondary-foreground" : "text-foreground/75 hover:bg-muted hover:text-foreground",
                     )}
                   >

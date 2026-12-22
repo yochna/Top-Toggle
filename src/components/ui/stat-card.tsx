@@ -9,7 +9,7 @@ export function StatCard({ label, value, icon, hint, tone = "default", className
   className?: string;
 }) {
   return (
-    <div className={cn("rounded-xl border bg-card p-4 shadow-card", className)}>
+    <div className={cn("rounded-2xl border bg-card p-4 shadow-card", className)}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
         {icon && (

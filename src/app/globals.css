@@ -4,28 +4,28 @@
 
 @layer base {
   :root {
-    /* #F7F9F7 */ --background: 120 14% 97%;
-    /* #202B29 */ --foreground: 170 15% 15%;
+    /* warm ivory #FBF9F3 */ --background: 45 50% 97%;
+    /* navy #101D36 */ --foreground: 219 54% 14%;
     --card: 0 0% 100%;
-    --card-foreground: 170 15% 15%;
+    --card-foreground: 219 54% 14%;
     --popover: 0 0% 100%;
-    --popover-foreground: 170 15% 15%;
-    /* #16A36A */ --primary: 156 76% 36%;
+    --popover-foreground: 219 54% 14%;
+    /* emerald #0B6B4B */ --primary: 160 81% 23%;
     --primary-foreground: 0 0% 100%;
-    /* mint */ --secondary: 150 52% 95%;
-    /* #176B43 */ --secondary-foreground: 151 65% 25%;
-    --muted: 120 10% 94%;
-    /* #718078 */ --muted-foreground: 148 6% 47%;
-    --accent: 150 40% 93%;
-    --accent-foreground: 151 65% 25%;
-    --destructive: 0 72% 48%;
+    /* mint */ --secondary: 148 46% 92%;
+    --secondary-foreground: 162 75% 18%;
+    --muted: 42 28% 93%;
+    --muted-foreground: 214 14% 40%;
+    --accent: 148 38% 88%;
+    --accent-foreground: 162 75% 18%;
+    --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 100%;
     --warning: 36 92% 50%;
     --warning-foreground: 30 60% 15%;
-    --border: 140 10% 89%;
-    --input: 140 10% 85%;
-    --ring: 156 76% 36%;
-    --radius: 0.75rem;
+    --border: 42 20% 88%;
+    --input: 40 14% 80%;
+    --ring: 160 81% 23%;
+    --radius: 0.875rem;
   }
 
   * {
@@ -38,7 +38,6 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "cv11", "ss01";
   }
 
   h1, h2, h3, h4 {
@@ -54,6 +53,9 @@
   }
 }
 
+html { scroll-behavior: smooth; scroll-padding-top: 5.5rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
 @layer utilities {
   /* Respect iOS home indicator for bottom navigation. */
   .pb-safe {
@@ -66,9 +68,9 @@
 
 /* Map pins (Leaflet divIcons) */
 .tt-pin { position: relative; display: flex; height: 36px; width: 36px; align-items: center; justify-content: center; }
-.tt-pin-home { height: 34px; width: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #176B43; box-shadow: 0 6px 14px rgba(23,107,67,.35); border: 2px solid #fff; }
+.tt-pin-home { height: 34px; width: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #0A4F39; box-shadow: 0 6px 14px rgba(10,79,57,.35); border: 2px solid #fff; }
 .tt-pin-home svg { transform: rotate(45deg); }
-.tt-pin-dot { position: relative; height: 16px; width: 16px; border-radius: 9999px; background: #16A36A; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
-.tt-pin-pulse { position: absolute; inset: 4px; border-radius: 9999px; background: rgba(22,163,106,.35); animation: pulse-ring 1.8s cubic-bezier(.2,.7,.2,1) infinite; }
+.tt-pin-dot { position: relative; height: 16px; width: 16px; border-radius: 9999px; background: #0E7A57; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.tt-pin-pulse { position: absolute; inset: 4px; border-radius: 9999px; background: rgba(14,122,87,.35); animation: pulse-ring 1.8s cubic-bezier(.2,.7,.2,1) infinite; }
 @keyframes pulse-ring { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(2.2); opacity: 0; } }
 .leaflet-container { font-family: var(--font-sans), system-ui, sans-serif; }

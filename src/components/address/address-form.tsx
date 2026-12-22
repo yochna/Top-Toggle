@@ -171,7 +171,7 @@ export function AddressForm({ initial, next }: { initial: AddressValues; next?: 
         </div>
         <p className="text-xs text-muted-foreground">Shared only with the Pro who takes your job, while it&apos;s active.</p>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 accent-[#16A36A]" checked={v.makeDefault} onChange={(e) => set("makeDefault", e.target.checked)} />
+          <input type="checkbox" className="h-4 w-4 accent-[#0E7A57]" checked={v.makeDefault} onChange={(e) => set("makeDefault", e.target.checked)} />
           Use this as my default address
         </label>
       </section>

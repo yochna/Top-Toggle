@@ -52,6 +52,14 @@ Each promise on `/` and what enforces it:
 | Rate every visit, complain from the job page, free revisit | `submit_review`, `raise_complaint`, `create_revisit` (support role). |
 | Follow the Pro on a map while they travel, if they share | `pro_locations` written only while `on_the_way`; rows deleted on any other status. |
 
+| "From ₹…" on a service card | The lowest fixed price in the live catalogue; hidden when a service has none. |
+| Areas served, pincode check | `service_areas` and `check_pincode`; nothing is hard-coded. |
+
+The person in `public/images/pro.webp` is an illustration taken from the design
+reference, not a real Pro. Replace it with a real team photo when there is one
+(same file name, transparent background). No customer reviews, booking counts,
+app-store badges or round-the-clock support are shown, because none exist yet.
+
 If behaviour changes, update the claim in `src/app/(marketing)/page.tsx` in
 the same change.
 

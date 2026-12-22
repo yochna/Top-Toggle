@@ -60,7 +60,7 @@ export function PayOnlineButton({ bookingId, due, test }: { bookingId: string; d
         name: "Tap & Toggle",
         description: `Job ${o.reference}`,
         prefill: { name: o.name ?? undefined, contact: o.phone ?? undefined },
-        theme: { color: "#176B43" },
+        theme: { color: "#0A4F39" },
         handler: async (res: RazorpayReply) => {
           reported = true;
           setBusy("Confirming…");

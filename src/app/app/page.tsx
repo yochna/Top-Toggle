@@ -3,7 +3,7 @@ import { MapPin } from "lucide-react";
 import { requireCustomer } from "@/lib/auth/context";
 import { getCatalogue } from "@/lib/catalogue";
 import { addressSummary, listAddresses, listMyJobs } from "@/lib/customer";
-import { Icon } from "@/components/icons";
+import { ServiceArt } from "@/components/service-art";
 import { HowItWorks } from "@/components/ui/how-it-works";
 import { currentVisitCharge } from "@/lib/visit-fee";
 import { inr } from "@/lib/bookings";
@@ -50,9 +50,9 @@ export default async function CustomerHome() {
         <ul className="mt-5 grid grid-cols-2 gap-3">
           {cats.map((c) => (
             <li key={c.id}>
-              <Link href={`/app/book?service=${c.id}`} className="flex h-full items-center gap-3 rounded-2xl border bg-card p-4 transition hover:border-primary/40 active:scale-[.98]">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-mint text-brand-deep"><Icon name={c.icon} className="h-6 w-6" /></span>
-                <span className="font-medium leading-tight">{c.name}</span>
+              <Link href={`/app/book?service=${c.id}`} className="group block h-full overflow-hidden rounded-3xl border bg-card transition hover:border-primary/40 hover:shadow-raised active:scale-[.98]">
+                <ServiceArt icon={c.icon} className="h-28 sm:h-36" />
+                <span className="block px-4 py-3.5 text-lg font-bold leading-tight tracking-[-0.02em]">{c.name}</span>
               </Link>
             </li>
           ))}

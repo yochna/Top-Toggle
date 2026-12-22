@@ -29,10 +29,10 @@ export function MobileShell({
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
+        <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-4">
           <Logo withText={false} />
           <div className="min-w-0 flex-1">
-            <div className="truncate font-display text-[15px] font-bold leading-tight">{title}</div>
+            <div className="truncate font-display text-[17px] font-extrabold leading-tight tracking-[-0.03em]">{title}</div>
             {subtitle && <div className="truncate text-xs text-muted-foreground">{subtitle}</div>}
           </div>
           <UserMenu user={user} compact />
@@ -55,7 +55,7 @@ export function MobileShell({
                   )}
                 >
                   {t.primary ? (
-                    <span className={cn("-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-[0_8px_20px_-6px_rgba(22,163,106,.7)] ring-4 ring-background transition-transform active:scale-95", active && "bg-brand-deep")}>
+                    <span className={cn("-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-[0_8px_20px_-6px_rgba(11,107,75,.7)] ring-4 ring-background transition-transform active:scale-95", active && "bg-brand-deep")}>
                       <Icon name={t.icon} className="h-6 w-6" />
                     </span>
                   ) : (

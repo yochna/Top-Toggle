@@ -21,7 +21,7 @@ export const DialogContent = React.forwardRef<
         side === "center" &&
           "bottom-0 left-0 right-0 rounded-t-2xl sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-4 sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=open]:zoom-in-95",
         side === "right" &&
-          "inset-y-0 right-0 h-full w-full max-w-xl rounded-none sm:rounded-l-2xl data-[state=open]:animate-in data-[state=open]:slide-in-from-right",
+          "inset-y-0 right-0 h-full max-h-none w-full max-w-xl rounded-none sm:rounded-l-2xl data-[state=open]:animate-in data-[state=open]:slide-in-from-right",
         className,
       )}
       {...props}

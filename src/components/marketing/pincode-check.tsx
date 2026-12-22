@@ -53,13 +53,13 @@ export function PincodeCheck({ tone = "light" }: { tone?: "light" | "dark" }) {
             }}
             placeholder="Your pincode"
             className={cn(
-              "h-12 w-full rounded-xl border bg-white pl-10 pr-3 text-base tabular-nums tracking-wide outline-none transition-shadow",
+              "h-12 w-full rounded-full border bg-white pl-10 pr-3 text-base tabular-nums tracking-wide outline-none transition-shadow",
               "focus-visible:ring-4 focus-visible:ring-brand-green/25 focus-visible:border-brand-green",
             )}
             aria-describedby="pincode-result"
           />
         </div>
-        <Button type="submit" size="lg" variant={tone === "dark" ? "secondary" : "outline"} loading={busy} className="h-12 rounded-xl">
+        <Button type="submit" size="lg" variant={tone === "dark" ? "secondary" : "outline"} loading={busy} className="h-12">
           Check area
         </Button>
       </form>
