@@ -113,6 +113,7 @@ modify or drop v1 tables.
   | `NEXT_PUBLIC_MAP_DEFAULT_CENTER` | optional | `lat,lng,zoom` of your city |
   | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional | online payments, step 6 |
   | `WHATSAPP_*` (five) | optional | WhatsApp assistant, step 7 |
+  | `GEMINI_API_KEY` (and `GEMINI_MODEL`) | optional, free | AI answers in the website's help chat. Test it under Admin → Settings. Google's free limits change; past them the chat uses its built-in answers |
   | `ANTHROPIC_API_KEY`, `WHATSAPP_AI_MODEL` | optional | AI replies in the help chat and that assistant |
   | `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` | optional | job emails; without them only in-app notifications go out |
 

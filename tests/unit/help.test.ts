@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { answerTopic, describeJobs, isDanger, matchTopic, TOPICS, type Topic } from "../../src/lib/help/answers.ts";
+import { redact } from "../../src/lib/help/redact.ts";
 import type { ChatBooking } from "../../src/lib/whatsapp/replies.ts";
 
 test("everyday questions reach the right answer", () => {
@@ -34,4 +35,12 @@ test("no answer mentions how the visit charge is split", () => {
   for (const t of Object.keys(TOPICS) as Topic[]) if (t !== "status") assert.doesNotMatch(answerTopic(t, f).text, /₹\s?(20|30)\b|share|commission/i, t);
   assert.match(answerTopic("visit", f).text, /₹50/);
   assert.ok(answerTopic("person", f).askPerson && !answerTopic("person", { ...f, signedIn: false }).askPerson);
+});
+
+test("personal details are taken out before a free AI sees a question", () => {
+  const cases = [
+    ["call 9876543210", "call [number]"], ["call +91 98765-43210 now", "call [number] now"], ["mail a.b@x.in", "mail [contact]"], ["pay ravi@okaxis", "pay [contact]"],
+    ["job TT-2612-0061 late", "job [booking] late"], ["code is 0805", "code is [number]"], ["code ०८०५", "code [number]"], ["is ₹1,500 fair for 2 fans", "is ₹1,500 fair for 2 fans"], ["rs 9876543210", "[number]"],
+  ];
+  for (const [q, want] of cases) assert.equal(redact(q), want, q);
 });

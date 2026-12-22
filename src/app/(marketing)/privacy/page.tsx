@@ -37,7 +37,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2 className="text-lg font-semibold">Services we use</h2>
-          <p className="mt-1">If you pay online, Razorpay handles the payment; we never see your card number, UPI PIN or bank login. WhatsApp messages travel through Meta. Phone alerts travel, encrypted, through your browser&apos;s maker (such as Google or Apple). Our help chat and WhatsApp assistant are automated and may use an AI provider (Anthropic) to understand your message and write a reply. It gets the text of the chat and the booking details you ask about, not your address or phone number unless you type them. Send HUMAN for a person, or STOP to end the chat.</p>
+          <p className="mt-1">If you pay online, Razorpay handles the payment; we never see your card number, UPI PIN or bank login. WhatsApp messages travel through Meta. Phone alerts travel, encrypted, through your browser&apos;s maker (such as Google or Apple). Our help chat and WhatsApp assistant are automated and may use an AI provider (Anthropic) to understand your message and write a reply. It gets the text of the chat and the booking details you ask about, not your address or phone number unless you type them. The website&apos;s help chat may use Google Gemini instead. It gets only your questions, with phone numbers, emails and booking numbers taken out, and never your bookings or account; Google may read them and use them to improve its products, so please leave out personal details. Send HUMAN for a person, or STOP to end the chat.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Photos</h2>

@@ -8,13 +8,14 @@ import { paymentsConfig } from "@/lib/payments/service";
 import { razorpayClient } from "@/lib/payments/razorpay";
 import { whatsappConfig } from "@/lib/whatsapp/service";
 import { checkWhatsAppNumber } from "@/lib/whatsapp/cloud";
+import { geminiConfigured, testGemini } from "@/lib/help/gemini";
 import { aiConfigured } from "@/lib/whatsapp/assistant";
 
 /** Asks each provider whether our keys work. Read-only: takes no money, sends no message. */
 export async function testIntegration(which: unknown): Promise<ActionResult> {
   const a = await authorize({ anyOf: ["settings.manage"] });
   if (!a.ok) return fail(a.error);
-  const p = z.enum(["razorpay", "whatsapp", "ai"]).safeParse(which);
+  const p = z.enum(["razorpay", "whatsapp", "ai", "gemini"]).safeParse(which);
   if (!p.success) return fail("Unknown integration.");
 
   if (p.data === "razorpay") {
@@ -28,6 +29,11 @@ export async function testIntegration(which: unknown): Promise<ActionResult> {
     if (!cfg) return fail("Add all five WhatsApp settings first, then redeploy.");
     const r = await checkWhatsAppNumber(cfg);
     return r.ok ? { ok: true, message: `Connected to ${r.number}. Send it "hi" to check the webhook.` } : fail(`Meta refused: ${r.error}`);
+  }
+  if (p.data === "gemini") {
+    if (!geminiConfigured()) return fail("Add GEMINI_API_KEY first, then redeploy.");
+    const r = await testGemini();
+    return r.ok ? { ok: true, message: "Gemini answered. Ask the help chat a question to try it." } : fail(r.error);
   }
   if (!aiConfigured()) return fail("Add the AI key and model first, then redeploy.");
   try {

@@ -1,5 +1,5 @@
 /**
- * TEST ONLY. Stands in for api.razorpay.com, graph.facebook.com, api.anthropic.com, api.resend.com and Google's push service so the
+ * TEST ONLY. Stands in for api.razorpay.com, graph.facebook.com, api.anthropic.com, api.resend.com and Google's Gemini and push services so the
  * end-to-end run can exercise our own code without credentials. It proves our
  * side of the integration, not the providers'. Never loaded by the app itself:
  *
@@ -37,7 +37,7 @@ if (file) {
   const id = (p) => `${p}_${randomUUID().replace(/-/g, "").slice(0, 14)}`;
   const fake = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input.url ?? input);
-    if (url.host !== "api.razorpay.com" && url.host !== "graph.facebook.com" && url.host !== "api.anthropic.com" && url.host !== "api.resend.com") return real(input, init);
+    if (url.host !== "api.razorpay.com" && url.host !== "graph.facebook.com" && url.host !== "api.anthropic.com" && url.host !== "api.resend.com" && url.host !== "generativelanguage.googleapis.com") return real(input, init);
     const s = load();
     const body = init?.body ? JSON.parse(init.body) : {};
     if (url.host === "api.anthropic.com" && url.pathname.startsWith("/v1/models/")) return json({ id: url.pathname.split("/").at(-1), type: "model", display_name: "Test", created_at: "2026-01-01T00:00:00Z" });
@@ -50,6 +50,15 @@ if (file) {
       if (typeof last.content === "string") return msg([{ type: "tool_use", id: id("toolu"), name: "get_my_bookings", input: { reference: null } }], "tool_use");
       const b = JSON.parse(last.content[0].content).bookings[0];
       return msg([{ type: "text", text: /paid/.test(asked) ? `${b.reference}: your payment has been received.` : `${b.reference} is cancelled.` }], "end_turn");
+    }
+    if (url.host === "generativelanguage.googleapis.com") {
+      const asked = body.contents[0].parts[0].text, say = (parts, finishReason = "STOP") => json({ candidates: [{ content: { role: "model", parts }, finishReason }] });
+      (s.gemini ??= []).push({ url: url.href, body }); save(s);
+      if (/crash/.test(asked)) return json({ error: { code: 429, status: "RESOURCE_EXHAUSTED" } }, 429);
+      if (/my booking/.test(asked)) return say([{ functionCall: { name: "show_my_jobs", args: {} }, thoughtSignature: "x" }]);
+      if (/am I paid/.test(asked)) return say([{ text: "Your payment has been received." }]);
+      if (/furious/.test(asked)) return say([{ functionCall: { name: "hand_to_person", args: { danger: false } } }]);
+      return say([{ text: "thinking", thought: true }, { text: "Tighten the tap **gently**, or book a Pro." }]);
     }
     if (url.host === "api.resend.com") {
       // Refuses the first attempt at every email to an address with "flaky" in it; accepts the next.

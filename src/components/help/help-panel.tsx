@@ -75,7 +75,7 @@ export function HelpPanel({ open, onOpenChange, member }: { open: boolean; onOpe
       >
         <div className="border-b px-5 pb-3.5 pt-4 pr-12">
           <DialogTitle className="font-display text-lg font-bold">Help</DialogTitle>
-          <DialogDescription>Automated answers. Ask for a person any time.</DialogDescription>
+          <DialogDescription>Automated answers. Leave out phone numbers and addresses.</DialogDescription>
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto bg-background px-4 py-4" role="log" aria-live="polite" aria-busy={busy}>
           {!lines.length && <p className="font-display text-xl font-bold leading-snug tracking-[-0.02em]">What do you need help with?</p>}

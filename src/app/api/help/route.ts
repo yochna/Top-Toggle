@@ -4,6 +4,7 @@ import { getContext } from "@/lib/auth/context";
 import { getCatalogue, getServedAreas } from "@/lib/catalogue";
 import { getPublicSettings } from "@/lib/customer";
 import { answerTopic, describeJobs, isDanger, matchTopic, NOT_SURE, START_TOPICS, TOPICS, type Facts, type HelpAnswer, type Topic } from "@/lib/help/answers";
+import { askGemini, geminiConfigured } from "@/lib/help/gemini";
 import { deliverAlertsSoon } from "@/lib/push/worker";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { createAdminClient, hasServiceRole } from "@/lib/supabase/admin";
@@ -27,7 +28,7 @@ const DAY = 24 * 60 * 60_000;
 const AI_PER_CUSTOMER = 40, AI_PER_VISITOR = 10; // a day
 const AI_TOTAL = 2000; // a day, shared with WhatsApp: a ceiling on spend
 
-/** The help chat. Topics and lookups are free; AI answers free text when it is set up. */
+/** The help chat. Topics and lookups are free; AI answers free text when a key is set: Anthropic's if there is one, or Gemini's free plan. */
 export async function POST(req: Request) {
   const site = req.headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return NextResponse.json({ error: "not allowed" }, { status: 403 });
@@ -72,8 +73,15 @@ export async function POST(req: Request) {
     if ("person" in input) return reply(ctx ? await toPerson(input.person, isDanger(input.person) ? `${say.danger}\n\n` : "") : await topic("person"));
     if (isDanger(input.message)) return reply(ctx ? await toPerson(input.message, `${say.danger}\n\n`) : await contact({ text: say.danger }));
 
-    if (aiConfigured() && hasServiceRole() && (await rateLimit(`help-ai:${who}`, ctx ? AI_PER_CUSTOMER : AI_PER_VISITOR, DAY)) && (await rateLimit("wa-ai:all", AI_TOTAL, DAY))) {
-      const a = await answerWithAi({ channel: "web", waId: "", userId: ctx?.userId ?? null, body: input.message, history: input.history });
+    const paid = aiConfigured();
+    if ((paid || geminiConfigured()) && hasServiceRole() && (await rateLimit(`help-ai:${who}`, ctx ? AI_PER_CUSTOMER : AI_PER_VISITOR, DAY)) && (await rateLimit("wa-ai:all", AI_TOTAL, DAY))) {
+      if (!paid) {
+        const a = await askGemini(input.message, input.history.filter((h) => h.sender === "customer").map((h) => h.body));
+        if (a.kind === "reply") return reply({ text: a.text });
+        if (a.kind === "jobs") return reply(await topic("status"));
+        if (a.kind === "person") return reply(ctx ? await toPerson(input.message, a.danger ? `${say.danger}\n\n` : "") : await contact({ text: `${a.danger ? `${say.danger}\n\n` : ""}Our team can help with that.` }));
+      }
+      const a = !paid ? { kind: "fallback" as const } : await answerWithAi({ channel: "web", waId: "", userId: ctx?.userId ?? null, body: input.message, history: input.history });
       if (a.kind === "reply") return reply({ text: a.text });
       if (a.kind === "escalate") return reply(ctx ? await toPerson(input.message, a.danger ? `${say.danger}\n\n` : "") : await contact({ text: `${a.danger ? `${say.danger}\n\n` : ""}Our team can help with that.` }));
     }

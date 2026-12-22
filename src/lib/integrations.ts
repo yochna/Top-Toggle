@@ -1,5 +1,6 @@
 import "server-only";
 import { publicEnv } from "@/lib/env";
+import { geminiConfigured } from "@/lib/help/gemini";
 import { aiConfigured } from "@/lib/whatsapp/assistant";
 import { whatsappConfig } from "@/lib/whatsapp/service";
 import { paymentsConfig } from "@/lib/payments/service";
@@ -7,7 +8,7 @@ import { paymentsConfig } from "@/lib/payments/service";
 const pay = paymentsConfig();
 
 /** What is and isn't wired up. Derived from server env; never exposes values. */
-type Integration = { name: string; configured: boolean; note: string; test?: "razorpay" | "whatsapp" | "ai"; missing?: string[]; webhook?: string };
+type Integration = { name: string; configured: boolean; note: string; test?: "razorpay" | "whatsapp" | "ai" | "gemini"; missing?: string[]; webhook?: string };
 const missing = (...keys: string[]) => keys.filter((k) => !process.env[k]?.trim());
 const appUrl = publicEnv.appUrl();
 const testKeysIgnored = !pay && process.env.RAZORPAY_KEY_ID?.trim().startsWith("rzp_test_") && process.env.VERCEL_ENV === "production";
@@ -61,9 +62,16 @@ export const INTEGRATIONS: Integration[] = [
     webhook: `${appUrl}/api/webhooks/whatsapp`,
   },
   {
-    name: "WhatsApp assistant: AI replies",
+    name: "Website help chat: free AI answers (Gemini)",
+    configured: geminiConfigured(),
+    note: "Without it, or when the free daily limit is used up, the chat gives its built-in answers. Not used if the paid AI key below is set.",
+    test: "gemini",
+    missing: missing("GEMINI_API_KEY"),
+  },
+  {
+    name: "WhatsApp assistant and help chat: paid AI replies (Anthropic)",
     configured: aiConfigured(),
-    note: "Without it, the assistant answers with a fixed menu and hands over to staff.",
+    note: "Without it, WhatsApp answers with a fixed menu and hands over to staff.",
     test: "ai",
     missing: missing("ANTHROPIC_API_KEY", "WHATSAPP_AI_MODEL"),
   },

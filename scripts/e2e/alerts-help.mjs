@@ -70,6 +70,18 @@ try {
   const told = must(await admin.from("notifications").select("title, body").eq("user_id", staffId).eq("event", "help.requested"));
   assert(told.length === 1 && told[0].title.startsWith("Isha Alert") && told[0].body.startsWith("Please call me about my kitchen tap"), "staff get the customer's message");
 
+  if (FAKE && process.env.GEMINI_API_KEY && !process.env.WHATSAPP_AI_MODEL) {
+    const chat = (message, history = []) => page.evaluate((b) => fetch("/api/help", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), { message, history });
+    const sent = () => JSON.parse(readFileSync(FAKE, "utf8")).gemini;
+    const secret = "SECRET-JOB-LINE";
+    assert((await chat("tap drips, call 98765 43210 or isha@tt.test", [{ sender: "customer", body: "hello TT-2612-0001" }, { sender: "assistant", body: secret }])).text === "Tighten the tap gently, or book a Pro.", "Gemini answers a free question");
+    const wire = JSON.stringify(sent().at(-1));
+    assert(wire.includes("tap drips, call [number] or [contact]") && !/43210|isha|TT-2612|Isha Alert/i.test(wire) && !wire.includes(secret) && !wire.includes(process.env.GEMINI_API_KEY), "no personal details, job details or key in what it is sent");
+    assert(/haven't booked/.test((await chat("what about my booking")).text), "job questions are answered by our own code");
+    assert(!/received/.test((await chat("am I paid")).text), "a claim it can't know is withheld");
+    assert(/visit charge|₹50/.test((await chat("crash: what is the visit charge")).text), "past the free limit the built-in answers take over");
+    assert(/Our team has your message/.test((await chat("I am furious")).text), "it can pass the chat to our team");
+  }
   if (FAKE) {
     const pushes = () => JSON.parse(readFileSync(FAKE, "utf8")).pushes ?? [];
     const phone = createECDH("prime256v1"), auth = randomBytes(16);
