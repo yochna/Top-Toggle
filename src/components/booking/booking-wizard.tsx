@@ -4,13 +4,13 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, Check, ChevronRight, MapPin, Plus, Siren, Zap } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, MapPin, PenLine, Plus, Siren, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icon } from "@/components/icons";
 import { cn } from "@/lib/utils";
-import { fmtClock } from "@/lib/bookings";
+import { fmtClock, inr } from "@/lib/bookings";
 import { createBooking, registerAttachments } from "@/lib/actions/bookings";
 import { PhotoPicker } from "./photo-picker";
 import { SlotPicker, type SlotRow } from "./slot-picker";
@@ -19,9 +19,12 @@ import { uploadBookingPhotos } from "./upload";
 import type { CatalogueCategory } from "@/lib/catalogue";
 
 export type WizardCategory = CatalogueCategory;
-export type WizardAddress = { id: string; label: string; summary: string; served: boolean; isDefault: boolean };
+export type WizardAddress = { id: string; label: string; summary: string; served: boolean; isDefault: boolean; contactName: string; contactPhone: string };
 
 type Step = "service" | "issue" | "where" | "when" | "review";
+/** The database asks for the same minimum on a custom request. */
+const MIN_CUSTOM = 10;
+
 type Priority = "normal" | "urgent" | "emergency";
 
 const ALL_STEPS: Step[] = ["service", "issue", "where", "when", "review"];
@@ -37,6 +40,7 @@ type Draft = {
   date: string | null;
   slot: string | null;
   addressId: string;
+  key: string;
 };
 
 export function BookingWizard({
@@ -44,6 +48,8 @@ export function BookingWizard({
   addresses,
   slots,
   initialCategory,
+  initialIssue,
+  visitCharge,
   emergency,
   resumeStep,
   resumeAddressId,
@@ -52,6 +58,9 @@ export function BookingWizard({
   addresses: WizardAddress[];
   slots: SlotRow[];
   initialCategory?: string;
+  initialIssue?: string;
+  /** Fixed amount, owed only once the Pro reaches the customer. */
+  visitCharge: number;
   emergency: { enabled: boolean; phone: string | null };
   resumeStep?: string;
   resumeAddressId?: string;
@@ -62,7 +71,9 @@ export function BookingWizard({
 
   const [step, setStep] = useState<Step>(resumeStep && ALL_STEPS.includes(resumeStep as Step) ? (resumeStep as Step) : pre ? "issue" : "service");
   const [catId, setCatId] = useState<string | null>(pre?.id ?? null);
-  const [subId, setSubId] = useState<string | null>(null);
+  const [subId, setSubId] = useState<string | null>(pre?.subs.find((s) => s.id === initialIssue)?.id ?? null);
+  const [custom, setCustom] = useState(false);
+  const [key, setKey] = useState("");
   const [desc, setDesc] = useState("");
   const [customIssue, setCustomIssue] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
@@ -74,12 +85,17 @@ export function BookingWizard({
   const [stage, setStage] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
-  // Restore what the customer typed if they left to add an address.
+  // Restore what the customer typed if they left to add an address. A link that
+  // names a service is a fresh choice, so an older draft must not override it.
+  const fresh = !!initialCategory && !resumeStep;
   useEffect(() => {
+    let savedKey = "";
     try {
+      if (fresh) sessionStorage.removeItem(DRAFT_KEY);
       const raw = sessionStorage.getItem(DRAFT_KEY);
       if (raw) {
         const d = JSON.parse(raw) as Partial<Draft>;
+        if (typeof d.key === "string") savedKey = d.key;
         if (d.catId && categories.some((c) => c.id === d.catId)) setCatId(d.catId);
         if (d.subId) setSubId(d.subId);
         if (typeof d.desc === "string") setDesc(d.desc);
@@ -95,25 +111,32 @@ export function BookingWizard({
     }
     if (resumeStep && ALL_STEPS.includes(resumeStep as Step)) setStep(resumeStep as Step);
     if (resumeAddressId) setAddressId(resumeAddressId);
+    setKey(savedKey || crypto.randomUUID());
+    // From here on a reload should bring the draft back, not start the link again.
+    if (fresh) window.history.replaceState(null, "", "/app/book");
     setHydrated(true);
-  }, [categories, resumeStep, resumeAddressId]);
+  }, [categories, resumeStep, resumeAddressId, fresh]);
 
   useEffect(() => {
     if (!hydrated || typeof window === "undefined") return;
-    const draft: Draft = { step, catId, subId, desc, customIssue, priority, date, slot, addressId };
+    const draft: Draft = { step, catId, subId, desc, customIssue, priority, date, slot, addressId, key };
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     } catch {
       // Private browsing can refuse storage; booking still works.
     }
-  }, [hydrated, step, catId, subId, desc, customIssue, priority, date, slot, addressId]);
+  }, [hydrated, step, catId, subId, desc, customIssue, priority, date, slot, addressId, key]);
 
   const cat = categories.find((c) => c.id === catId) ?? null;
   const sub = cat?.subs.find((s) => s.id === subId) ?? null;
   const priceText = sub?.price ?? cat?.price ?? null;
-  const issueOk = !!cat && !!subId && (sub?.isOther ? customIssue.trim().length >= 5 : desc.trim().length >= 5);
+  const issueOk = !!cat && !!sub && (sub.isOther ? customIssue.trim().length >= MIN_CUSTOM : desc.trim().length >= 5);
   const whenOk = priority === "emergency" || (!!date && !!slot);
   const address = addresses.find((a) => a.id === addressId) ?? null;
+  // A saved step without a service (cleared draft, old link) would be a dead end.
+  useEffect(() => {
+    if (hydrated && !cat && step !== "service") setStep("service");
+  }, [hydrated, cat, step]);
   const canEmergency = !!cat?.allowEmergency && emergency.enabled;
 
   const steps: Step[] = priority === "emergency" ? ["service", "issue", "where", "review"] : ["service", "issue", "where", "when", "review"];
@@ -134,10 +157,14 @@ export function BookingWizard({
         priority,
         date,
         slot,
+        idempotencyKey: key,
+        acceptedVisitFee: visitCharge,
       });
       if (!r.ok) {
         setStage(null);
         toast.error(r.error);
+        // The charge or the slots may have changed since this page loaded.
+        router.refresh();
         return;
       }
       const { id } = r.data!;
@@ -193,6 +220,42 @@ export function BookingWizard({
               </li>
             ))}
           </ul>
+          <div className={cn("mt-3 rounded-2xl border bg-card shadow-card", custom && "border-primary")}>
+            <button type="button" aria-expanded={custom} onClick={() => setCustom((x) => !x)} className="flex w-full items-center gap-3 p-3.5 text-left">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-spark/25 text-amber-900"><PenLine className="h-5 w-5" aria-hidden /></span>
+              <span><span className="block text-[15px] font-medium leading-tight">Something else</span><span className="block text-sm text-muted-foreground">Describe it in your own words</span></span>
+            </button>
+            {custom && (
+              <div className="space-y-4 border-t p-4 animate-rise">
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-first">What do you need done?</Label>
+                  <Textarea id="custom-first" rows={3} value={customIssue} onChange={(e) => setCustomIssue(e.target.value)} placeholder="e.g. Fix a curtain rail that has come off the wall" maxLength={500} />
+                </div>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium" id="closest-trade">Who is closest to this kind of work?</p>
+                  <div className="flex flex-wrap gap-2" role="group" aria-labelledby="closest-trade">
+                    {categories.filter((c) => c.subs.some((s) => s.isOther)).map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        disabled={customIssue.trim().length < MIN_CUSTOM}
+                        onClick={() => {
+                          setCatId(c.id);
+                          setSubId(c.subs.find((s) => s.isOther)!.id);
+                          if (priority === "emergency" && !(c.allowEmergency && emergency.enabled)) setPriority("normal");
+                          setStep("issue");
+                        }}
+                        className="rounded-full border bg-background px-3.5 py-2 text-sm transition-colors hover:border-primary disabled:opacity-50"
+                      >
+                        {c.name}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{customIssue.trim().length < MIN_CUSTOM ? "Describe it first, then choose who should see it." : "Pros in that trade will see your request and quote after a visit."}</p>
+                </div>
+              </div>
+            )}
+          </div>
         </section>
       )}
 
@@ -209,7 +272,7 @@ export function BookingWizard({
                 type="button"
                 role="radio"
                 aria-checked={subId === s.id}
-                onClick={() => { setSubId(s.id); setCustomIssue(""); }}
+                onClick={() => { setSubId(s.id); if (!s.isOther) setCustomIssue(""); }}
                 className={cn("rounded-full border px-3.5 py-2 text-sm transition-colors", subId === s.id ? "border-primary bg-secondary font-medium text-secondary-foreground" : "bg-card")}
               >
                 {s.name}
@@ -219,12 +282,12 @@ export function BookingWizard({
           {sub?.isOther && (
             <div className="space-y-1.5 rounded-2xl border border-primary/30 bg-secondary/50 p-4 animate-rise">
               <Label htmlFor="custom-issue">Tell us what it is</Label>
-              <Input id="custom-issue" value={customIssue} onChange={(e) => setCustomIssue(e.target.value)} placeholder="e.g. Broken garden tap" maxLength={120} />
-              <p className="text-xs text-muted-foreground">Write your own repair instead of choosing a fixed issue.</p>
+              <Textarea id="custom-issue" rows={3} value={customIssue} onChange={(e) => setCustomIssue(e.target.value)} placeholder="e.g. The garden tap has snapped off at the wall" maxLength={500} />
+              <p className="text-xs text-muted-foreground">There&apos;s no set price for this. The Pro looks at it, then sends an estimate. Nothing is added unless you approve it.</p>
             </div>
           )}
           <div className="space-y-1.5">
-            <Label htmlFor="desc">Describe it {sub?.isOther ? "(optional)" : ""}</Label>
+            <Label htmlFor="desc">{sub?.isOther ? "Anything else the Pro should know (optional)" : "Describe it"}</Label>
             <Textarea id="desc" rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. The bedroom fan hums but doesn't spin" maxLength={2000} />
           </div>
           <div className="space-y-1.5">
@@ -281,9 +344,11 @@ export function BookingWizard({
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{a.label}</span>
                     <span className="block text-sm text-muted-foreground">{a.summary}</span>
+                    <span className="block text-sm text-muted-foreground">{a.contactName} · {a.contactPhone}</span>
                     {!a.served && <span className="mt-1 block text-xs text-amber-700">We don&apos;t cover this pincode yet.</span>}
                   </span>
                 </button>
+                <Link href={`/app/addresses/${a.id}?next=${encodeURIComponent(`/app/book?step=where&address=${a.id}`)}`} className="ml-4 mt-1 inline-block text-xs text-muted-foreground underline underline-offset-4">Edit {a.label}</Link>
               </li>
             ))}
           </ul>
@@ -310,6 +375,7 @@ export function BookingWizard({
               ["Problem", finalDescriptionForReview(sub, customIssue, desc)],
               ["Photos", photos.length ? `${photos.length} attached` : "None"],
               ["Address", address ? `${address.label}: ${address.summary}` : "—"],
+              ["Contact", address ? `${address.contactName}, ${address.contactPhone}` : "—"],
               ["When", priority === "emergency" ? "Emergency, as soon as possible" : `${date ? new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)) : ""}, ${slot ? fmtClock(slot) : ""}${priority === "urgent" ? " · Urgent" : ""}`],
               ["Price", priceText ?? "Priced after the Pro inspects"],
             ].map(([k, v]) => (
@@ -319,7 +385,13 @@ export function BookingWizard({
               </div>
             ))}
           </dl>
-          <p className="text-xs leading-relaxed text-muted-foreground">If the Pro needs parts or more work, they&apos;ll send an estimate and wait for your approval. You pay the Pro in cash or by UPI after the work. There is no online payment yet.</p>
+          {visitCharge > 0 && (
+            <div className="rounded-2xl border border-primary/30 bg-secondary/60 p-4">
+              <p className="flex items-baseline justify-between gap-4 font-medium"><span>Visit charge</span><span className="tabular-nums">{inr(visitCharge)}</span></p>
+              <p className="mt-1 text-sm text-muted-foreground">Added to your bill only when your Pro reaches you. Cancel before that and you owe nothing. By sending this request you agree to it.</p>
+            </div>
+          )}
+          <p className="text-xs leading-relaxed text-muted-foreground">If the Pro needs parts or more work, they&apos;ll send an estimate and wait for your approval. You pay after the work is done.</p>
         </section>
       )}
 
@@ -333,13 +405,13 @@ export function BookingWizard({
           {step === "where" && <Button className="w-full" size="lg" disabled={!address?.served} onClick={() => setStep(priority === "emergency" ? "review" : "when")}>Continue <ChevronRight /></Button>}
           {step === "when" && <Button className="w-full" size="lg" disabled={!whenOk} onClick={() => setStep("review")}>Continue <ChevronRight /></Button>}
           {step === "review" && (
-            <Button className="w-full" size="lg" variant={priority === "emergency" ? "destructive" : "default"} loading={pending} disabled={!address?.served} onClick={submit}>
+            <Button className="w-full" size="lg" variant={priority === "emergency" ? "destructive" : "default"} loading={pending} disabled={!address?.served || !issueOk || !whenOk || !key} onClick={submit}>
               {pending ? stage ?? "Sending…" : priority === "emergency" ? "Send urgent request" : "Send request"}
             </Button>
           )}
           {step === "issue" && !issueOk && cat && (
             <p className="mt-2 text-center text-xs text-muted-foreground">
-              {sub?.isOther ? customIssue.trim().length < 5 ? "Write the repair in a few words" : "" : !subId ? "Choose the issue type" : desc.trim().length < 5 ? "Add a short description" : ""}
+              {sub?.isOther ? customIssue.trim().length < MIN_CUSTOM ? "Describe what you need in a few words" : "" : !subId ? "Choose the issue type" : desc.trim().length < 5 ? "Add a short description" : ""}
             </p>
           )}
         </div>

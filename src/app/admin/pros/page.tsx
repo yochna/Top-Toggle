@@ -6,15 +6,15 @@ import { ProsTable } from "@/components/admin/pros";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Pros" };
-const FILTERS = [["approved", "Live"], ["suspended", "Suspended"], ["pending", "Legacy pending"], ["rejected", "Returned"], ["draft", "Not live"], ["all", "All"]] as const;
+const FILTERS = [["pending", "Pending"], ["approved", "Verified"], ["rejected", "Rejected"], ["suspended", "Suspended"], ["deactivated", "Deactivated"], ["draft", "Not submitted"], ["all", "All"]] as const;
 
 export default async function AdminPros({ searchParams }: { searchParams: { status?: string } }) {
   await requireStaff("pros.view");
-  const status = FILTERS.some(([k]) => k === searchParams.status) ? searchParams.status! : "approved";
+  const status = FILTERS.some(([k]) => k === searchParams.status) ? searchParams.status! : "pending";
   const rows = await listPros(status);
   return (
     <div className="space-y-5">
-      <PageHeader title="Pros" description="Pros sign up themselves with basic details and payout information, and go live immediately. Suspend any account that needs to be stopped." />
+      <PageHeader title="Pros" description="Check each new Pro's photo ID and details before they can take jobs. Suspend or deactivate an account at any time." />
       <nav className="flex flex-wrap gap-1.5" aria-label="Filter">
         {FILTERS.map(([k, label]) => (
           <Link key={k} href={`/admin/pros?status=${k}`} aria-current={status === k ? "page" : undefined}

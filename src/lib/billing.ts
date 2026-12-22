@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import type { OnlinePayments } from "@/components/billing/online-pay";
 
 export type EstimateLine = { id: string; kind: string; description: string; quantity: number; unit_price: number; line_total: number };
 export type Estimate = {
@@ -33,8 +34,18 @@ export type Ledger = {
   refunds: { id: string; amount: number; reason: string; reference: string | null; processed_at: string | null }[];
 };
 
-/** Payment ledger for a booking, or null if none yet / not visible (not your job). */
-export async function getLedger(bookingId: string): Promise<Ledger | null> {
+/** Online attempts and refunds on a job (customer or payments staff), else null. */
+export async function getOnlinePayments(bookingId: string): Promise<OnlinePayments | null> {
+  const { data, error } = await createClient().rpc("booking_online_payments", { p_booking_id: bookingId });
+  if (error) throw new Error(error.message);
+  return (data as OnlinePayments | null) ?? null;
+}
+
+/**
+ * Payment ledger for a booking, or null if none yet / not visible (not your job).
+ * Notes are written by staff for staff, so they are included only on request.
+ */
+export async function getLedger(bookingId: string, opts: { notes?: boolean } = {}): Promise<Ledger | null> {
   const { data } = await createClient()
     .from("payments")
     .select("id, amount_payable, amount_paid, amount_refunded, status, payable_overridden, notes, payment_transactions(id, amount, method, status, reference, paid_at, notes, payment_receipts(id, receipt_number)), refunds(id, amount, reason, reference, processed_at)")
@@ -49,11 +60,11 @@ export async function getLedger(bookingId: string): Promise<Ledger | null> {
     refunded: Number(data.amount_refunded),
     status: data.status,
     overridden: data.payable_overridden,
-    notes: data.notes,
+    notes: opts.notes ? data.notes : null,
     transactions: ((data.payment_transactions ?? []) as Tx[])
       .map((t) => {
         const r = Array.isArray(t.payment_receipts) ? t.payment_receipts[0] : t.payment_receipts;
-        return { id: t.id, amount: Number(t.amount), method: t.method, status: t.status, reference: t.reference, paid_at: t.paid_at, notes: t.notes, receipt: r ? { id: r.id, number: r.receipt_number } : null };
+        return { id: t.id, amount: Number(t.amount), method: t.method, status: t.status, reference: t.reference, paid_at: t.paid_at, notes: opts.notes ? t.notes : null, receipt: r ? { id: r.id, number: r.receipt_number } : null };
       })
       .sort((x, y) => y.paid_at.localeCompare(x.paid_at)),
     refunds: ((data.refunds ?? []) as Ledger["refunds"]).map((r) => ({ ...r, amount: Number(r.amount) })),

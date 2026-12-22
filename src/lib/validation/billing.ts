@@ -24,7 +24,7 @@ export const decideEstimateSchema = z.object({
   note: z.string().trim().max(500).nullish().transform((v) => v || null),
 });
 
-/** Methods staff can record (Pros: cash and UPI only). Online gateway payments are not enabled. */
+/** Methods staff can record (Pros: cash and UPI only). Gateway entries come only from verified Razorpay results. */
 export const PAYMENT_METHODS = ["cash", "upi", "bank_transfer", "card", "other"] as const;
 export const PRO_PAYMENT_METHODS = ["cash", "upi"] as const;
 export const PAYMENT_METHOD_LABEL: Record<string, string> = {

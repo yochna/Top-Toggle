@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // No page uses next/image. Turning the optimizer off closes /_next/image, the
+  // target of several published Next.js 14 advisories.
+  images: { unoptimized: true },
   experimental: {
     cpus: 1,
     workerThreads: false,

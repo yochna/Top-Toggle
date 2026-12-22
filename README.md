@@ -111,13 +111,19 @@ PGHOST=/path/to/socket PGPORT=5432 PGUSER=postgres npm run test:db
 
 Applies every migration to a throwaway database on any local Postgres and runs
 `supabase/tests/*.test.sql`: job flow, RLS isolation, money, reviews,
-complaints, reports, email queue, config audit.
+complaints, reports, email queue, config audit, verification, visit charge,
+Razorpay and WhatsApp functions. With the same variables, `npm run test:db:race`
+fires concurrent claims, bookings and payments at that database.
 
 ```bash
 npm run test:e2e
 ```
 
-Drives the whole flow in Chromium against `npm run dev` and local Supabase:
-Pro signs up and goes live, customer requests a repair, Pro claims and
-completes it, cash is recorded and the customer sees the receipt. Seeds its
+Drives the whole flow in Chromium against the running app and local Supabase:
+Pro applies and is verified by staff, customer books from the rate card, Pro
+claims it, arrives (code), sends an estimate and finishes, customer pays online
+and is part-refunded, a false arrival is disputed, and the WhatsApp assistant
+answers. Razorpay, Meta and the AI provider are replaced by the stand-in in
+`scripts/e2e/fake-providers.cjs` (its header shows how to start the app with
+it); without it those parts are skipped. Seeds its
 own users and a throwaway pincode; refuses to run against a non-local Supabase.

@@ -15,13 +15,44 @@ import { holidaySchema, settingsSchema } from "@/lib/validation/settings";
 export async function reviewPro(input: unknown): Promise<ActionResult> {
   const a = await authorize({ anyOf: ["pros.approve"] });
   if (!a.ok) return fail(a.error);
-  const p = z.object({ proId: uuidSchema, action: z.enum(["suspend", "reinstate"]), note: z.string().trim().max(500).optional() }).safeParse(input);
+  const p = z.object({ proId: uuidSchema, action: z.enum(["approve", "reject", "suspend", "reinstate", "deactivate", "reactivate"]), note: z.string().trim().max(500).optional() }).safeParse(input);
   if (!p.success) return fromZod(p.error);
   const { error } = await createClient().rpc("review_pro", { p_pro_id: p.data.proId, p_action: p.data.action, p_note: p.data.note || null });
   if (error) return fromDbError(error, "Could not update the Pro.");
   revalidatePath("/admin", "layout");
-  const done = { suspend: "Suspended. Their open jobs went back to the pool.", reinstate: "Reinstated. They can go back on duty." };
+  const done = {
+    approve: "Verified. They can go on duty and take jobs.",
+    reject: "Rejected. They've been told what to change.",
+    suspend: "Suspended. Jobs they hadn't started went back to the pool.",
+    reinstate: "Reinstated.",
+    deactivate: "Deactivated. Jobs they hadn't started went back to the pool.",
+    reactivate: "Moved back to Pending for a new check.",
+  };
   return { ok: true, message: done[p.data.action] };
+}
+
+export async function reviewProDocument(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["pros.approve"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ documentId: uuidSchema, state: z.enum(["verified", "rejected"]), note: z.string().trim().max(500).optional() }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await createClient().rpc("review_pro_document", { p_document_id: p.data.documentId, p_state: p.data.state, p_note: p.data.note || null });
+  if (error) return fromDbError(error, "Could not update the document.");
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: p.data.state === "verified" ? "Document verified." : "Document rejected." };
+}
+
+/** Opens an ID document through a one-minute signed link. RLS on storage repeats the check. */
+export async function openProDocument(documentId: string): Promise<ActionResult<{ url: string }>> {
+  const a = await authorize({ anyOf: ["pros.approve"] });
+  if (!a.ok) return fail(a.error);
+  if (!uuidSchema.safeParse(documentId).success) return fail("Unknown document.");
+  const supabase = createClient();
+  const { data: doc, error } = await supabase.from("pro_documents").select("storage_path").eq("id", documentId).maybeSingle();
+  if (error || !doc) return fail("Document not found.");
+  const { data } = await supabase.storage.from("pro-documents").createSignedUrl(doc.storage_path, 60);
+  if (!data?.signedUrl) return fail("Could not open the document.");
+  return { ok: true, data: { url: data.signedUrl } };
 }
 
 // ---------------------------------------------------------------------------

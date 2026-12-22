@@ -1,9 +1,11 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { one } from "@/lib/booking-detail";
+import { signedPhotos } from "@/lib/booking-detail";
 import type { BookingPriority, BookingStatus } from "@/lib/bookings";
 
-export type ProStatus = "draft" | "pending" | "approved" | "rejected" | "suspended";
+import type { ProStatus } from "@/lib/auth/context";
+
+export type { ProStatus };
 
 export type MyPro = {
   id: string;
@@ -105,31 +107,53 @@ export type ProJobRow = {
   area?: string;
 };
 
-/** Jobs assigned to this Pro. RLS limits rows to jobs the caller can see. */
-export async function listProJobs(proId: string, opts: { active?: boolean; limit?: number } = {}): Promise<ProJobRow[]> {
-  let q = createClient()
-    .from("bookings")
-    .select("id, reference, status, priority, preferred_start, preferred_end, address, service_categories(name, icon), service_subcategories(name)")
-    .eq("pro_id", proId);
-  if (opts.active === true) q = q.in("status", ["assigned", "on_the_way", "arrived", "in_progress", "awaiting_approval", "work_completed"]);
-  if (opts.active === false) q = q.in("status", ["closed", "cancelled"]);
-  const { data, error } = await q.order("preferred_start", { ascending: opts.active !== false }).limit(opts.limit ?? 100);
+/** The caller's own jobs (pro_jobs() works out who they are). Area only, no contact details. */
+export async function listProJobs(opts: { active?: boolean; limit?: number } = {}): Promise<ProJobRow[]> {
+  const { data, error } = await createClient().rpc("pro_jobs", { p_active: opts.active ?? null, p_limit: opts.limit ?? 100 });
   if (error) throw new Error(error.message);
-  return (data ?? []).map((b) => {
-    const c = one(b.service_categories as { name: string; icon: string } | { name: string; icon: string }[] | null);
-    const s = one(b.service_subcategories as { name: string } | { name: string }[] | null);
-    return {
-      id: b.id,
-      reference: b.reference,
-      status: b.status,
-      priority: b.priority,
-      preferred_start: b.preferred_start,
-      preferred_end: b.preferred_end,
-      category: { name: c?.name ?? "Service", icon: c?.icon ?? "wrench" },
-      subcategory: s?.name ?? null,
-      area: (b.address as { area?: string } | null)?.area,
-    };
-  });
+  return ((data ?? []) as ProJobRecord[]).map((b) => ({
+    id: b.id,
+    reference: b.reference,
+    status: b.status,
+    priority: b.priority,
+    preferred_start: b.preferred_start,
+    preferred_end: b.preferred_end,
+    category: { name: b.category ?? "Service", icon: b.category_icon ?? "wrench" },
+    subcategory: b.issue,
+    area: b.area ?? undefined,
+  }));
+}
+
+type ProJobRecord = {
+  id: string; reference: string; status: BookingStatus; priority: BookingPriority; description: string;
+  category: string | null; category_icon: string | null; issue: string | null; area: string | null; city: string | null;
+  preferred_start: string; preferred_end: string; pricing_type: string; base_amount: number; cancel_reason: string | null;
+};
+
+/** One of this Pro's jobs, or null. Never carries the street address or phone; see getJobContact. */
+export async function getProJob(id: string) {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("pro_jobs", { p_booking_id: id });
+  if (error) throw new Error(error.message);
+  const b = ((data ?? []) as ProJobRecord[])[0];
+  if (!b) return null;
+  return { ...b, base_amount: Number(b.base_amount), photos: await signedPhotos(id) };
+}
+
+export type VisitEarnings = { confirmed: number; on_hold: number; visits: number; rows: { booking_id: string; reference: string; status: string; amount: number; arrived_at: string }[] };
+
+/** What this Pro has earned from visit charges. Shows their own share only. */
+export async function getVisitEarnings(limit = 20): Promise<VisitEarnings> {
+  const { data, error } = await createClient().rpc("my_visit_earnings", { p_limit: limit });
+  if (error) throw new Error(error.message);
+  return data as VisitEarnings;
+}
+
+export type ProDocument = { id: string; kind: string; state: "pending" | "verified" | "rejected"; review_note: string | null; created_at: string };
+export async function listMyDocuments(proId: string): Promise<ProDocument[]> {
+  const { data, error } = await createClient().from("pro_documents").select("id, kind, state, review_note, created_at").eq("pro_id", proId).order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ProDocument[];
 }
 
 export type JobContact = { name: string | null; phone: string | null; address: Record<string, string | null>; lat: number | null; lng: number | null };

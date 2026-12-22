@@ -9,6 +9,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/lib/use-action";
 import { claimBooking, releaseBooking, setAvailability, transitionBooking, updateLocation } from "@/lib/actions/bookings";
+import { markArrived } from "@/lib/actions/visits";
 import { addLeave, deleteLeave } from "@/lib/actions/pro";
 import type { BookingStatus } from "@/lib/bookings";
 import { cn } from "@/lib/utils";
@@ -94,6 +95,18 @@ const NEXT: Partial<Record<BookingStatus, { to: BookingStatus; label: string; ic
   in_progress: [{ to: "work_completed", label: "Mark work complete", icon: CheckCircle2, confirm: "The customer will be asked to confirm, and the amount due is worked out. Finished?" }],
 };
 
+/** One position fix for the arrival record. Resolves to null if the phone can't or won't share it. */
+function currentPosition(): Promise<{ lat: number; lng: number; accuracy: number } | null> {
+  return new Promise((resolve) => {
+    if (!("geolocation" in navigator)) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 15_000 },
+    );
+  });
+}
+
 /** The next status step(s) for the Pro. The database checks each move. */
 export function StepButtons({ bookingId, status }: { bookingId: string; status: BookingStatus }) {
   const { pending, run } = useAction();
@@ -101,8 +114,9 @@ export function StepButtons({ bookingId, status }: { bookingId: string; status: 
   const steps = NEXT[status] ?? [];
   if (!steps.length) return null;
   const [primary, ...rest] = steps;
-  const go = (to: BookingStatus) => run(() => transitionBooking({ bookingId, to }), { onSuccess: () => setConfirming(null) });
+  const go = (to: BookingStatus) => run(async () => (to === "arrived" ? markArrived({ bookingId, position: await currentPosition() }) : transitionBooking({ bookingId, to })), { onSuccess: () => setConfirming(null) });
   const conf = steps.find((s) => s.to === confirming);
+  const canArrive = steps.some((s) => s.to === "arrived");
   return (
     <div className="space-y-2">
       <Button size="lg" className="w-full" loading={pending} onClick={() => (primary.confirm ? setConfirming(primary.to) : go(primary.to))}>
@@ -111,6 +125,7 @@ export function StepButtons({ bookingId, status }: { bookingId: string; status: 
       {rest.map((s) => (
         <Button key={s.to} size="lg" variant="outline" className="w-full" disabled={pending} onClick={() => go(s.to)}><s.icon />{s.label}</Button>
       ))}
+      {canArrive && <p className="text-center text-xs text-muted-foreground">Tap &ldquo;I&apos;ve arrived&rdquo; only at the customer&apos;s door. Your phone&apos;s location is saved as proof of the visit.</p>}
       <Dialog open={!!conf} onOpenChange={(o) => !o && setConfirming(null)}>
         <DialogContent>
           <DialogHeader>

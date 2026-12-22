@@ -22,19 +22,22 @@ SELECT id AS carp FROM public.service_categories WHERE slug = 'carpenter' \gset
 INSERT INTO public.service_pricing(category_id, pricing_type, amount) VALUES (:'carp', 'inspection', 149);
 SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date + 2) AS day2 \gset
 
--- A carpenter Pro in Baner, live straight after signup.
+-- A carpenter Pro in Baner, verified by operations.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.save_pro_profile('Carpenter Pro', '+919800000010', NULL, 9, ARRAY[:'carp']::uuid[], 'Baner', '411045', 18.559, 73.786, 8, NULL, 'carpenter@upi') AS pid \gset
 SELECT set_config('request.jwt.claim.sub', :fin, false);
 SELECT public.t_expect(format('SELECT public.review_pro(%L, ''suspend'')', :'pid'), '42501', 'finance reviews pros');
+RESET ROLE;
+UPDATE public.pros SET status = 'approved', approved_by = :sup, approved_at = now() WHERE id = :'pid';
+SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.set_my_availability('available');
 
 -- Customer requests a repair; Pro claims and works.
 SELECT set_config('request.jwt.claim.sub', :cus, false);
 SELECT public.save_address(NULL, 'Home', 'Cust', '+919833333333', 'B-4 Baner Rd', NULL, NULL, 'Baner', 'Pune', 'MH', '411045', 18.561, 73.789, 'map') AS addr \gset
-SELECT (public.create_booking(:'addr', :'carp', NULL, 'Wardrobe door hinge broken', 'normal', :'day2', '12:00')->>'id') AS b \gset
+SELECT (public.create_booking(:'addr', :'carp', NULL, 'Wardrobe door hinge broken', 'normal', :'day2', '12:00', NULL, 50)->>'id') AS b \gset
 SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.claim_booking(:'b');
 SELECT public.t_expect(format('SELECT public.submit_estimate(%L, %L, %L)', :'b', 'Hinges', '[{"kind":"material","description":"Hinge","quantity":2,"unit_price":120}]'), 'P0001', 'estimate before arrival');
@@ -57,8 +60,8 @@ SELECT public.t_assert((SELECT status FROM public.bookings WHERE id = :'b') = 'i
 SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.transition_booking(:'b', 'work_completed');
 SELECT set_config('request.jwt.claim.sub', :cus, false);
--- inspection 149 + approved 440
-SELECT public.t_assert((SELECT amount_payable FROM public.payments WHERE booking_id = :'b') = 589, 'payable 589, got ' || (SELECT amount_payable FROM public.payments WHERE booking_id = :'b'));
+-- inspection 149 + approved 440 + visit charge 50
+SELECT public.t_assert((SELECT amount_payable FROM public.payments WHERE booking_id = :'b') = 639, 'payable 639, got ' || (SELECT amount_payable FROM public.payments WHERE booking_id = :'b'));
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 100, ''cash'')', :'b'), '42501', 'customer records own payment');
 SELECT public.t_expect('UPDATE public.payments SET amount_paid = amount_payable', '42501', 'customer edits payment');
 
@@ -67,9 +70,9 @@ SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 100, ''bank_transfer'', ''UTR1'')', :'b'), 'P0001', 'pro records bank transfer');
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 100, ''gateway'', ''x'')', :'b'), 'P0001', 'gateway recorded');
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 100, ''upi'')', :'b'), 'P0001', 'upi without reference');
-SELECT public.t_expect(format('SELECT public.record_payment(%L, 600, ''cash'')', :'b'), 'P0001', 'overpayment');
+SELECT public.t_expect(format('SELECT public.record_payment(%L, 650, ''cash'')', :'b'), 'P0001', 'overpayment');
 SELECT public.record_payment(:'b', 300, 'cash') AS r1 \gset
-SELECT public.record_payment(:'b', 289, 'upi', 'UPI123456') AS r2 \gset
+SELECT public.record_payment(:'b', 339, 'upi', 'UPI123456') AS r2 \gset
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 1, ''upi'', ''UPI123456'')', :'b'), 'P0001', 'duplicate UPI ref / nothing due');
 SELECT set_config('request.jwt.claim.sub', :cus, false);
 SELECT public.t_assert((SELECT status FROM public.payments WHERE booking_id = :'b') = 'paid', 'paid in full');
@@ -112,8 +115,8 @@ SELECT public.t_assert((SELECT count(*) FROM public.audit_logs) = 0, 'pro reads 
 SELECT set_config('request.jwt.claim.sub', :fin, false);
 SELECT public.report_summary(current_date - 30, current_date + 30) AS rep \gset
 SELECT public.t_assert((:'rep'::jsonb->'totals'->>'created')::int >= 4, 'report counts jobs');
-SELECT public.t_assert((:'rep'::jsonb->'money'->>'collected')::numeric >= 589, 'report money collected');
-SELECT public.t_assert((:'rep'::jsonb->'money'->>'collected_by_pros')::numeric >= 589, 'collected by pros');
+SELECT public.t_assert((:'rep'::jsonb->'money'->>'collected')::numeric >= 639, 'report money collected');
+SELECT public.t_assert((:'rep'::jsonb->'money'->>'collected_by_pros')::numeric >= 639, 'collected by pros');
 RESET ROLE;
 
 -- Email queue: rows queued for users with email; worker claim is service_role only.

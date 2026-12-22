@@ -42,10 +42,11 @@ export const getCatalogue = unstable_cache(
       price: priceFor(c.id, null),
       subs: (subs ?? [])
         .filter((s) => s.category_id === c.id)
-        .map((s) => ({ id: s.id, name: s.name, isOther: s.is_other, price: priceFor(c.id, s.id) })),
+        // A custom request never has a list price; the Pro sends an estimate.
+        .map((s) => ({ id: s.id, name: s.name, isOther: s.is_other, price: s.is_other ? "Quote after visit" : priceFor(c.id, s.id) })),
     }));
   },
-  ["public-catalogue-v2"],
+  ["public-catalogue-v3"],
   { revalidate: 300, tags: ["catalogue"] },
 );
 

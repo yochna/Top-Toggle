@@ -45,22 +45,25 @@ SELECT public.t_assert(NOT (public.check_pincode('560001')->>'served')::boolean,
 SELECT public.t_expect('SELECT * FROM public.bookings', '42501', 'anon reads bookings');
 RESET ROLE;
 
--- No document-review path is left in the database.
-SELECT public.t_assert(to_regclass('public.pro_documents') IS NULL, 'document table removed');
-SELECT public.t_assert(to_regprocedure('public.add_pro_document(public.pro_document_kind,text)') IS NULL, 'document upload RPC removed');
-SELECT public.t_assert(to_regprocedure('public.submit_pro_application()') IS NULL, 'application RPC removed');
-SELECT public.t_assert(to_regprocedure('public.review_pro_document(uuid,public.review_state,text)') IS NULL, 'document review RPC removed');
-SELECT public.t_assert(NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname IN ('p_pro_documents_read', 'p_pro_documents_insert')), 'document storage policies removed');
-SELECT public.t_assert(to_regprocedure('public.save_pro_profile(text,text,text,integer,uuid[],text,text,numeric,numeric,numeric,text[],text,text,text,text)') IS NULL, 'bank-details payout RPC removed');
-SELECT public.t_assert(to_regprocedure('public.save_pro_profile(text,text,text,integer,uuid[],text,text,numeric,numeric,numeric,text[],text)') IS NOT NULL, 'UPI-only payout RPC present');
+-- Old payout signatures are gone.
+SELECT public.t_assert((SELECT count(*) FROM pg_proc WHERE proname = 'save_pro_profile') = 1, 'one save_pro_profile signature');
 
 -- ---------------------------------------------------------------------------
 -- Pro onboarding
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :pro1, false);
--- Pune Camp, 10 km radius, electrician. UPI payout is enough to go live.
+-- Pune Camp, 10 km radius, electrician. A new Pro is a draft until staff verify them.
 SELECT public.save_pro_profile('Pro One', '+919800000001', 'Wiring and fans', 6, ARRAY[:'elec']::uuid[], 'Camp', '411001', 18.5196, 73.8553, 10, NULL, 'pro1@upi') AS p1 \gset
-SELECT public.t_assert((SELECT status FROM public.pros WHERE id = :'p1') = 'approved', 'pro1 live immediately');
+SELECT public.t_assert((SELECT status FROM public.pros WHERE id = :'p1') = 'draft', 'pro1 is not live after signup');
+SELECT public.t_expect('SELECT public.set_my_availability(''available'')', 'P0001', 'unverified pro goes on duty');
+SELECT public.t_expect('SELECT public.submit_pro_application()', 'P0001', 'submit without a photo ID');
+INSERT INTO storage.objects(bucket_id, name, owner, owner_id, metadata) VALUES ('pro-documents', :pro1 || '/id.jpg', :pro1::uuid, :pro1, '{"mimetype":"image/jpeg","size":1000}');
+SELECT public.t_expect(format('INSERT INTO storage.objects(bucket_id, name, owner_id) VALUES (''pro-documents'', %L, %L)', :pro2 || '/x.jpg', :pro1), '42501', 'upload into another pro folder');
+SELECT public.add_pro_document('id_proof', :pro1 || '/id.jpg') AS d1 \gset
+SELECT public.submit_pro_application();
+SELECT public.t_assert((SELECT status FROM public.pros WHERE id = :'p1') = 'pending', 'pro1 pending after submit');
+SELECT public.t_expect(format('SELECT public.review_pro(%L, ''approve'')', :'p1'), '42501', 'pro approves self');
+SELECT public.t_expect(format('SELECT public.review_pro_document(%L, ''verified'')', :'d1'), '42501', 'pro verifies own document');
 SELECT public.t_expect($q$UPDATE public.pros SET status = 'approved'$q$, '42501', 'pro self-edits status');
 
 -- Pro two: Mumbai (far), electrician, but lists 411038 as an extra pincode.
@@ -72,9 +75,18 @@ SELECT set_config('request.jwt.claim.sub', :pro3, false);
 SELECT public.save_pro_profile('Pro Three', '+919800000003', NULL, 4, ARRAY[:'plum']::uuid[], 'Camp', '411001', 18.52, 73.856, 10, NULL, 'pro3@upi') AS p3 \gset
 -- A Pro cannot see other Pros.
 SELECT public.t_assert((SELECT count(*) FROM public.pros) = 1, 'pro sees only self');
+SELECT public.t_assert((SELECT count(*) FROM public.pro_documents) = 0 AND (SELECT count(*) FROM storage.objects WHERE bucket_id = 'pro-documents') = 0, 'pro cannot see another pro document');
 
 SELECT set_config('request.jwt.claim.sub', :adm, false);
-SELECT public.t_assert((SELECT count(*) FROM public.pros WHERE status = 'approved') = 3, 'all three live');
+SELECT public.t_assert((SELECT count(*) FROM public.pros WHERE status = 'approved') = 0, 'nobody is live before review');
+SELECT public.t_expect(format('SELECT public.review_pro(%L, ''approve'')', :'p1'), 'P0001', 'approve before the ID is verified');
+SELECT public.review_pro_document(:'d1', 'verified');
+SELECT public.review_pro(:'p1', 'approve');
+SELECT public.t_assert((SELECT approved_by FROM public.pros WHERE id = :'p1') = :adm::uuid, 'approver recorded');
+RESET ROLE;
+-- The other two go through the same path; shortened here.
+UPDATE public.pros SET status = 'approved', approved_by = :adm, approved_at = now() WHERE id IN (:'p2', :'p3');
+SET ROLE authenticated;
 SELECT public.t_assert((SELECT bank_upi_id FROM public.pros WHERE id = :'p2') = 'pro2@upi', 'pro2 payout is UPI');
 SELECT public.t_assert((SELECT count(*) FROM public.pros WHERE bank_account_holder IS NOT NULL OR bank_account_number IS NOT NULL OR bank_ifsc IS NOT NULL) = 0, 'no bank payout details stored');
 SELECT set_config('request.jwt.claim.sub', :pro1, false); SELECT public.set_my_availability('available');
@@ -82,7 +94,8 @@ SELECT set_config('request.jwt.claim.sub', :pro2, false); SELECT public.set_my_a
 SELECT set_config('request.jwt.claim.sub', :pro3, false); SELECT public.set_my_availability('available');
 SELECT set_config('request.jwt.claim.sub', :adm, false);
 SELECT public.t_assert(EXISTS (SELECT 1 FROM public.audit_logs WHERE action = 'pro.profile_saved'), 'profile save audited');
-SELECT public.t_expect(format('SELECT public.review_pro(%L, ''approve'')', :'p1'), 'P0001', 'approval action removed');
+SELECT public.t_expect(format('SELECT public.review_pro(%L, ''approve'')', :'p1'), 'P0001', 'approve twice');
+SELECT public.t_assert(NOT EXISTS (SELECT 1 FROM public.audit_logs WHERE details::text LIKE '%@upi%'), 'UPI id is not in the audit log');
 RESET ROLE;
 
 -- ---------------------------------------------------------------------------
@@ -101,20 +114,20 @@ SELECT public.t_assert((SELECT count(*) FROM public.addresses WHERE is_default) 
 SELECT set_config('request.jwt.claim.sub', :cus2, false);
 SELECT public.save_address(NULL, 'Home', 'Cus Two', '+919822222222', '9 East St', NULL, NULL, 'Camp', 'Pune', 'MH', '411001', 18.5150, 73.8800, 'map') AS a2 \gset
 SELECT public.t_assert((SELECT count(*) FROM public.addresses) = 1, 'cus2 sees only own address');
-SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, NULL, %L, ''normal'', %L, ''10:00'')', :'a1', :'elec', 'Fan broken', :'tmr'), 'P0001', 'book on another user address');
+SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, NULL, %L, ''normal'', %L, ''10:00'', NULL, 50)', :'a1', :'elec', 'Fan broken', :'tmr'), 'P0001', 'book on another user address');
 
 -- Customer one posts jobs.
 SELECT set_config('request.jwt.claim.sub', :cus1, false);
-SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, NULL, %L, ''normal'', %L, ''10:00'')', :'a1c', :'elec', 'Fan broken', :'tmr'), 'P0001', 'unserved pincode');
+SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, NULL, %L, ''normal'', %L, ''10:00'', NULL, 50)', :'a1c', :'elec', 'Fan broken', :'tmr'), 'P0001', 'unserved pincode');
 SELECT public.t_expect('INSERT INTO public.bookings(customer_id) VALUES (auth.uid())', '42501', 'direct booking insert');
-SELECT public.create_booking(:'a1', :'elec', :'fan', 'Ceiling fan not spinning', 'normal', :'tmr', '10:00') AS j1 \gset
+SELECT public.create_booking(:'a1', :'elec', :'fan', 'Ceiling fan not spinning', 'normal', :'tmr', '10:00', NULL, 50) AS j1 \gset
 SELECT (:'j1'::jsonb->>'id') AS b1 \gset
 SELECT public.t_assert((:'j1'::jsonb->>'pros_notified')::int = 1, 'only pro1 notified for b1 (got ' || (:'j1'::jsonb->>'pros_notified') || ')');
 SELECT public.t_assert((SELECT status FROM public.bookings WHERE id = :'b1') = 'open', 'b1 open');
 SELECT public.t_assert((SELECT base_amount FROM public.bookings WHERE id = :'b1') = 199, 'pricing snapshot');
-SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, %L, %L, ''normal'', %L, ''10:00'')', :'a1', :'elec', :'fan', 'Ceiling fan not spinning', :'tmr'), 'P0001', 'duplicate within 10 min');
-SELECT (public.create_booking(:'a1b', :'elec', NULL, 'Switchboard sparking in office', 'normal', :'tmr', '10:00')->>'id') AS b2 \gset
-SELECT (public.create_booking(:'a1', :'elec', NULL, 'Install new light points', 'normal', :'tmr', '10:00')->>'id') AS b3 \gset
+SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, %L, %L, ''normal'', %L, ''10:00'', NULL, 50)', :'a1', :'elec', :'fan', 'Ceiling fan not spinning', :'tmr'), 'P0001', 'duplicate within 10 min');
+SELECT (public.create_booking(:'a1b', :'elec', NULL, 'Switchboard sparking in office', 'normal', :'tmr', '10:00', NULL, 50)->>'id') AS b2 \gset
+SELECT (public.create_booking(:'a1', :'elec', NULL, 'Install new light points', 'normal', :'tmr', '10:00', NULL, 50)->>'id') AS b3 \gset
 
 SELECT set_config('request.jwt.claim.sub', :cus2, false);
 SELECT public.t_assert((SELECT count(*) FROM public.bookings) = 0, 'cus2 sees no bookings of cus1');
@@ -188,6 +201,10 @@ SELECT public.transition_booking(:'b1', 'in_progress');
 SELECT public.transition_booking(:'b1', 'work_completed');
 SELECT set_config('request.jwt.claim.sub', :cus1, false);
 SELECT public.transition_booking(:'b1', 'closed');
+SELECT set_config('request.jwt.claim.sub', :pro1, false);
+SELECT public.t_assert((SELECT count(*) FROM public.bookings WHERE id = :'b1') = 0, 'address no longer readable by the pro after close');
+SELECT public.t_assert((SELECT area FROM public.pro_jobs(:'b1')) = 'Camp', 'pro still sees own job history without the address');
+SELECT set_config('request.jwt.claim.sub', :cus1, false);
 SELECT public.t_assert((SELECT count(*) FROM public.booking_status_history WHERE booking_id = :'b1') >= 6, 'history recorded');
 SELECT public.t_assert(public.booking_pro_card(:'b1')->>'phone' IS NULL, 'pro phone hidden after close');
 RESET ROLE;

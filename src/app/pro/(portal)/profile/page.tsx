@@ -8,12 +8,11 @@ import { todayIn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/icons";
+import { PRO_STATUS } from "@/lib/pro-status";
 import { PhotoUpload } from "@/components/pro/uploads";
 import { DeleteLeaveButton, LeaveForm } from "@/components/pro/job-actions";
 
 export const metadata = { title: "Profile" };
-
-const STATUS = { draft: ["Finish setup", "neutral"], pending: ["Finish setup", "amber"], approved: ["Live", "green"], rejected: ["Update details", "red"], suspended: ["Suspended", "red"] } as const;
 
 export default async function ProProfilePage() {
   const ctx = await requirePro();
@@ -29,12 +28,12 @@ export default async function ProProfilePage() {
           <div>
             <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">{pro.fullName}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <Badge tone={STATUS[pro.status][1]}>{STATUS[pro.status][0]}</Badge>
+              <Badge tone={PRO_STATUS[pro.status][1]}>{PRO_STATUS[pro.status][0]}</Badge>
               {pro.ratingAvg !== null && <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5 fill-brand-spark text-brand-spark" aria-hidden />{pro.ratingAvg.toFixed(1)} ({pro.ratingCount})</span>}
               <span>{pro.jobsCompleted} jobs done</span>
             </div>
           </div>
-          <Button asChild variant="outline" size="sm"><Link href="/pro/join?edit=1"><Pencil />Edit</Link></Button>
+          {!["suspended", "deactivated"].includes(pro.status) && <Button asChild variant="outline" size="sm"><Link href="/pro/join?edit=1"><Pencil />Edit</Link></Button>}
         </div>
         <PhotoUpload userId={ctx.userId} url={pro.photoUrl} name={pro.fullName} />
       </section>

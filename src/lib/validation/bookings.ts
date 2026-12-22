@@ -15,6 +15,10 @@ export const createBookingSchema = z
     priority: z.enum(["normal", "urgent", "emergency"]),
     date: date.nullish().transform((v) => v ?? null),
     slot: slot.nullish().transform((v) => v ?? null),
+    /** Same key on a retry returns the same job instead of a second one. */
+    idempotencyKey: uuidSchema,
+    /** The visit charge shown to the customer. The database compares it with its own amount and never uses it as a price. */
+    acceptedVisitFee: z.number().min(0).max(100_000),
   })
   .refine((v) => v.priority === "emergency" || (v.date && v.slot), { message: "Choose a date and time for the visit", path: ["slot"] });
 

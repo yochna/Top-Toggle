@@ -57,6 +57,16 @@ export type BookingDetail = {
 
 export const one = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArray(x) ? x[0] ?? null : x ?? null);
 
+/** Photos on a booking the caller can see, with one-hour signed URLs. */
+export async function signedPhotos(bookingId: string): Promise<BookingDetail["photos"]> {
+  const supabase = createClient();
+  const { data: files } = await supabase.from("booking_attachments").select("id, kind, storage_path").eq("booking_id", bookingId).order("created_at");
+  if (!files?.length) return [];
+  const { data: signed } = await supabase.storage.from("booking-media").createSignedUrls(files.map((f) => f.storage_path), 3600);
+  const urls = Object.fromEntries((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
+  return files.map((f) => ({ id: f.id, kind: f.kind, url: urls[f.storage_path] ?? null }));
+}
+
 /** Loads a booking the caller can see (RLS-enforced), with signed photo URLs. */
 export async function getBookingDetail(id: string): Promise<BookingDetail | null> {
   const supabase = createClient();
@@ -69,12 +79,6 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!b) return null;
-  const { data: files } = await supabase.from("booking_attachments").select("id, kind, storage_path").eq("booking_id", id).order("created_at");
-  let urls: Record<string, string> = {};
-  if (files?.length) {
-    const { data: signed } = await supabase.storage.from("booking-media").createSignedUrls(files.map((f) => f.storage_path), 3600);
-    urls = Object.fromEntries((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
-  }
   return {
     id: b.id,
     reference: b.reference,
@@ -100,7 +104,7 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
     cancelReason: b.cancel_reason,
     createdAt: b.created_at,
     completedAt: b.completed_at,
-    photos: (files ?? []).map((f) => ({ id: f.id, kind: f.kind, url: urls[f.storage_path] ?? null })),
+    photos: await signedPhotos(id),
   };
 }
 

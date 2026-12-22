@@ -4,13 +4,13 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PORTAL_HOME, type Permission, type Portal } from "./permissions";
 
-export type ProStatus = "draft" | "pending" | "approved" | "rejected" | "suspended";
+export type ProStatus = "draft" | "pending" | "approved" | "rejected" | "suspended" | "deactivated";
 
 export type AppContext = {
   userId: string;
   email: string | null;
   phone: string | null;
-  profile: { id: string; full_name: string | null; email: string | null; phone: string | null } | null;
+  profile: { id: string; full_name: string | null; email: string | null; phone: string | null; phone_verified?: boolean } | null;
   isStaff: boolean;
   permissions: Permission[];
   pro: { id: string; status: ProStatus; availability: "available" | "off_duty"; full_name: string } | null;

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { processEmailQueue, emailConfigured } from "@/lib/email/worker";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { reconcileGateway } from "@/lib/payments/service";
+import { answerWaiting } from "@/lib/whatsapp/service";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -20,7 +22,9 @@ function authorized(req: Request) {
  * Scheduled worker. Called by Vercel Cron (or any scheduler) with
  * `Authorization: Bearer $CRON_SECRET`. It (1) runs the job sweeper, which
  * alerts staff about jobs no Pro has claimed and opens expired revisit offers
- * to the pool, then (2) sends queued notification emails.
+ * to the pool, (2) checks online payments and refunds whose webhook never
+ * came, (3) answers WhatsApp messages the webhook could not finish and deletes
+ * chats older than 90 days, then (4) sends queued notification emails.
  */
 export async function GET(req: Request) {
   if (!process.env.CRON_SECRET) return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 503 });
@@ -28,8 +32,24 @@ export async function GET(req: Request) {
   try {
     const { data: sweep, error } = await createAdminClient().rpc("tt_sweep_jobs");
     if (error) throw new Error(`sweep: ${error.message}`);
-    const counts = await processEmailQueue({ limit: 100, budgetMs: 40_000 });
-    return NextResponse.json({ sweep, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
+    // Each integration is separate: one being down must not stop the others.
+    const attempt = async <T,>(name: string, run: () => Promise<T>) => {
+      try {
+        return await run();
+      } catch (e) {
+        console.error(`[cron/notifications] ${name}`, e instanceof Error ? e.message : e);
+        return { error: true as const };
+      }
+    };
+    const payments = await attempt("payments", () => reconcileGateway(5));
+    const whatsapp = await attempt("whatsapp", async () => {
+      const r = await answerWaiting({ budgetMs: 10_000 });
+      const { error: e2 } = await createAdminClient().rpc("tt_wa_purge");
+      if (e2) throw new Error(e2.message);
+      return r;
+    });
+    const counts = await processEmailQueue({ limit: 100, budgetMs: 20_000 });
+    return NextResponse.json({ sweep, payments, whatsapp, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
   } catch (e) {
     console.error("[cron/notifications]", e);
     return NextResponse.json({ error: "worker failed" }, { status: 500 });

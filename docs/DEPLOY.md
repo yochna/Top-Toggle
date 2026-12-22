@@ -28,6 +28,23 @@ modify or drop v1 tables.
   only, but its tables already exist, stop: `db push` would re-run it. Mark it
   applied with `npx supabase migration repair --status applied <version>`
   only after confirming its contents are already live.
+- [ ] Know what the `20261231*` migrations change for existing data:
+  - **Pros approved automatically by the old flow (no staff approver on
+    record) become Pending** and must upload a photo ID and be verified before
+    they can take new work. Jobs they already hold can be finished. Count them
+    first, and warn them:
+
+    ```sql
+    SELECT count(*) FROM public.pros WHERE status = 'approved' AND approved_by IS NULL;
+    ```
+
+  - New bookings carry the ₹50 visit charge. Existing bookings don't.
+  - Nothing is deleted. There are no down-migrations: to undo, restore the backup.
+  - Deploy the matching app version straight after. The old app can't create
+    bookings against the new schema, because it doesn't send the accepted charge.
+  - If you have a local `20261230000000_visit_fee_razorpay_whatsapp_primitives.sql`
+    from another tool, don't apply it. It isn't in this repository and overlaps
+    these migrations.
 - [ ] Preview, then apply:
 
   ```bash
@@ -77,14 +94,18 @@ modify or drop v1 tables.
   | `NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL` | yes for launch | shown on `/privacy` |
   | `NEXT_PUBLIC_MAP_TILE_URL`, `NEXT_PUBLIC_MAP_ATTRIBUTION` | recommended | a production tile provider (the public OSM server forbids heavy use). Unset = maps hidden. |
   | `NEXT_PUBLIC_MAP_DEFAULT_CENTER` | optional | `lat,lng,zoom` of your city |
+  | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional | online payments, step 6 |
+  | `WHATSAPP_*` (five) | optional | WhatsApp assistant, step 7 |
+  | `ANTHROPIC_API_KEY`, `WHATSAPP_AI_MODEL` | optional | AI replies in that assistant |
   | `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` | optional | job emails; without them only in-app notifications go out |
 
 - [ ] Scheduling. The job sweeper runs every 5 minutes in Supabase via
   pg_cron (migration `20261228000800`); check it under Integrations → Cron.
   `vercel.json` calls `/api/cron/notifications` once a day (Hobby allows no
   more; a more frequent schedule makes Vercel reject the deploy). That route
-  sends queued emails. Once email keys are set, call it more often from an
-  external scheduler:
+  sends queued emails, re-checks online payments whose webhook was missed and
+  retries unanswered WhatsApp messages. Once any of those is on, call it every
+  5 to 10 minutes from an external scheduler:
 
   ```bash
   curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-domain.in/api/cron/notifications
@@ -115,19 +136,45 @@ modify or drop v1 tables.
   public launch, especially the privacy contact and liability wording.
 - [ ] Smoke test on production with real accounts (`npm run test:e2e` refuses
   non-local databases by design):
-  1. Sign up as a Pro at `/pro/join`, add basic and payout details. Confirm it is live straight away.
+  1. Sign up as a Pro at `/pro/join`, add basic and payout details. Upload a photo ID and send it. Confirm the pool stays closed until staff verify the account.
   2. Pro turns on duty.
   3. Sign up as a customer, add an address in a served pincode, tell us what needs repair.
-  4. Pro takes it from the pool, marks travel, arrival, work, completion.
+  4. Pro takes it from the pool, travels, arrives, enters the customer's arrival code (the ₹50 appears on the bill), works, completes.
   5. Pro records cash; customer sees the receipt on the job.
   6. Call the cron route with the bearer secret; expect HTTP 200 with a JSON summary (`email` reads `pending_integration` until Resend keys are set).
 - [ ] Check `/admin/audit` shows the account and setting changes made above.
 - [ ] Delete or suspend the test accounts.
 
+## 6. Online payments (Razorpay)
+
+Do this on a preview deployment with a separate Supabase project first.
+
+- [ ] Create **test** API keys and a webhook in the Razorpay dashboard. URL
+  `https://YOUR_DOMAIN/api/webhooks/razorpay`; events and variables are listed
+  in `.env.example`. Use a separate random webhook secret.
+- [ ] Finish a job, pay with a test method, and check: receipt on the job, one
+  row under Payments, no "messages that weren't applied".
+- [ ] Repeat with a failed payment, with the browser closed right after paying
+  (the webhook must record it), a partial refund and a visit-charge refund.
+- [ ] Switch to live keys and a live webhook, pay a small real amount, refund it.
+  Test keys are ignored on the production site.
+
+## 7. WhatsApp assistant
+
+- [ ] In Meta for Developers, add WhatsApp to an app, register the business
+  number, create a permanent system-user token, and copy the app secret.
+- [ ] Set the five `WHATSAPP_*` variables, then add the webhook
+  `https://YOUR_DOMAIN/api/webhooks/whatsapp` and subscribe to `messages`.
+- [ ] Set `NEXT_PUBLIC_DISPATCH_WHATSAPP` to the same number.
+- [ ] From a phone: HI, STATUS (must ask you to connect), connect from Account,
+  STATUS again, HUMAN, reply from `/admin/whatsapp`, STOP.
+- [ ] Optional AI replies: set `ANTHROPIC_API_KEY` and `WHATSAPP_AI_MODEL`,
+  set a spend limit on the key, and try to make it claim something false.
+- [ ] Mention Razorpay, Meta and the AI provider in the reviewed privacy notice.
+
 ## Not available at launch
 
-Online payments, automated WhatsApp job updates, reverse geocoding and offline
-mode are not built. Free WhatsApp click-to-chat support is available when
-`NEXT_PUBLIC_DISPATCH_WHATSAPP` is set to a dedicated business number. Job emails
-and SMS sign-in need keys or providers (see `docs/PROGRESS.md`). The landing page
-doesn't claim any of the unavailable features.
+WhatsApp job updates that we start, reverse geocoding and offline mode are not
+built. Job emails and SMS sign-in need keys or providers (see
+`docs/PROGRESS.md`). The landing page mentions online payment only when live
+keys are set.

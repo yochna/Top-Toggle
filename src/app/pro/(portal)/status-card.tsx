@@ -1,16 +1,17 @@
 import Link from "next/link";
-import { Ban, Clock, FileText, XCircle } from "lucide-react";
+import { Ban, Clock, FileText, ShieldCheck, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ProStatus } from "@/lib/pro";
 
-/** Shown when a Pro still needs to finish setup or is stopped by staff. */
+/** Shown until staff have verified a Pro, or once they stop the account. */
 export function ProStatusCard({ status, note }: { status: ProStatus; note: string | null }) {
   const c = {
-    draft: { icon: FileText, title: "Finish your setup", body: "Add your basic details and payout information to start taking jobs.", cta: "Continue" },
-    pending: { icon: Clock, title: "Finish your setup", body: "Save your profile once more and you'll be live straight away.", cta: "Continue" },
-    rejected: { icon: XCircle, title: "Update your details", body: note ?? "Check your details and save again to start taking jobs.", cta: "Update details" },
+    draft: { icon: FileText, title: "Finish your setup", body: "Add your details and a photo ID, then submit them for review.", cta: "Continue" },
+    pending: { icon: Clock, title: "We're checking your details", body: note ?? "You'll get an alert as soon as you're verified. New jobs open up after that.", cta: "View my application" },
+    rejected: { icon: XCircle, title: "Your application needs changes", body: note ?? "Check your details and documents, then submit again.", cta: "Update details" },
     suspended: { icon: Ban, title: "Your account is suspended", body: note ?? "Contact support to find out more.", cta: null },
-    approved: { icon: Clock, title: "", body: "", cta: null },
+    deactivated: { icon: Ban, title: "Your account is deactivated", body: note ?? "Contact support if you want to work with us again.", cta: null },
+    approved: { icon: ShieldCheck, title: "You're verified", body: "Go on duty to see jobs near you.", cta: null },
   }[status];
   const Ico = c.icon;
   return (

@@ -10,12 +10,15 @@ Supabase; it does not mean a feature is production-ready.
 |---|---|---|
 | Schema, RLS, RBAC (staff roles + permissions) | Marketplace tables, RLS on every table, SECURITY DEFINER RPCs for job and money writes | `test:db` 10, 20 |
 | Customer app `/app` | Addresses (pincode, map pin, "use my location"), tell us what needs repair with photos and a time slot, follow status, live Pro location while travelling, approve/reject estimates, receipts, rating, complaints, notifications | `test:db` 10, `test:e2e` |
-| Pro app `/pro` | Sign up (skills, base, radius, service pincodes, UPI ID), duty toggle, open-job pool with distance, claim/release, travel → arrive → work → complete, live location sharing, estimates, cash/UPI recording, time off | `test:db` 10, 20, `test:e2e` |
-| Matching | Live, on duty, has the skill, not on leave, within radius of base or serving the pincode; highest-rated Pros are offered first in 5-minute windows; first accept wins; direct offers expire back to the pool | `test:db` 10 |
+| Pro app `/pro` | Sign up (skills, base, radius, service pincodes, UPI ID), photo ID and staff verification before any job, visit earnings, duty toggle, open-job pool with distance, claim/release, travel → arrive → work → complete, live location sharing, estimates, cash/UPI recording, time off | `test:db` 10, 20, 40, `test:e2e` |
+| Matching | Live, on duty, has the skill, not on leave, within radius of base or serving the pincode; highest-rated Pros are offered first in 5-minute windows; first accept wins; direct offers expire back to the pool | `test:db` 10, `test:db:race` |
+| Visit charge | ₹50 once arrival is proven (customer's code, their confirmation, or a location match after 24 h). The ₹20/₹30 split lives in a private table and an append-only ledger; staff settle disputes | `test:db` 50, `test:e2e` |
+| Online payments (Razorpay) | Server-made orders, checkout signature + API check, signed webhooks, reconciliation, refunds | `test:db` 60, `npm test`, `test:e2e` against a stand-in; **never run against Razorpay** |
+| WhatsApp assistant | Signed webhook, account linking by one-time code, menu, optional AI with an output check, YES before any action, staff inbox | `test:db` 70, `npm test`, `test:e2e` against a stand-in; **never run against Meta or Anthropic** |
 | Staff console `/admin` | Dashboard, jobs (filters, assign with suggestions, notes, cancel), Pro accounts (suspend/reinstate, payout details), customers, complaints + free revisit, payments (record, change payable, refund, void), services and pricing, service areas, settings and holidays, team roles, notifications, reports + CSV, audit log | `test:db` 20, 30, `test:e2e`; other pages checked in a browser, no automated test |
 | Audit | Job and money RPCs log to `audit_logs`; config tables edited directly (settings, holidays, areas, catalogue, pricing, staff, roles) are logged by trigger with changed fields | `test:db` 30 |
 | Email | Queue + worker, per-user opt-out; sending needs Resend keys | `test:db` 20, `npm test` |
-| Landing page | Live pincode check, catalogue from the database, claims matched to behaviour (see below) | Manual |
+| Landing page | Rate card opens the booking form filled in, live pincode check, catalogue from the database, claims matched to behaviour (see below) | Manual |
 | PWA | Web manifest only (installable). No service worker, no offline mode. | — |
 
 ## Pending integrations
@@ -27,9 +30,10 @@ Supabase; it does not mean a feature is production-ready.
 | Phone OTP (SMS) | Pending provider | Email sign-in | SMS provider in Supabase → Authentication → Phone. |
 | Map tiles | Works with any XYZ tile URL | Without `NEXT_PUBLIC_MAP_TILE_URL` maps are hidden; pincode + "use my location" still work | Use a tile provider for production (OSM's public server forbids heavy use). |
 | Reverse geocoding | Not built | Customer types the address and drops a pin | — |
-| Online payments (Razorpay) | Not built | Cash/UPI recorded by the Pro or staff, numbered receipts | `record_payment` refuses the `gateway` method until built. |
+| Online payments (Razorpay) | Code complete, **pending keys and a real test-mode run** | Cash/UPI recorded by the Pro or staff, numbered receipts | `RAZORPAY_*`; see DEPLOY step 6. `record_payment` still refuses `gateway`: only verified gateway results can create those entries. |
 | WhatsApp support chat (click-to-chat) | Built | Hidden until `NEXT_PUBLIC_DISPATCH_WHATSAPP` is set; in-app + email still work | Set the dedicated business number. No paid API needed. |
-| Automated WhatsApp job updates | Not built | In-app + email | Official Business API only. |
+| WhatsApp assistant | Code complete, **pending Meta setup and a real run** | Click-to-chat, in-app + email | `WHATSAPP_*`; AI replies also need `ANTHROPIC_API_KEY`, `WHATSAPP_AI_MODEL`. See DEPLOY step 7. |
+| Automated WhatsApp job updates | Not built | In-app + email | Needs approved message templates. The assistant only answers people who write first. |
 
 The same list is shown to staff at `/admin/settings` (from `src/lib/integrations.ts`).
 
@@ -39,11 +43,12 @@ Each promise on `/` and what enforces it:
 
 | Claim | Enforced by |
 |---|---|
-| Pros sign up with basic info and a UPI ID, then go live | `save_pro_profile` sets `status = 'approved'`; no photo ID or staff approval gate. Staff can suspend a problem account. |
+| Every Pro's photo ID is checked before they take a job | `submit_pro_application` needs a document; only `review_pro` (permission `pros.approve`, never your own account) approves; `claim_booking` and `open_jobs` need an approved Pro. Changing name or adding a trade sends them back for a check. |
+| Visit charge shown before booking, owed only once the Pro reaches you | `create_booking` refuses unless the caller accepted the current amount; `visit_fees` is added to the bill only when confirmed. |
 | Set prices shown while booking and saved with the job | `create_booking` snapshots the active price onto the booking. Staff can still change the payable amount with a reason (audited). |
 | Nothing extra without your yes | An estimate moves the job to `awaiting_approval`; the customer decides in the app, or staff record the customer's decision with a mandatory note (e.g. "Approved by phone"). The Pro can't approve it. |
 | Address private until a Pro takes the job | `open_jobs` returns area, pincode and distance only; `job_contact` returns address and phone to the assigned Pro while the job is active. |
-| Pay after the work, cash or UPI, receipt in the app; no online payments yet | `record_payment` (Pro: cash/UPI only), `payment_receipts`; gateway refused. |
+| Pay after the work, receipt in the app; online only when live keys are set | `record_payment` (Pro: cash/UPI only), `tt_gateway_capture` (service role, verified results only), `payment_receipts`. |
 | Rate every visit, complain from the job page, free revisit | `submit_review`, `raise_complaint`, `create_revisit` (support role). |
 | Follow the Pro on a map while they travel, if they share | `pro_locations` written only while `on_the_way`; rows deleted on any other status. |
 
@@ -54,4 +59,13 @@ the same change.
 
 - No automated browser tests for most staff pages (they were checked by hand).
 - Pro-side job timeline reuses customer-facing event wording.
-- Not deployed yet. `npm run build` passes; follow `docs/DEPLOY.md`.
+- Next.js 14 no longer gets security fixes. Several published advisories are
+  fixed only in 15.5.x and later; the image optimizer is switched off as a
+  stopgap. Plan the upgrade (it also changes `params`, `cookies()` and React).
+- `/auth/complete` accepts tokens from the URL fragment, so a crafted link can
+  sign someone in to another person's account (login CSRF). It exposes nothing
+  of theirs, but moving fully to the code flow would close it.
+- Location proof relies on the Pro's phone and can be faked. The customer's
+  code is the strong proof; staff see which one was used.
+- Confirm email is off in Supabase Auth, so email addresses are unproven.
+- `npm run lint` has no ESLint config.

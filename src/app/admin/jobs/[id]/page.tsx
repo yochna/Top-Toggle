@@ -5,8 +5,9 @@ import { requireStaff } from "@/lib/auth/context";
 import { addressLines, getBookingDetail, getHistory, getProCard } from "@/lib/booking-detail";
 import { getCustomerSummary, getInternalNotes, suggestPros } from "@/lib/admin";
 import { uuidSchema } from "@/lib/validation/common";
-import { fmtDateTime, fmtWindow, priceLine } from "@/lib/bookings";
-import { getEstimates, getLedger, getReview } from "@/lib/billing";
+import { fmtDateTime, fmtWindow, inr, priceLine } from "@/lib/bookings";
+import { getVisitFee } from "@/lib/visit-fee";
+import { getEstimates, getLedger, getOnlinePayments, getReview } from "@/lib/billing";
 import { Icon } from "@/components/icons";
 import { PriorityBadge, StatusBadge, Timeline } from "@/components/booking/status";
 import { EstimateDecision, EstimateView } from "@/components/billing/estimate";
@@ -32,15 +33,17 @@ export default async function AdminJob({ params }: { params: { id: string } }) {
   if (!b) notFound();
   const active = !["closed", "cancelled"].includes(b.status);
   const canAssign = ctx.can("bookings.assign") && ["open", "assigned"].includes(b.status);
-  const [history, pro, customer, notes, suggestions, estimates, ledger, review] = await Promise.all([
+  const [history, pro, customer, notes, suggestions, estimates, ledger, review, fee, online] = await Promise.all([
     getHistory(b.id),
     b.proId ? getProCard(b.id) : Promise.resolve(null),
     getCustomerSummary(b.customerId),
     ctx.can("notes.manage") ? getInternalNotes(b.id) : Promise.resolve([]),
     canAssign ? suggestPros(b.id) : Promise.resolve([]),
     getEstimates(b.id),
-    ctx.can("payments.view") ? getLedger(b.id) : Promise.resolve(null),
+    ctx.can("payments.view") ? getLedger(b.id, { notes: true }) : Promise.resolve(null),
     b.status === "closed" ? getReview(b.id) : Promise.resolve(null),
+    getVisitFee(b.id),
+    ctx.can("payments.view") ? getOnlinePayments(b.id) : Promise.resolve(null),
   ]);
   const pending = estimates.find((e) => e.status === "pending");
   const shown = estimates.filter((e) => e.status !== "superseded");
@@ -70,6 +73,7 @@ export default async function AdminJob({ params }: { params: { id: string } }) {
               <div><dt className="text-muted-foreground">Address</dt><dd className="whitespace-pre-line">{addressLines(b.address)}{b.lat !== null ? "\n(pinned on map)" : ""}</dd></div>
               <div className="sm:col-span-2"><dt className="text-muted-foreground">Problem</dt><dd className="whitespace-pre-wrap">{b.description}</dd></div>
               {b.cancelReason && <div className="sm:col-span-2"><dt className="text-muted-foreground">Cancelled</dt><dd>{b.cancelReason}</dd></div>}
+              {fee && <div><dt className="text-muted-foreground">Visit charge</dt><dd>{inr(fee.amount)} · {fee.status.replace("_", " ")}{fee.arrived_at ? ` · arrived ${fmtDateTime(fee.arrived_at)}` : ""}{ctx.can("visit_fees.manage") && fee.status !== "not_due" && <> · <Link className="underline" href="/admin/visit-charges?view=all">details</Link></>}</dd></div>}
               {b.revisitOf && <div><dt className="text-muted-foreground">Revisit of</dt><dd><Link className="underline" href={`/admin/jobs/${b.revisitOf}`}>earlier job</Link></dd></div>}
             </dl>
             {b.photos.length > 0 && (
@@ -94,8 +98,9 @@ export default async function AdminJob({ params }: { params: { id: string } }) {
             </Card>
           )}
 
-          {ctx.can("payments.view") && ["work_completed", "closed", "awaiting_approval", "in_progress"].includes(b.status) && (
-            <PaymentPanel bookingId={b.id} ledger={ledger} canRecord={ctx.can("payments.record")} canRefund={ctx.can("payments.refund")} closed={b.status === "closed"} />
+          {ctx.can("payments.view") && (["work_completed", "closed", "awaiting_approval", "in_progress"].includes(b.status) || (b.status === "cancelled" && ledger)) && (
+            <PaymentPanel bookingId={b.id} ledger={ledger} canRecord={ctx.can("payments.record")} canRefund={ctx.can("payments.refund")} closed={b.status === "closed"} online={online}
+              visitCharge={ctx.can("visit_fees.manage") && fee && ["confirmed", "disputed"].includes(fee.status) ? fee.amount : null} />
           )}
 
           {review && <Card title="Review"><div className="flex items-center gap-2 text-sm"><Stars rating={review.rating} />{review.comment && <span>&ldquo;{review.comment}&rdquo;</span>}</div></Card>}

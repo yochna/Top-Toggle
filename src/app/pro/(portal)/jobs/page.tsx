@@ -6,8 +6,8 @@ import { EmptyState } from "@/components/ui/misc";
 export const metadata = { title: "My jobs" };
 
 export default async function ProJobs() {
-  const ctx = await requirePro({ approved: true });
-  const [active, past] = await Promise.all([listProJobs(ctx.pro.id, { active: true }), listProJobs(ctx.pro.id, { active: false, limit: 50 })]);
+  await requirePro();
+  const [active, past] = await Promise.all([listProJobs({ active: true }), listProJobs({ active: false, limit: 50 })]);
   return (
     <div className="space-y-8">
       <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">My jobs</h1>

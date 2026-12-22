@@ -7,7 +7,7 @@ import { uuidSchema } from "@/lib/validation/common";
 import { fmtDateTime } from "@/lib/bookings";
 import { Badge } from "@/components/ui/badge";
 import { JobCard } from "@/components/booking/job-card";
-import { ProDecision } from "@/components/admin/pros";
+import { ProDecision, ProDocuments } from "@/components/admin/pros";
 import { PRO_STATUS } from "@/lib/pro-status";
 
 export const metadata = { title: "Pro" };
@@ -61,6 +61,14 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
           <p className="mt-3 text-xs text-muted-foreground">Visible only to authorised staff. Used to pay Pros after completed jobs.</p>
         </section>
       </div>
+
+      {canManage && (
+        <section className="rounded-xl border bg-card p-4">
+          <h2 className="font-semibold">Verification documents</h2>
+          <p className="mb-3 mt-1 text-xs text-muted-foreground">Only staff who verify Pros can open these. Links expire after a minute. Check that the name on the ID matches the profile.</p>
+          <ProDocuments documents={p.documents} />
+        </section>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">Recent jobs</h2>

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authorize } from "@/lib/auth/authorize";
 import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
 import { uuidSchema } from "@/lib/validation/common";
+import { DOCUMENT_KINDS } from "@/lib/pro-status";
 import { leaveSchema, proProfileSchema } from "@/lib/validation/pro";
 
 function refresh() {
@@ -35,7 +36,7 @@ export async function saveProProfile(input: unknown): Promise<ActionResult<{ id:
   });
   if (error) return fromDbError(error, "Could not save your profile.");
   refresh();
-  return { ok: true, data: { id: data as string }, message: "Profile saved. You're ready to take jobs." };
+  return { ok: true, data: { id: data as string }, message: "Profile saved." };
 }
 
 /** Links an uploaded photo (pro-photos/<uid>/...) to the profile. */
@@ -47,6 +48,29 @@ export async function setProPhoto(path: string): Promise<ActionResult> {
   if (error) return fromDbError(error, "Could not save the photo.");
   refresh();
   return { ok: true, message: "Photo updated." };
+}
+
+/** Records an uploaded document (pro-documents/<uid>/...). The bucket is private. */
+export async function addProDocument(kind: string, path: string): Promise<ActionResult> {
+  const a = await authorize({ pro: true });
+  if (!a.ok) return fail(a.error);
+  if (!(DOCUMENT_KINDS as readonly string[]).includes(kind)) return fail("Choose the document type.");
+  if (typeof path !== "string" || !path.startsWith(`${a.ctx.userId}/`)) return fail("Invalid file.");
+  const { error } = await createClient().rpc("add_pro_document", { p_kind: kind, p_path: path });
+  if (error) return fromDbError(error, "Could not save the document.");
+  refresh();
+  return { ok: true, message: "Document uploaded." };
+}
+
+/** Sends the application to staff. The database checks that it is complete. */
+export async function submitProApplication(): Promise<ActionResult> {
+  const a = await authorize({ pro: true });
+  if (!a.ok) return fail(a.error);
+  const { error } = await createClient().rpc("submit_pro_application");
+  if (error) return fromDbError(error, "Could not submit your application.");
+  refresh();
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Submitted. We'll alert you when it's reviewed." };
 }
 
 /** Time off. RLS allows a Pro to insert/delete only their own leave rows. */

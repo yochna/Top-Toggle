@@ -12,6 +12,8 @@ import { useAction } from "@/lib/use-action";
 import { fmtDate, inr } from "@/lib/bookings";
 import { todayIn } from "@/lib/utils";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, PRO_PAYMENT_METHODS } from "@/lib/validation/billing";
+import { refundOnlinePayment, retryOnlineRefund } from "@/lib/actions/payments";
+import { CheckPaymentButton, OnlineHistory, PayOnlineButton, type OnlinePayments } from "./online-pay";
 import { recordPayment, recordRefund, setAmountPayable, voidPayment } from "@/lib/actions/billing";
 
 export type LedgerProps = {
@@ -38,7 +40,7 @@ function Totals({ l }: { l: LedgerProps }) {
   );
 }
 
-function TxList({ l, canVoid }: { l: LedgerProps; canVoid?: boolean }) {
+function TxList({ l, canVoid, visitCharge }: { l: LedgerProps; canVoid?: boolean; visitCharge?: number | null }) {
   if (!l.transactions.length && !l.refunds.length) return <p className="text-sm text-muted-foreground">No payments recorded yet.</p>;
   return (
     <ul className="divide-y rounded-xl border text-sm">
@@ -51,7 +53,7 @@ function TxList({ l, canVoid }: { l: LedgerProps; canVoid?: boolean }) {
           {t.receipt && (
             <Link href={`/receipts/${t.receipt.id}`} className="inline-flex items-center gap-1 text-xs text-secondary-foreground underline" target="_blank"><Receipt className="h-3.5 w-3.5" />{t.receipt.number}</Link>
           )}
-          {canVoid && t.status === "succeeded" && <VoidDialog transactionId={t.id} />}
+          {canVoid && t.status === "succeeded" && (t.method === "gateway" ? <OnlineRefundDialog transactionId={t.id} max={t.amount} visitCharge={visitCharge} /> : <VoidDialog transactionId={t.id} />)}
         </li>
       ))}
       {l.refunds.map((r) => (
@@ -67,8 +69,9 @@ function TxList({ l, canVoid }: { l: LedgerProps; canVoid?: boolean }) {
   );
 }
 
-/** Customer view: amounts and receipts, and a clear note that payment is offline. */
-export function CustomerPayment({ ledger }: { ledger: LedgerProps }) {
+/** Customer view: amounts, ways to pay, and receipts. */
+export function CustomerPayment({ bookingId, ledger, online, gateway }: { bookingId: string; ledger: LedgerProps; online: OnlinePayments | null; gateway: "live" | "test" | null }) {
+  const due = Math.max(ledger.payable - ledger.paid, 0);
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
@@ -76,16 +79,24 @@ export function CustomerPayment({ ledger }: { ledger: LedgerProps }) {
         <PaymentStatusBadge status={ledger.status} payable={ledger.payable} />
       </div>
       <Totals l={ledger} />
-      {ledger.payable - ledger.paid > 0 && <p className="text-xs text-muted-foreground">Pay the Pro in cash or by UPI once the work is done. Online payment isn't available yet. Your receipt appears here when the payment is recorded.</p>}
+      {due >= 1 && gateway && <PayOnlineButton bookingId={bookingId} due={due} test={gateway === "test"} />}
+      {due > 0 && <p className="text-xs text-muted-foreground">{gateway ? "Or pay the Pro in cash or by UPI." : "Pay the Pro in cash or by UPI once the work is done."} Your receipt appears here when the payment is recorded.</p>}
       <TxList l={ledger} />
+      {online && <OnlineHistory online={online} />}
+      {due > 0 && gateway && online?.open_order && <CheckPaymentButton bookingId={bookingId} />}
     </section>
   );
 }
 
 /** Payment ledger with record/correct actions. `pro` limits recording to cash/UPI (the DB enforces the same). */
-export function PaymentPanel({ bookingId, ledger, canRecord, canRefund, closed, pro }: { bookingId: string; ledger: LedgerProps | null; canRecord: boolean; canRefund: boolean; closed: boolean; pro?: boolean }) {
+export function PaymentPanel({ bookingId, ledger, canRecord, canRefund, closed, pro, online, visitCharge }: { bookingId: string; ledger: LedgerProps | null; canRecord: boolean; canRefund: boolean; closed: boolean; pro?: boolean; online?: OnlinePayments | null; visitCharge?: number | null }) {
   const l: LedgerProps = ledger ?? { payable: 0, paid: 0, refunded: 0, status: "pending", overridden: false, notes: null, transactions: [], refunds: [] };
   const due = Math.max(l.payable - l.paid, 0);
+  // Money taken online goes back through Razorpay, so the manual refund covers the rest only.
+  const paidOnline = l.transactions.filter((t) => t.method === "gateway" && t.status === "succeeded").reduce((s, t) => s + t.amount, 0)
+    - (online?.refunds ?? []).filter((r) => r.status === "processed").reduce((s, r) => s + r.amount, 0);
+  const manual = Math.round(Math.max(l.paid - paidOnline, 0) * 100) / 100;
+  const open = (online?.refunds ?? []).filter((r) => r.status === "requested" || r.status === "pending");
   return (
     <section className="rounded-xl border bg-card p-4">
       <div className="mb-3 flex items-center justify-between">
@@ -98,9 +109,11 @@ export function PaymentPanel({ bookingId, ledger, canRecord, canRefund, closed, 
       <div className="mt-3 flex flex-wrap gap-2">
         {canRecord && <RecordPaymentDialog bookingId={bookingId} due={due} disabled={ledger !== null && due <= 0} methods={pro ? PRO_PAYMENT_METHODS : PAYMENT_METHODS} />}
         {canRecord && !pro && <PayableDialog bookingId={bookingId} current={l.payable} />}
-        {canRefund && l.paid > 0 && <RefundDialog bookingId={bookingId} max={l.paid} />}
+        {canRefund && manual > 0 && <RefundDialog bookingId={bookingId} max={manual} />}
+        {canRefund && open.map((r) => <RetryRefund key={r.id} id={r.id} amount={r.amount} />)}
+        {canRecord && !pro && online?.open_order && <CheckPaymentButton bookingId={bookingId} />}
       </div>
-      <div className="mt-4"><TxList l={l} canVoid={canRefund} /></div>
+      <div className="mt-4 space-y-3"><TxList l={l} canVoid={canRefund} visitCharge={visitCharge} />{online && <OnlineHistory online={online} />}</div>
     </section>
   );
 }
@@ -134,7 +147,7 @@ function RecordPaymentDialog({ bookingId, due, disabled, methods }: { bookingId:
           <div className="space-y-1.5"><Label htmlFor="pay-date">Received on</Label><Input id="pay-date" type="date" max={todayIn()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></div>
           <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="pay-notes">Notes (optional)</Label><Input id="pay-notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} /></div>
         </div>
-        <p className="text-xs text-muted-foreground">Balance due: {inr(due)}. Online payments are not enabled.</p>
+        <p className="text-xs text-muted-foreground">Balance due: {inr(due)}. Online payments are recorded automatically; don't enter them here.</p>
         <DialogFooter>
           <Button loading={pending} disabled={!(Number(amount) > 0) || (needsRef && !reference.trim())}
             onClick={() => run(() => recordPayment({ bookingId, amount, method, reference, paidOn, notes }), { onSuccess: () => { setOpen(false); setReference(""); setNotes(""); } })}>
@@ -205,6 +218,40 @@ function VoidDialog({ transactionId }: { transactionId: string }) {
         <div className="space-y-1.5"><Label htmlFor="void-reason">Reason</Label><Textarea id="void-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} /></div>
         <DialogFooter>
           <Button variant="destructive" loading={pending} disabled={reason.trim().length < 3} onClick={() => run(() => voidPayment({ transactionId, reason }), { onSuccess: () => setOpen(false) })}>Void entry</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RetryRefund({ id, amount }: { id: string; amount: number }) {
+  const { pending, run } = useAction();
+  return <Button size="sm" variant="outline" loading={pending} onClick={() => run(() => retryOnlineRefund(id))}>Check {inr(amount)} refund</Button>;
+}
+
+/** Sends money back through Razorpay to the method the customer used. */
+function OnlineRefundDialog({ transactionId, max, visitCharge }: { transactionId: string; max: number; visitCharge?: number | null }) {
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState(String(max));
+  const [reason, setReason] = useState("");
+  const [visitFee, setVisitFee] = useState(false);
+  const { pending, run } = useAction();
+  const n = visitFee ? visitCharge ?? 0 : Number(amount);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button size="sm" variant="outline"><Undo2 />Refund online</Button></DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Refund online</DialogTitle><DialogDescription>Goes back to the customer&apos;s original payment method through Razorpay. This can&apos;t be undone.</DialogDescription></DialogHeader>
+        <div className="space-y-3">
+          {!!visitCharge && (
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={visitFee} onChange={(e) => setVisitFee(e.target.checked)} /><span>Refund the {inr(visitCharge)} visit charge<span className="block text-xs text-muted-foreground">Also cancels the Pro&apos;s earning for the visit.</span></span></label>
+          )}
+          {!visitFee && <div className="space-y-1.5"><Label htmlFor="or-amount">Amount (₹)</Label><Input id="or-amount" type="number" min="1" max={max} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>}
+          <div className="space-y-1.5"><Label htmlFor="or-reason">Reason (the customer sees this)</Label><Textarea id="or-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="destructive" loading={pending} disabled={!(n >= 1) || n > max || reason.trim().length < 3}
+            onClick={() => run(() => refundOnlinePayment({ transactionId, amount: visitFee ? undefined : amount, reason, visitFee }), { onSuccess: () => { setOpen(false); setReason(""); } })}>Refund {n >= 1 ? inr(n) : ""}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

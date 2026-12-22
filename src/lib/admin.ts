@@ -126,6 +126,7 @@ export type ProAdmin = {
   status: ProStatus; status_note: string | null; submitted_at: string | null;
   rating_avg: number | null; rating_count: number; jobs_completed: number; releases_count: number;
   photoUrl: string | null; skills: string[]; jobs: AdminProJob[];
+  documents: { id: string; kind: string; state: "pending" | "verified" | "rejected"; review_note: string | null; created_at: string; mime_type: string }[];
 };
 
 export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
@@ -147,8 +148,11 @@ export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
       .order("created_at", { ascending: false })
       .limit(20),
   ) ?? [];
+  // RLS returns no rows unless the caller holds pros.approve.
+  const documents = must(await s.from("pro_documents").select("id, kind, state, review_note, created_at, mime_type").eq("pro_id", id).order("created_at", { ascending: false })) ?? [];
   return {
     ...p,
+    documents: documents as ProAdmin["documents"],
     radius_km: Number(p.radius_km),
     photoUrl,
     skills: (p.pro_skills ?? []).map((x: { service_categories: { name: string } | { name: string }[] | null }) => one(x.service_categories)?.name ?? "").filter(Boolean) as string[],

@@ -1,24 +1,25 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CheckCircle2 } from "lucide-react";
+import { Check } from "lucide-react";
 import { requireUser } from "@/lib/auth/context";
 import { getCatalogue } from "@/lib/catalogue";
-import { getMyPro, proSettings } from "@/lib/pro";
+import { getMyPro, listMyDocuments, proSettings } from "@/lib/pro";
+import { DocumentUpload, SubmitApplication } from "@/components/pro/documents";
 import { ProProfileForm } from "@/components/pro/profile-form";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Join as a Pro" };
 
-function Steps() {
-  const items = ["Your work", "Payout details", "You're live"];
+function Steps({ current }: { current: number }) {
+  const items = ["Your work", "Photo ID", "Review"];
   return (
     <ol className="mb-6 flex items-center gap-2 text-sm" aria-label="Progress">
       {items.map((t, i) => (
-        <li key={t} className="flex flex-1 items-center gap-2">
-          <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-            i === 0 ? "bg-brand-deep text-white" : "bg-muted text-muted-foreground")}>
-            {i === 0 ? "1" : i + 1}
+        <li key={t} className="flex flex-1 items-center gap-2" aria-current={i === current ? "step" : undefined}>
+          <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold", i <= current ? "bg-brand-deep text-white" : "bg-muted text-muted-foreground")}>
+            {i < current ? <Check className="h-3.5 w-3.5" aria-hidden /> : i + 1}
           </span>
-          <span className={cn(i === 0 ? "font-medium" : "text-muted-foreground")}>{t}</span>
+          <span className={cn(i === current ? "font-medium" : "text-muted-foreground")}>{t}</span>
           {i < items.length - 1 && <span className="h-px flex-1 bg-border" aria-hidden />}
         </li>
       ))}
@@ -30,32 +31,51 @@ export default async function JoinPage({ searchParams }: { searchParams: { edit?
   const ctx = await requireUser();
   if (ctx.isStaff) redirect("/admin");
   const [pro, cats, settings] = await Promise.all([getMyPro(), getCatalogue(), proSettings()]);
+  if (pro && ["suspended", "deactivated"].includes(pro.status)) redirect("/pro");
+  const editing = searchParams.edit === "1";
+  if (pro?.status === "approved" && !editing) redirect("/pro");
 
-  const editing = !pro || searchParams.edit === "1" || pro.status !== "approved";
-  if (pro && pro.status === "approved" && !editing) redirect("/pro");
+  // Second step: documents, then submit for review.
+  if (pro && !editing) {
+    const documents = await listMyDocuments(pro.id);
+    const hasId = documents.some((d) => d.kind === "id_proof" && d.state !== "rejected");
+    const waiting = pro.status === "pending";
+    return (
+      <div className="mx-auto max-w-2xl space-y-8">
+        <div>
+          <Steps current={waiting && hasId ? 2 : 1} />
+          <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">{waiting && hasId ? "We're checking your details" : "Verify who you are"}</h1>
+          <p className="mt-2 text-muted-foreground">
+            {waiting && hasId ? "You'll get an alert when you're verified. You can take jobs after that." : "Customers let you into their homes, so our team checks a photo ID before your first job. Aadhaar, PAN, driving licence, voter ID or passport all work."}
+          </p>
+          {pro.statusNote && <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{pro.statusNote}</p>}
+        </div>
+        <DocumentUpload userId={ctx.userId} documents={documents} />
+        {(pro.status === "draft" || pro.status === "rejected") && <SubmitApplication ready={hasId} label={pro.status === "rejected" ? "Submit again" : "Submit for review"} />}
+        <p className="text-center text-sm"><Link className="text-muted-foreground underline underline-offset-4" href="/pro/join?edit=1">Edit my details</Link></p>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Steps />
+      {pro?.status !== "approved" && <Steps current={0} />}
       <div className="animate-rise">
         <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">
           {pro ? "Edit your Pro profile" : "Pick up repair jobs near you"}
         </h1>
         <p className="mt-2 text-muted-foreground">
-          {pro
-            ? "Changes apply to new jobs straight away."
-            : "Tell us what you do, where you work and how we should pay you. No ID upload or review — you're live as soon as you save."}
-        </p>
-        <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-brand-deep">
-          <CheckCircle2 className="h-4 w-4" aria-hidden /> Basic info + UPI ID only. Takes about two minutes.
+          {pro?.status === "approved"
+            ? "Changing your name or adding a new skill sends your profile for a fresh check, and you go off duty until it's done. Other changes apply straight away."
+            : "Tell us what you do, where you work and how we should pay you. Next, you'll add a photo ID for our team to check."}
         </p>
       </div>
       <div className="mt-8">
         <ProProfileForm
           skills={cats.map((c) => ({ id: c.id, name: c.name, icon: c.icon }))}
           maxRadiusKm={settings.maxRadiusKm}
-          submitLabel={pro ? "Save changes" : "Start taking jobs"}
-          next={pro ? "/pro/profile" : "/pro"}
+          submitLabel={pro ? "Save changes" : "Save and continue"}
+          next={pro?.status === "approved" ? "/pro/profile" : "/pro/join"}
           initial={{
             fullName: pro?.fullName ?? ctx.profile?.full_name ?? "",
             phone: pro?.phone ?? ctx.phone ?? "",

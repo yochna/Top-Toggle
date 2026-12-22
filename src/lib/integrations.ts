@@ -1,4 +1,9 @@
 import "server-only";
+import { aiConfigured } from "@/lib/whatsapp/assistant";
+import { whatsappConfig } from "@/lib/whatsapp/service";
+import { paymentsConfig } from "@/lib/payments/service";
+
+const pay = paymentsConfig();
 
 /** What is and isn't wired up. Derived from server env; never exposes values. */
 export const INTEGRATIONS: { name: string; configured: boolean; note: string }[] = [
@@ -28,9 +33,9 @@ export const INTEGRATIONS: { name: string; configured: boolean; note: string }[]
     note: "Set up an SMS provider in Supabase Authentication. Status can't be detected from here; email sign-in works without it.",
   },
   {
-    name: "Online payments",
-    configured: false,
-    note: "Pending. Pros and staff record cash/UPI payments with numbered receipts. No online payment is taken or simulated.",
+    name: pay?.mode === "test" ? "Online payments (Razorpay, TEST mode)" : "Online payments (Razorpay)",
+    configured: Boolean(pay?.webhookSecret),
+    note: "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET. Without them only cash and UPI payments are recorded. Test keys are ignored on the production site.",
   },
   {
     name: "WhatsApp support chat (click-to-chat)",
@@ -38,8 +43,13 @@ export const INTEGRATIONS: { name: string; configured: boolean; note: string }[]
     note: "NEXT_PUBLIC_DISPATCH_WHATSAPP opens a free wa.me chat with the dedicated business number. No number is shown until configured.",
   },
   {
-    name: "Automated WhatsApp job updates",
-    configured: false,
-    note: "Pending. Needs the official WhatsApp Business Platform; in-app notifications always work.",
+    name: "WhatsApp assistant (Business Platform)",
+    configured: whatsappConfig() !== null,
+    note: "WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_API_VERSION. Answers customers who message first; it never starts a chat.",
+  },
+  {
+    name: "WhatsApp assistant: AI replies",
+    configured: aiConfigured(),
+    note: "ANTHROPIC_API_KEY and WHATSAPP_AI_MODEL. Without them the assistant answers with a fixed menu and hands over to staff.",
   },
 ];

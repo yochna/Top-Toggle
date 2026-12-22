@@ -1,9 +1,13 @@
 import Link from "next/link";
-import { Siren } from "lucide-react";
+import { ChevronRight, Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/icons";
 import { HeroDemo } from "@/components/marketing/hero-demo";
 import { EstimateDemo } from "@/components/marketing/estimate-demo";
+import { bookHref } from "@/lib/book-link";
+import { inr } from "@/lib/bookings";
+import { paymentsConfig } from "@/lib/payments/service";
+import { publicVisitCharge } from "@/lib/visit-fee";
 import { PincodeCheck } from "@/components/marketing/pincode-check";
 import { getCatalogue, getServedAreas, type CatalogueCategory, type ServedArea } from "@/lib/catalogue";
 
@@ -15,14 +19,14 @@ export const revalidate = 300;
  * Every promise on this page is enforced in the database. If you change one,
  * change the rule it points to (see docs/PROGRESS.md › "Landing page claims").
  */
-const PROMISES = [
+const promises = (visit: string, online: boolean) => [
   {
     claim: "A nearby Pro accepts your request.",
     how: "Pros nearby who do this kind of work see your request. The first to take it gets the job, and you see who's coming.",
   },
   {
     claim: "You see the visit charge before you book.",
-    how: "Where a service has a set price, it's shown while you book and saved with the job. Later price-list changes don't affect it.",
+    how: `${visit} is shown before you confirm, and added only when the Pro reaches you. Cancel before that and you owe nothing. If nobody turned up, say so in the app and the charge goes on hold.`,
   },
   {
     claim: "Nothing extra without your yes.",
@@ -34,7 +38,7 @@ const PROMISES = [
   },
   {
     claim: "Pay after the work, the way you already do.",
-    how: "Pay the Pro in cash or by UPI. They record it and you get a receipt in the app. We don't take online payments yet.",
+    how: online ? "Pay online from the job page, or pay the Pro in cash or by UPI. Either way you get a receipt in the app." : "Pay the Pro in cash or by UPI. They record it and you get a receipt in the app. We don't take online payments yet.",
   },
   {
     claim: "If it isn't right, tell us.",
@@ -44,24 +48,28 @@ const PROMISES = [
 
 const PRO_STEPS = [
   { title: "Tell us what you do", body: "Your skills, your base location and how far you'll travel." },
-  { title: "Add your UPI ID", body: "That's all we need to pay you. No photo ID, no waiting for a review." },
-  { title: "Go on duty", body: "Open jobs near you appear in your pool, with the area, time slot and distance." },
+  { title: "Send your photo ID", body: "Only our verification team can open it. They check it before you can take jobs." },
+  { title: "Go on duty", body: "Once you're verified, open jobs near you appear in your pool, with the area, time slot and distance." },
   { title: "Claim the ones you want", body: "First to claim gets the job. Plans changed? Release it back with a reason." },
 ];
 
 /* Answers describe what the app actually does; keep them in step with it. */
-const FAQ = [
+const faq = (visit: string, online: boolean) => [
   {
     q: "Who comes to my home?",
-    a: "An independent Pro who works in your area. They sign up with basic details and a way to be paid, then go live straight away. Once a Pro takes your job you see their name, photo and rating, and their phone number while the job is active.",
+    a: "An independent Pro who works in your area. Our team checks their photo ID before they can take any job. Once a Pro takes your job you see their name, photo and rating, and their phone number while the job is active.",
   },
   {
     q: "How is the price decided?",
-    a: "Common jobs have a fixed price, listed above and shown again while you book. Everything else starts with a visit charge: the Pro checks the problem and sends an itemised estimate. Parts or extra work are added only if you approve the estimate in the app.",
+    a: `Common jobs have a fixed price, listed above and shown again while you book. Anything else is quoted: the Pro checks the problem and sends an itemised estimate. Parts or extra work are added only if you approve it in the app. ${visit} is added once the Pro reaches you.`,
   },
   {
     q: "When and how do I pay?",
-    a: "After the work. Pay the Pro in cash or by UPI; they record the payment and a receipt appears on your job. There is no booking fee, and we don't take online payments yet.",
+    a: `After the work. ${online ? "Pay online from the job page, or pay the Pro in cash or by UPI." : "Pay the Pro in cash or by UPI; they record the payment. We don't take online payments yet."} A receipt appears on your job. You pay nothing to book.`,
+  },
+  {
+    q: "What if my problem isn't on the list?",
+    a: "Choose Something else, describe it in your own words and add a photo if it helps. Pros see your description, and you get an estimate to approve before any work is charged.",
   },
   {
     q: "What if the problem comes back?",
@@ -97,7 +105,9 @@ function areasLine(areas: ServedArea[]): string | null {
 }
 
 export default async function LandingPage() {
-  const [catalogue, areas] = await Promise.all([safe(getCatalogue), safe(getServedAreas)]);
+  const [catalogue, areas, charge] = await Promise.all([safe(getCatalogue), safe(getServedAreas), safe(publicVisitCharge)]);
+  const visit = charge ? `A ${inr(charge)} visit charge` : "The visit charge";
+  const online = paymentsConfig()?.mode === "live";
   const trades = catalogue ? tradesLine(catalogue) : null;
   const served = areas ? areasLine(areas) : null;
 
@@ -132,8 +142,8 @@ export default async function LandingPage() {
           <div className="max-w-2xl">
             <h2 className="font-display text-3xl font-bold leading-tight tracking-[-0.02em] sm:text-4xl">Rate card</h2>
             <p className="mt-3 text-brand-muted">
-              The price you see here is the price saved with your job. Parts or extra work are added only through an
-              estimate you approve.
+              Choose a job to book it. The price here is saved with your job, and parts or extra work are added only
+              through an estimate you approve. {visit} applies once the Pro reaches you.
             </p>
           </div>
           {catalogue === null ? (
@@ -159,9 +169,12 @@ export default async function LandingPage() {
                     {c.subs.map((sub) => {
                       const price = sub.price ?? c.price;
                       return (
-                        <li key={sub.id} className="flex items-baseline justify-between gap-4 py-3">
-                          <span className={sub.isOther ? "text-brand-muted" : undefined}>{sub.name}</span>
-                          <span className="shrink-0 font-medium tabular-nums text-brand-deep">{price ?? "Quote after visit"}</span>
+                        <li key={sub.id}>
+                          <Link href={bookHref(c.id, sub.id)} className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-brand-mint/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                            <span className="flex-1">{sub.name}</span>
+                            <span className="shrink-0 font-medium tabular-nums text-brand-deep">{price ?? "Quote after visit"}</span>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-brand-muted transition-transform group-hover:translate-x-0.5" aria-hidden />
+                          </Link>
                         </li>
                       );
                     })}
@@ -182,7 +195,7 @@ export default async function LandingPage() {
           What we promise, and how the app keeps it
         </h2>
         <dl className="mt-12 divide-y divide-brand-charcoal/10 border-y border-brand-charcoal/10">
-          {PROMISES.map((p) => (
+          {promises(visit, online).map((p) => (
             <div key={p.claim} className="grid gap-2 py-6 md:grid-cols-[1.1fr_1fr] md:gap-12 md:py-7">
               <dt className="font-display text-xl font-semibold leading-snug tracking-[-0.01em] sm:text-2xl">{p.claim}</dt>
               <dd className="max-w-[52ch] text-brand-muted md:pt-1">{p.how}</dd>
@@ -207,7 +220,7 @@ export default async function LandingPage() {
               {[
                 "Extra parts or work wait for your approval, as shown here.",
                 "Your address stays private until a Pro accepts.",
-                "Pay the Pro in cash or UPI when the work is done. Receipt in the app.",
+                "Pay when the work is done. Receipt in the app.",
               ].map((line) => (
                 <li key={line} className="flex items-start gap-3 rounded-xl border bg-brand-bg px-4 py-3 text-[15px]">
                   <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-deep text-white" aria-hidden>
@@ -256,7 +269,7 @@ export default async function LandingPage() {
         <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-[1fr_1.6fr] md:py-24">
           <h2 className="font-display text-3xl font-bold leading-tight tracking-[-0.02em] sm:text-4xl">Questions people ask</h2>
           <div className="divide-y divide-brand-charcoal/10 border-y border-brand-charcoal/10">
-            {FAQ.map((f) => (
+            {faq(visit, online).map((f) => (
               <details key={f.q} className="group py-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-6 font-display text-lg font-semibold [&::-webkit-details-marker]:hidden">
                   {f.q}

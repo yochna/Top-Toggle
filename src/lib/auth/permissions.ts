@@ -1,4 +1,4 @@
-/** Mirrors public.permissions (migration 20261228000200_mk_security). */
+/** Mirrors public.permissions (20261228000200_mk_security and the 20261231 migrations). */
 export const PERMISSIONS = [
   "bookings.view_all",
   "bookings.manage",
@@ -13,6 +13,8 @@ export const PERMISSIONS = [
   "payments.view",
   "payments.record",
   "payments.refund",
+  "visit_fees.manage",
+  "support.chat",
   "complaints.view",
   "complaints.manage",
   "reports.view",

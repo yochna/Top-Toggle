@@ -14,7 +14,11 @@ import { LiveTracker } from "@/components/booking/live-tracker";
 import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { ProCardView } from "@/components/booking/pro-card";
 import type { SlotRow } from "@/lib/actions/bookings";
-import { getEstimates, getLedger, getReview } from "@/lib/billing";
+import { getArrivalCode, getVisitFee } from "@/lib/visit-fee";
+import { dispatchWhatsAppNumber, waMeLink } from "@/lib/waLinks";
+import { paymentsConfig } from "@/lib/payments/service";
+import { CustomerVisitCharge } from "@/components/booking/visit-charge";
+import { getEstimates, getLedger, getOnlinePayments, getReview } from "@/lib/billing";
 import { EstimateDecision, EstimateView } from "@/components/billing/estimate";
 import { CustomerPayment } from "@/components/billing/payments";
 import { ReviewForm, Stars } from "@/components/billing/review";
@@ -22,21 +26,26 @@ import { ReviewForm, Stars } from "@/components/billing/review";
 export const metadata = { title: "Job" };
 
 export default async function CustomerJobPage({ params, searchParams }: { params: { id: string }; searchParams: { new?: string } }) {
-  await requireCustomer();
+  const ctx = await requireCustomer();
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const b = await getBookingDetail(params.id);
-  if (!b) notFound();
+  // A Pro can also read jobs they hold; this page is the customer's own view.
+  if (!b || b.customerId !== ctx.userId) notFound();
+  const help = waMeLink(dispatchWhatsAppNumber(), `Hi Tap & Toggle, I need help with job ${b.reference}.`);
   const supabase = createClient();
   const active = !["closed", "cancelled"].includes(b.status);
   const canChange = ["open", "assigned"].includes(b.status);
   const live = LIVE_STATUSES.includes(b.status);
-  const [history, pro, slots, estimates, ledger, review, { data: complaint }] = await Promise.all([
+  const [history, pro, slots, estimates, ledger, review, fee, code, online, { data: complaint }] = await Promise.all([
     getHistory(b.id),
     b.proId ? getProCard(b.id) : Promise.resolve(null),
     canChange && b.priority !== "emergency" ? supabase.rpc("booking_slots", { p_from: todayIn(), p_days: 14 }) : Promise.resolve({ data: [] }),
     getEstimates(b.id),
     getLedger(b.id),
     b.status === "closed" ? getReview(b.id) : Promise.resolve(null),
+    getVisitFee(b.id),
+    getArrivalCode(b.id),
+    ["work_completed", "closed", "cancelled"].includes(b.status) ? getOnlinePayments(b.id) : Promise.resolve(null),
     supabase.from("complaints").select("id, reference, status").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const pendingEstimate = estimates.find((e) => e.status === "pending");
@@ -47,7 +56,7 @@ export default async function CustomerJobPage({ params, searchParams }: { params
     <div className="space-y-6 pb-6">
       {active && <AutoRefresh seconds={b.status === "open" ? 20 : 30} />}
       <Link href="/app/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="h-4 w-4" />My jobs</Link>
-      {searchParams.new && (
+      {searchParams.new && b.status === "open" && (
         <div className="animate-rise rounded-2xl bg-brand-deep px-4 py-3.5 text-sm text-white" role="status">
           Job <span className="font-semibold">{b.reference}</span> is posted. You&apos;ll get a notification when a Pro takes it.
         </div>
@@ -82,6 +91,7 @@ export default async function CustomerJobPage({ params, searchParams }: { params
 
       {pro && <ProCardView pro={pro} live={live} />}
       {b.status === "on_the_way" && <LiveTracker bookingId={b.id} home={home} />}
+      {fee && <CustomerVisitCharge bookingId={b.id} fee={fee} code={code} cancelled={b.status === "cancelled"} />}
       {b.status === "work_completed" && <CompletionPrompt bookingId={b.id} />}
 
       {pendingEstimate && b.status === "awaiting_approval" && (
@@ -131,7 +141,9 @@ export default async function CustomerJobPage({ params, searchParams }: { params
         </section>
       )}
 
-      {ledger && <CustomerPayment ledger={ledger} />}
+      {ledger && !(b.status === "cancelled" && ledger.payable === 0 && !ledger.transactions.length) && (
+        <CustomerPayment bookingId={b.id} ledger={ledger} online={online} gateway={["work_completed", "closed", "cancelled"].includes(b.status) ? paymentsConfig()?.mode ?? null : null} />
+      )}
 
       {canChange && (
         <div className="flex flex-wrap gap-2">
@@ -147,6 +159,7 @@ export default async function CustomerJobPage({ params, searchParams }: { params
           <Link href={`/app/complaints/new?job=${b.id}`} className="inline-block text-sm text-muted-foreground underline underline-offset-4">Not happy with the work? Raise a complaint</Link>
         )
       )}
+      {help && <a href={help} target="_blank" rel="noopener noreferrer" className="block text-sm text-muted-foreground underline underline-offset-4">Need help? Chat on WhatsApp</a>}
 
       <section>
         <h2 className="mb-3 font-display font-bold">Updates</h2>

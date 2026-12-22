@@ -23,6 +23,8 @@ export default function PrivacyPage() {
             <li>Name, mobile number and/or email, and the addresses you save — to identify you and send your job to Pros in that area.</li>
             <li>For Pros: skills, base location, travel radius and the ID documents you upload for verification.</li>
             <li>Service requests, photos you upload, appointment times, estimates, payments and ratings.</li>
+            <li>Your phone's location at the moment a Pro taps &ldquo;I&apos;ve arrived&rdquo; (Pros only), kept as proof of the visit.</li>
+            <li>If you message us on WhatsApp: your number and the messages, deleted after 90 days.</li>
             <li>Sign-in and security logs.</li>
           </ul>
           <p className="mt-2">Location: if you pin your address on the map or use your phone&apos;s location, we store that point with the address. A Pro&apos;s live location is shared only while they are on the way to a job, and deleted when they arrive or the job ends. We do not sell data or show ads.</p>
@@ -30,6 +32,10 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-lg font-semibold">Who can see it</h2>
           <p className="mt-1">Pros browsing open jobs see the service, description, area, pincode and distance — not your name, street address or phone. Those are shown only to the Pro who takes your job, while the job is active. Our operations and support staff see what they need for their role. Customers see a Pro&apos;s name, photo, rating and, during an active job, their phone number.</p>
+        </section>
+        <section>
+          <h2 className="text-lg font-semibold">Services we use</h2>
+          <p className="mt-1">If you pay online, Razorpay handles the payment; we never see your card number, UPI PIN or bank login. WhatsApp messages travel through Meta. Our WhatsApp assistant is automated and may use an AI provider (Anthropic) to understand your message and write a reply. It gets the text of the chat and the booking details you ask about, not your address or phone number unless you type them. Send HUMAN for a person, or STOP to end the chat.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Photos</h2>

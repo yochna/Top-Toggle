@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ChevronRight, Inbox, Star } from "lucide-react";
+import { ChevronRight, Inbox, IndianRupee, Star } from "lucide-react";
 import { requirePro } from "@/lib/auth/context";
-import { getMyPro, listOpenJobs, listProJobs } from "@/lib/pro";
+import { inr } from "@/lib/bookings";
+import { getMyPro, getVisitEarnings, listOpenJobs, listProJobs } from "@/lib/pro";
 import { JobCard } from "@/components/booking/job-card";
 import { DutyToggle } from "@/components/pro/job-actions";
 import { EmptyState } from "@/components/ui/misc";
@@ -10,23 +11,31 @@ import { ProStatusCard } from "./status-card";
 export const metadata = { title: "Home" };
 
 export default async function ProHome() {
-  const ctx = await requirePro();
+  await requirePro();
   const pro = await getMyPro();
   if (!pro) return null;
   const first = pro.fullName.split(" ")[0];
 
   if (pro.status !== "approved") {
+    const current = await listProJobs({ active: true, limit: 10 });
     return (
       <div className="space-y-6">
         <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">Hi {first}</h1>
         <ProStatusCard status={pro.status} note={pro.statusNote} />
+        {current.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-lg font-bold">Jobs to finish</h2>
+            <div className="space-y-2">{current.map((j) => <JobCard key={j.id} href={`/pro/jobs/${j.id}`} job={j} pro />)}</div>
+          </section>
+        )}
       </div>
     );
   }
 
-  const [active, pool] = await Promise.all([
-    listProJobs(ctx.pro.id, { active: true, limit: 10 }),
+  const [active, pool, visits] = await Promise.all([
+    listProJobs({ active: true, limit: 10 }),
     pro.availability === "available" ? listOpenJobs() : Promise.resolve([]),
+    getVisitEarnings(1),
   ]);
 
   return (
@@ -56,6 +65,12 @@ export default async function ProHome() {
           <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
         </Link>
       )}
+
+      <Link href="/pro/earnings" className="flex items-center gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-primary/40">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-mint text-brand-deep"><IndianRupee className="h-5 w-5" aria-hidden /></span>
+        <span className="flex-1"><span className="block font-medium">Visit earnings {inr(visits.confirmed)}</span><span className="block text-sm text-muted-foreground">{visits.on_hold > 0 ? `${inr(visits.on_hold)} waiting for confirmation` : "From confirmed visits"}</span></span>
+        <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+      </Link>
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">Your jobs</h2>

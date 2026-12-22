@@ -28,9 +28,8 @@ function Complete() {
       return;
     }
     const supabase = createClient();
-    supabase.auth.setSession({ access_token, refresh_token }).then(async ({ error }) => {
+    supabase.auth.setSession({ access_token, refresh_token }).then(({ error }) => {
       if (error) return setFailed(true);
-      await supabase.rpc("claim_my_memberships");
       router.replace(next);
       router.refresh();
     });

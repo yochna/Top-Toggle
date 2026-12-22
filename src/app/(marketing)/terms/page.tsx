@@ -18,7 +18,8 @@ export default function TermsPage() {
         </section>
         <section>
           <h2 className="text-lg font-semibold">Estimates and payments</h2>
-          <p className="mt-1">Chargeable extra work needs your approval in the app. You pay the Pro directly in cash or by UPI after the work; the payment is recorded in the app and a receipt is issued. Online payment is not offered yet.</p>
+          <p className="mt-1">Chargeable extra work needs your approval in the app. You pay after the work: to the Pro in cash or by UPI, or online where the job page offers it. Payments are recorded in the app and a receipt is issued.</p>
+          <p className="mt-2">A visit charge, shown before you confirm a booking, applies once the Pro reaches your address. You don&apos;t owe it if you cancel before then. If you report that nobody came, the charge is on hold while our team checks.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Emergencies</h2>

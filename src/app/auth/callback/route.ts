@@ -32,8 +32,5 @@ export async function GET(request: NextRequest) {
   if (!ok) {
     return NextResponse.redirect(new URL("/login?error=link", url.origin));
   }
-  // Roster linking runs in a DB trigger on verification; claim once more in
-  // case the roster row was added between sign-up and confirmation.
-  await supabase.rpc("claim_my_memberships");
   return NextResponse.redirect(new URL(next, url.origin));
 }

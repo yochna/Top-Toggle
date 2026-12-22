@@ -93,11 +93,13 @@ export async function createBooking(input: unknown): Promise<ActionResult<{ id: 
     p_priority: v.priority,
     p_date: v.priority === "emergency" ? null : v.date,
     p_slot: v.priority === "emergency" ? null : v.slot,
+    p_idempotency_key: v.idempotencyKey,
+    p_accepted_visit_fee: v.acceptedVisitFee,
   });
   if (error) return fromDbError(error, "Could not post the job.");
-  const r = data as { id: string; reference: string; pros_notified: number };
+  const r = data as { id: string; reference: string; pros_notified?: number; repeat?: boolean };
   refresh();
-  return { ok: true, data: { id: r.id, reference: r.reference, prosNotified: r.pros_notified }, message: `Job ${r.reference} posted.` };
+  return { ok: true, data: { id: r.id, reference: r.reference, prosNotified: r.pros_notified ?? 0 }, message: r.repeat ? `Job ${r.reference} was already posted.` : `Job ${r.reference} posted.` };
 }
 
 const pathsSchema = z.array(z.string().max(300)).max(10);

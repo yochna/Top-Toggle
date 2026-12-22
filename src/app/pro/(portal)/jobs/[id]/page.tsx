@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Camera, ChevronLeft, FileText, Navigation, Phone } from "lucide-react";
 import { requirePro } from "@/lib/auth/context";
-import { addressLines, getBookingDetail, getHistory, type AddressSnapshot } from "@/lib/booking-detail";
-import { getJobContact } from "@/lib/pro";
+import { addressLines, getHistory, type AddressSnapshot } from "@/lib/booking-detail";
+import { getVisitFee } from "@/lib/visit-fee";
+import { ProVisitCharge } from "@/components/booking/visit-charge";
+import { getJobContact, getProJob } from "@/lib/pro";
 import { uuidSchema } from "@/lib/validation/common";
 import { fmtWindow, priceLine } from "@/lib/bookings";
 import { Icon } from "@/components/icons";
@@ -21,17 +23,19 @@ import { LocationSharer, ReleaseDialog, StepButtons } from "@/components/pro/job
 export const metadata = { title: "Job" };
 
 export default async function ProJobPage({ params }: { params: { id: string } }) {
-  const ctx = await requirePro({ approved: true });
+  // Not limited to verified Pros: one sent back for a check must still finish the jobs they hold.
+  await requirePro();
   if (!uuidSchema.safeParse(params.id).success) notFound();
-  const b = await getBookingDetail(params.id);
-  if (!b || b.proId !== ctx.pro.id) notFound();
+  const b = await getProJob(params.id);
+  if (!b) notFound();
   const active = !["closed", "cancelled"].includes(b.status);
-  const [history, contact, estimates, ledger, review] = await Promise.all([
+  const [history, contact, estimates, ledger, review, fee] = await Promise.all([
     getHistory(b.id),
     getJobContact(b.id),
     getEstimates(b.id),
     getLedger(b.id),
     b.status === "closed" ? getReview(b.id) : Promise.resolve(null),
+    getVisitFee(b.id),
   ]);
   const pending = estimates.find((e) => e.status === "pending");
   const shownEstimates = estimates.filter((e) => e.status !== "superseded");
@@ -47,11 +51,11 @@ export default async function ProJobPage({ params }: { params: { id: string } })
       <Link href="/pro/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="h-4 w-4" />My jobs</Link>
 
       <header className="flex items-start gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-mint text-brand-deep"><Icon name={b.category.icon} className="h-6 w-6" /></span>
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-mint text-brand-deep"><Icon name={b.category_icon ?? "wrench"} className="h-6 w-6" /></span>
         <div className="min-w-0">
-          <h1 className="font-display text-xl font-bold leading-tight">{b.subcategory ?? b.category.name}</h1>
+          <h1 className="font-display text-xl font-bold leading-tight">{b.issue ?? b.category}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-            <span>{b.category.name} · {b.reference}</span>
+            <span>{b.category} · {b.reference}</span>
             <StatusBadge status={b.status} pro />
             <PriorityBadge priority={b.priority} />
           </div>
@@ -74,6 +78,8 @@ export default async function ProJobPage({ params }: { params: { id: string } })
         </section>
       )}
 
+      {fee && <ProVisitCharge bookingId={b.id} fee={fee} />}
+
       {b.status === "on_the_way" && <LocationSharer bookingId={b.id} />}
 
       {active && (
@@ -95,12 +101,12 @@ export default async function ProJobPage({ params }: { params: { id: string } })
       {b.status === "closed" && review && (
         <div className="flex items-center gap-2 rounded-2xl border bg-card px-4 py-3 text-sm"><span>Customer rating</span><Stars rating={review.rating} />{review.comment && <span className="truncate text-muted-foreground">&ldquo;{review.comment}&rdquo;</span>}</div>
       )}
-      {b.status === "cancelled" && b.cancelReason && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">Cancelled: {b.cancelReason}</p>}
+      {b.status === "cancelled" && b.cancel_reason && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">Cancelled: {b.cancel_reason}</p>}
 
       <dl className="divide-y rounded-2xl border bg-card text-sm">
-        <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">When</dt><dd>{b.priority === "emergency" ? "As soon as possible" : fmtWindow(b.preferredStart, b.preferredEnd)}</dd></div>
-        {!contact && <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Area</dt><dd>{[b.address.area, b.address.city].filter(Boolean).join(", ")}</dd></div>}
-        <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Price</dt><dd>{priceLine({ pricing_type: b.pricingType, base_amount: b.baseAmount })}</dd></div>
+        <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">When</dt><dd>{b.priority === "emergency" ? "As soon as possible" : fmtWindow(b.preferred_start, b.preferred_end)}</dd></div>
+        {!contact && <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Area</dt><dd>{[b.area, b.city].filter(Boolean).join(", ")}</dd></div>}
+        <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Price</dt><dd>{priceLine(b)}</dd></div>
         <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Problem</dt><dd className="whitespace-pre-wrap break-words">{b.description}</dd></div>
       </dl>
 
@@ -111,8 +117,8 @@ export default async function ProJobPage({ params }: { params: { id: string } })
         </section>
       )}
 
-      {["work_completed", "closed"].includes(b.status) && (
-        <PaymentPanel bookingId={b.id} ledger={ledger} canRecord={b.status === "work_completed" || b.status === "closed"} canRefund={false} closed={b.status === "closed"} pro />
+      {(["work_completed", "closed"].includes(b.status) || (b.status === "cancelled" && !!ledger && ledger.payable > 0)) && (
+        <PaymentPanel bookingId={b.id} ledger={ledger} canRecord canRefund={false} closed={b.status === "closed"} pro />
       )}
 
       <section>

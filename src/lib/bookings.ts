@@ -114,11 +114,11 @@ export function priceLine(p: PriceSnapshot) {
     case "fixed":
       return amt;
     case "inspection":
-      return `Visit ${amt}`;
+      return `Inspection ${amt}`;
     case "labour":
       return `Labour from ${amt}`;
     default:
-      return Number(p.base_amount) > 0 ? `Quote after visit · visit ${amt}` : "Quote after visit";
+      return Number(p.base_amount) > 0 ? `Quote after visit · inspection ${amt}` : "Quote after visit";
   }
 }
 

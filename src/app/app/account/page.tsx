@@ -4,6 +4,10 @@ import { requireCustomer } from "@/lib/auth/context";
 import { emailEnabled } from "@/lib/notifications";
 import { getPublicSettings } from "@/lib/customer";
 import { EmailPreference } from "@/components/notifications/email-preference";
+import { WhatsAppLink } from "@/components/account/whatsapp-link";
+import { createClient } from "@/lib/supabase/server";
+import { dispatchWhatsAppNumber, toWhatsAppNumber } from "@/lib/waLinks";
+import { whatsappConfig } from "@/lib/whatsapp/service";
 import { NameForm } from "@/components/account/name-form";
 
 export const metadata = { title: "Account" };
@@ -11,6 +15,8 @@ export const metadata = { title: "Account" };
 export default async function AccountPage() {
   const ctx = await requireCustomer();
   const [emailOn, settings] = await Promise.all([emailEnabled(ctx.userId), getPublicSettings()]);
+  const waNumber = whatsappConfig() ? toWhatsAppNumber(dispatchWhatsAppNumber()) : "";
+  const { data: wa } = waNumber ? await createClient().rpc("my_whatsapp_link") : { data: null };
   const links = [
     { href: "/app/addresses", label: "Saved addresses", icon: MapPin },
     { href: "/app/complaints", label: "My complaints", icon: MessageSquareWarning },
@@ -35,6 +41,7 @@ export default async function AccountPage() {
           </li>
         ))}
       </ul>
+      {waNumber && <WhatsAppLink linkedTo={(wa as { linked_to: string | null } | null)?.linked_to ?? null} number={waNumber} />}
       <EmailPreference enabled={emailOn} hasEmail={!!ctx.email} />
       {(settings.supportPhone || settings.supportEmail) && (
         <p className="text-sm text-muted-foreground">
