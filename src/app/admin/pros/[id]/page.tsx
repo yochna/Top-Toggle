@@ -4,10 +4,11 @@ import { ChevronLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth/context";
 import { getProForAdmin } from "@/lib/admin";
 import { uuidSchema } from "@/lib/validation/common";
-import { fmtDateTime } from "@/lib/bookings";
+import { fmtDateTime, inr } from "@/lib/bookings";
 import { Badge } from "@/components/ui/badge";
 import { JobCard } from "@/components/booking/job-card";
 import { ProDecision, ProDocuments, VerifyProCard } from "@/components/admin/pros";
+import { getPlatformDues } from "@/lib/dues";
 import { PRO_STATUS } from "@/lib/pro-status";
 
 export const metadata = { title: "Pro" };
@@ -17,6 +18,7 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const p = await getProForAdmin(params.id);
   if (!p) notFound();
+  const due = ctx.can("visit_fees.manage") ? (await getPlatformDues(p.id))[0] : undefined;
   const canManage = ctx.can("pros.approve");
   const status = p.status as keyof typeof PRO_STATUS;
 
@@ -40,6 +42,16 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
         {canManage && <ProDecision proId={p.id} status={p.status} />}
       </header>
 
+      {p.sameDetails.length > 0 && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <h2 className="font-semibold">Same details as another Pro</h2>
+          <p className="mt-1">This could be someone who left with money unpaid and signed up again. Compare the photo IDs before you verify them.</p>
+          <ul className="mt-2 space-y-1">
+            {p.sameDetails.map((t) => <li key={t.id}><Link href={`/admin/pros/${t.id}`} className="font-medium underline underline-offset-4">{t.full_name}</Link> · {PRO_STATUS[t.status][0]} · same {[t.phone === p.phone && "phone", !!p.bank_upi_id && t.bank_upi_id?.toLowerCase() === p.bank_upi_id.toLowerCase() && "UPI ID"].filter(Boolean).join(" and ")}</li>)}
+          </ul>
+        </section>
+      )}
+
       {canManage && p.status === "pending" && <VerifyProCard proId={p.id} name={p.full_name} documents={p.documents} />}
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -59,8 +71,9 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
           <h2 className="mb-3 font-semibold">Payout details</h2>
           <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
             <dt className="text-muted-foreground">UPI ID</dt><dd>{p.bank_upi_id ?? "—"}</dd>
+            {due && <><dt className="text-muted-foreground">Owes you</dt><dd>{inr(due.owed)}{Number(due.checking) > 0 ? ` · ${inr(due.checking)} to check` : ""} · <Link href="/admin/dues" className="underline underline-offset-4">Dues</Link></dd></>}
           </dl>
-          <p className="mt-3 text-xs text-muted-foreground">Visible only to authorised staff. Used to pay Pros after completed jobs.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Customers see the UPI ID when they pay this Pro.</p>
         </section>
       </div>
 

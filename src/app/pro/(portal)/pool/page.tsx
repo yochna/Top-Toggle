@@ -1,7 +1,9 @@
 import { Camera, Clock, MapPin, Power, Siren, Sparkles } from "lucide-react";
 import { requirePro } from "@/lib/auth/context";
 import { listOpenJobs } from "@/lib/pro";
-import { fmtKm, fmtWindow, priceLine } from "@/lib/bookings";
+import { getMyDues } from "@/lib/dues";
+import { DuesCard } from "@/components/pro/dues-card";
+import { fmtKm, fmtWindow, inr, priceLine } from "@/lib/bookings";
 import { Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/misc";
@@ -31,7 +33,7 @@ export default async function PoolPage() {
       </div>
     );
   }
-  const jobs = await listOpenJobs();
+  const [jobs, dues] = await Promise.all([listOpenJobs(), getMyDues()]);
 
   return (
     <div className="space-y-4">
@@ -40,6 +42,7 @@ export default async function PoolPage() {
         <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">Open jobs</h1>
         <p className="text-sm text-muted-foreground">Jobs matching your skills and area. The first Pro to take one gets it. Refreshes every 30 seconds.</p>
       </div>
+      <DuesCard dues={dues} />
       {jobs.length === 0 ? (
         <EmptyState icon={<Sparkles />} title="No open jobs right now" description="You'll get an alert as soon as a customer near you posts one." />
       ) : (
@@ -72,7 +75,8 @@ export default async function PoolPage() {
                   {j.photos > 0 && <div className="flex items-center gap-1.5 text-muted-foreground"><Camera className="h-4 w-4" aria-hidden /><dd>{j.photos} photo{j.photos === 1 ? "" : "s"}</dd></div>}
                 </dl>
                 <p className="text-xs text-muted-foreground">The exact address and the customer&apos;s number are shown after you take the job.</p>
-                <ClaimButton bookingId={j.id} />
+                {/* Offers are free revisits, which stay open. */}
+                {dues.blocked && !j.is_offer ? <p className="rounded-xl bg-muted px-3 py-2.5 text-center text-sm text-muted-foreground">{dues.to_pay > 0 ? `Pay ${inr(dues.to_pay)} above to take this job` : "You can take this once your payment is checked"}</p> : <ClaimButton bookingId={j.id} />}
               </div>
             </li>
           ))}

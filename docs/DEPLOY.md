@@ -145,6 +145,15 @@ modify or drop v1 tables.
 - [ ] Check `/admin/audit` shows the account and setting changes made above.
 - [ ] Delete or suspend the test accounts.
 
+## Visit charge and dues from Pros
+
+Apply `20261231000700_mk_visit_payment_and_dues.sql` before deploying the code that uses it.
+
+- The customer pays the visit charge to the Pro at the door (UPI QR or cash). Work can't start until arrival is confirmed and the charge is recorded.
+- Save the business UPI ID in Admin → Settings to switch dues on. From then on, a Pro who collected a visit charge must pay the platform share before taking another job. Earlier visits aren't billed.
+- UPI payments to a personal or business UPI ID can't be confirmed automatically. Check each transaction number in Admin → Dues from Pros.
+- A Pro can hold several jobs at once ("Max active jobs per Pro"), so the most they can owe is the share times that number. Set it to 1 to limit it to one visit.
+
 ## 6. Online payments (Razorpay)
 
 Admin → Settings → Integrations lists what is still missing, gives the webhook

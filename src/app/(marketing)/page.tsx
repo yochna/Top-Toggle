@@ -37,8 +37,8 @@ const promises = (visit: string, online: boolean) => [
     how: "Pros browsing open jobs see the area, pincode and distance only. The street address and phone go to the one Pro who claims it.",
   },
   {
-    claim: "Pay after the work, the way you already do.",
-    how: online ? "Pay online from the job page, or pay the Pro in cash or by UPI. Either way you get a receipt in the app." : "Pay the Pro in cash or by UPI. They record it and you get a receipt in the app. We don't take online payments yet.",
+    claim: "Pay for the work once it's done.",
+    how: `You pay the visit charge when the Pro arrives, and the rest after the work, in cash or by UPI${online ? ", or online from the job page once the work is done" : ""}. Each payment gets a receipt in the app.`,
   },
   {
     claim: "If it isn't right, tell us.",
@@ -65,7 +65,7 @@ const faq = (visit: string, online: boolean) => [
   },
   {
     q: "When and how do I pay?",
-    a: `After the work. ${online ? "Pay online from the job page, or pay the Pro in cash or by UPI." : "Pay the Pro in cash or by UPI; they record the payment. We don't take online payments yet."} A receipt appears on your job. You pay nothing to book.`,
+    a: `You pay nothing to book. The visit charge is paid to the Pro when they arrive, before they start. You pay for the work once it's done. Pay in cash or by UPI, which goes straight to the Pro${online ? ", or pay for the work online from the job page" : ""}. A receipt appears on your job each time.`,
   },
   {
     q: "What if my problem isn't on the list?",

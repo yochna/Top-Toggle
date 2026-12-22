@@ -23,6 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         can("customers.view") && { href: "/admin/customers", label: "Customers", icon: "users" },
         can("complaints.view") && { href: "/admin/complaints", label: "Complaints", icon: "complaint" },
         can("payments.view") && { href: "/admin/payments", label: "Payments", icon: "receipt" },
+        can("visit_fees.manage") && { href: "/admin/dues", label: "Dues from Pros", icon: "wallet" },
         can("visit_fees.manage") && { href: "/admin/visit-charges", label: "Visit charges", icon: "badge-indian-rupee" },
         can("support.chat") && { href: "/admin/whatsapp", label: "WhatsApp", icon: "inbox" },
         can("reports.view") && { href: "/admin/reports", label: "Reports", icon: "bar-chart" },

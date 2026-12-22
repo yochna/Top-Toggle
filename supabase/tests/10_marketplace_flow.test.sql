@@ -197,6 +197,12 @@ SELECT public.t_assert((SELECT count(*) FROM public.pro_locations) = 0, 'other c
 SELECT set_config('request.jwt.claim.sub', :pro1, false);
 SELECT public.transition_booking(:'b1', 'arrived');
 SELECT public.t_assert((SELECT count(*) FROM public.pro_locations WHERE booking_id = :'b1') = 0, 'location deleted on arrival');
+SELECT public.t_expect(format('SELECT public.transition_booking(%L, ''in_progress'')', :'b1'), 'P0001', 'work before arrival is confirmed');
+SELECT set_config('request.jwt.claim.sub', :cus1, false);
+SELECT public.confirm_visit(:'b1');
+SELECT set_config('request.jwt.claim.sub', :pro1, false);
+SELECT public.t_expect(format('SELECT public.transition_booking(%L, ''in_progress'')', :'b1'), 'P0001', 'work before the visit charge is paid');
+SELECT public.record_payment(:'b1', 50, 'cash');
 SELECT public.transition_booking(:'b1', 'in_progress');
 SELECT public.transition_booking(:'b1', 'work_completed');
 SELECT set_config('request.jwt.claim.sub', :cus1, false);

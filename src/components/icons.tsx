@@ -1,5 +1,5 @@
 import {
-  AirVent, BadgeIndianRupee, BarChart3, Bell, Briefcase, Bug, Building2, CalendarClock, CalendarDays, ClipboardList,
+  AirVent, BadgeIndianRupee, Wallet, BarChart3, Bell, Briefcase, Bug, Building2, CalendarClock, CalendarDays, ClipboardList,
   Cog, Droplets, Hammer, History, Home, LayoutDashboard, ListChecks, MessageSquareWarning, PaintRoller, ReceiptIndianRupee,
   ScrollText, Settings, Plus, MapPin, Power, Inbox, BadgeCheck, ShieldCheck, Store, Tags, User, UserCog, Users, WashingMachine, Wrench, Zap,
   type LucideIcon,
@@ -9,6 +9,7 @@ import {
 export const ICONS = {
   "air-vent": AirVent,
   "badge-indian-rupee": BadgeIndianRupee,
+  wallet: Wallet,
   "bar-chart": BarChart3,
   bell: Bell,
   briefcase: Briefcase,

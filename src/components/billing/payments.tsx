@@ -118,7 +118,8 @@ export function PaymentPanel({ bookingId, ledger, canRecord, canRefund, closed, 
   );
 }
 
-function RecordPaymentDialog({ bookingId, due, disabled, methods }: { bookingId: string; due: number; disabled?: boolean; methods: readonly (typeof PAYMENT_METHODS)[number][] }) {
+/** `fixed`: exactly `due` was collected, so the amount can't be changed. */
+export function RecordPaymentDialog({ bookingId, due, disabled, methods, fixed, trigger }: { bookingId: string; due: number; disabled?: boolean; methods: readonly (typeof PAYMENT_METHODS)[number][]; fixed?: boolean; trigger?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<string>("cash");
@@ -129,14 +130,14 @@ function RecordPaymentDialog({ bookingId, due, disabled, methods }: { bookingId:
   const needsRef = ["upi", "bank_transfer", "card"].includes(method);
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) setAmount(due > 0 ? String(due) : ""); }}>
-      <DialogTrigger asChild><Button size="sm" disabled={disabled}><IndianRupee />Record payment</Button></DialogTrigger>
+      <DialogTrigger asChild>{trigger ?? <Button size="sm" disabled={disabled}><IndianRupee />Record payment</Button>}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Record payment</DialogTitle>
           <DialogDescription>For money already received. A numbered receipt is issued.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5"><Label htmlFor="pay-amount">Amount (₹)</Label><Input id="pay-amount" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="pay-amount">Amount (₹)</Label><Input id="pay-amount" type="number" inputMode="decimal" min="0" step="0.01" value={amount} readOnly={fixed} onChange={(e) => setAmount(e.target.value)} /></div>
           <div className="space-y-1.5">
             <Label htmlFor="pay-method">Method</Label>
             <NativeSelect id="pay-method" value={method} onChange={(e) => setMethod(e.target.value)}>

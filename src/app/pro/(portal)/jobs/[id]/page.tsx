@@ -7,7 +7,7 @@ import { getVisitFee } from "@/lib/visit-fee";
 import { ProVisitCharge } from "@/components/booking/visit-charge";
 import { getJobContact, getProJob } from "@/lib/pro";
 import { uuidSchema } from "@/lib/validation/common";
-import { fmtWindow, priceLine } from "@/lib/bookings";
+import { fmtWindow, inr, priceLine } from "@/lib/bookings";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { PriorityBadge, StatusBadge, Timeline } from "@/components/booking/status";
@@ -17,7 +17,10 @@ import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { MapView, mapsConfigured } from "@/components/map/map-view";
 import { getEstimates, getLedger, getReview } from "@/lib/billing";
 import { EstimateForm, EstimateView } from "@/components/billing/estimate";
-import { PaymentPanel } from "@/components/billing/payments";
+import { PaymentPanel, RecordPaymentDialog } from "@/components/billing/payments";
+import { UpiPay } from "@/components/billing/upi";
+import { getPayee } from "@/lib/dues";
+import { PRO_PAYMENT_METHODS } from "@/lib/validation/billing";
 import { Stars } from "@/components/billing/review";
 import { LocationSharer, ReleaseDialog, StepButtons } from "@/components/pro/job-actions";
 
@@ -30,18 +33,22 @@ export default async function ProJobPage({ params }: { params: { id: string } })
   const b = await getProJob(params.id);
   if (!b) notFound();
   const active = !["closed", "cancelled"].includes(b.status);
-  const [history, contact, estimates, ledger, review, fee] = await Promise.all([
+  const [history, contact, estimates, ledger, review, fee, payee] = await Promise.all([
     getHistory(b.id),
     getJobContact(b.id),
     getEstimates(b.id),
     getLedger(b.id),
     b.status === "closed" ? getReview(b.id) : Promise.resolve(null),
     getVisitFee(b.id),
+    getPayee(b.id),
   ]);
   const pending = estimates.find((e) => e.status === "pending");
   const shownEstimates = estimates.filter((e) => e.status !== "superseded");
-  const canEstimate = ["arrived", "in_progress"].includes(b.status) && !pending;
   const needsCode = b.status === "arrived" && !!fee?.can_enter_code;
+  const visitDue = payee?.kind === "visit" ? payee : null;
+  // Work and estimates wait for the visit charge; the database enforces the same.
+  const held = needsCode || !!visitDue || (b.status === "arrived" && fee?.status === "disputed");
+  const canEstimate = ["arrived", "in_progress"].includes(b.status) && !pending && !held;
   const home = contact?.lat != null && contact?.lng != null ? { lat: contact.lat, lng: contact.lng } : null;
   const directions = home
     ? `https://www.google.com/maps/dir/?api=1&destination=${home.lat},${home.lng}`
@@ -65,10 +72,16 @@ export default async function ProJobPage({ params }: { params: { id: string } })
       </header>
 
       {active && (
-        <NextStep step={proNextStep(b.status, fee)}>
+        <NextStep step={proNextStep(b.status, fee, visitDue?.amount)}>
           {needsCode && fee && <ProVisitCharge bookingId={b.id} fee={fee} />}
+          {visitDue && (
+            <div className="space-y-4 rounded-2xl border bg-card p-4">
+              {visitDue.upi_id && <UpiPay scan upiId={visitDue.upi_id} name={visitDue.name} amount={visitDue.amount} note={`${b.reference} visit`} />}
+              <RecordPaymentDialog bookingId={b.id} due={visitDue.amount} methods={PRO_PAYMENT_METHODS} fixed trigger={<Button size="lg" className="w-full">I&apos;ve received {inr(visitDue.amount)}</Button>} />
+            </div>
+          )}
           <div className="space-y-2">
-            <StepButtons bookingId={b.id} status={b.status} />
+            {!held && <StepButtons bookingId={b.id} status={b.status} />}
             {canEstimate && (
               <EstimateForm bookingId={b.id} revising={estimates.length > 0} trigger={<Button variant="outline" size="lg" className="w-full"><FileText />{estimates.length ? "Send a new estimate" : "Extra work? Send an estimate"}</Button>} />
             )}
@@ -116,7 +129,15 @@ export default async function ProJobPage({ params }: { params: { id: string } })
       )}
 
       {(["work_completed", "closed"].includes(b.status) || (b.status === "cancelled" && !!ledger && ledger.payable > 0)) && (
-        <PaymentPanel bookingId={b.id} ledger={ledger} canRecord canRefund={false} closed={b.status === "closed"} pro />
+        <>
+          {payee?.kind === "work" && payee.upi_id && (
+            <section className="space-y-3 rounded-2xl border bg-card p-4">
+              <h2 className="text-center font-display font-bold">Customer pays {inr(payee.amount)}</h2>
+              <UpiPay scan upiId={payee.upi_id} name={payee.name} amount={payee.amount} note={b.reference} />
+            </section>
+          )}
+          <PaymentPanel bookingId={b.id} ledger={ledger} canRecord canRefund={false} closed={b.status === "closed"} pro />
+        </>
       )}
 
       <section>

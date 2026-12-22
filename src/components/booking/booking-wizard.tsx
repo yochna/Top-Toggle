@@ -391,7 +391,7 @@ export function BookingWizard({
               <p className="mt-1 text-sm text-muted-foreground">Added to your bill only when your Pro reaches you. Cancel before that and you owe nothing. By sending this request you agree to it.</p>
             </div>
           )}
-          <p className="text-xs leading-relaxed text-muted-foreground">If the Pro needs parts or more work, they&apos;ll send an estimate and wait for your approval. You pay after the work is done.</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">If the Pro needs parts or more work, they&apos;ll send an estimate and wait for your approval. {visitCharge > 0 && "You pay the visit charge when they arrive. "}You pay for the work once it&apos;s done.</p>
         </section>
       )}
 

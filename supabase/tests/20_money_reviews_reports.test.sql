@@ -43,6 +43,13 @@ SELECT public.claim_booking(:'b');
 SELECT public.t_expect(format('SELECT public.submit_estimate(%L, %L, %L)', :'b', 'Hinges', '[{"kind":"material","description":"Hinge","quantity":2,"unit_price":120}]'), 'P0001', 'estimate before arrival');
 SELECT public.transition_booking(:'b', 'arrived');
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 100, ''cash'')', :'b'), 'P0001', 'pro records payment before completion');
+SELECT public.t_expect(format('SELECT public.record_payment(%L, 50, ''cash'')', :'b'), 'P0001', 'visit charge before arrival is confirmed');
+SELECT set_config('request.jwt.claim.sub', :cus, false);
+SELECT public.confirm_visit(:'b');
+SELECT set_config('request.jwt.claim.sub', :prou, false);
+SELECT public.t_expect(format('SELECT public.record_payment(%L, 100, ''cash'')', :'b'), 'P0001', 'more than the visit charge at the door');
+SELECT public.t_expect(format('SELECT public.submit_estimate(%L, ''Hinges'', ''[{"kind":"material","description":"Hinge","quantity":2,"unit_price":120}]'')', :'b'), 'P0001', 'estimate before the visit charge is paid');
+SELECT public.record_payment(:'b', 50, 'cash');
 SELECT public.submit_estimate(:'b', 'Replace two hinges and realign door',
   '[{"kind":"material","description":"Soft-close hinge","quantity":2,"unit_price":120},{"kind":"labour","description":"Fitting","quantity":1,"unit_price":200}]') AS est \gset
 SELECT public.t_assert((SELECT status FROM public.bookings WHERE id = :'b') = 'awaiting_approval', 'awaiting approval');
@@ -70,13 +77,13 @@ SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 100, ''bank_transfer'', ''UTR1'')', :'b'), 'P0001', 'pro records bank transfer');
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 100, ''gateway'', ''x'')', :'b'), 'P0001', 'gateway recorded');
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 100, ''upi'')', :'b'), 'P0001', 'upi without reference');
-SELECT public.t_expect(format('SELECT public.record_payment(%L, 650, ''cash'')', :'b'), 'P0001', 'overpayment');
-SELECT public.record_payment(:'b', 300, 'cash') AS r1 \gset
+SELECT public.t_expect(format('SELECT public.record_payment(%L, 600, ''cash'')', :'b'), 'P0001', 'overpayment');
+SELECT public.record_payment(:'b', 250, 'cash') AS r1 \gset
 SELECT public.record_payment(:'b', 339, 'upi', 'UPI123456') AS r2 \gset
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 1, ''upi'', ''UPI123456'')', :'b'), 'P0001', 'duplicate UPI ref / nothing due');
 SELECT set_config('request.jwt.claim.sub', :cus, false);
 SELECT public.t_assert((SELECT status FROM public.payments WHERE booking_id = :'b') = 'paid', 'paid in full');
-SELECT public.t_assert((SELECT count(*) FROM public.payment_receipts) = 2, 'customer sees 2 receipts');
+SELECT public.t_assert((SELECT count(*) FROM public.payment_receipts) = 3, 'customer sees 3 receipts');
 SELECT public.t_assert(public.receipt_details((SELECT id FROM public.payment_receipts ORDER BY receipt_number LIMIT 1)) IS NOT NULL, 'receipt details');
 SELECT set_config('request.jwt.claim.sub', :nosy, false);
 SELECT public.t_assert((SELECT count(*) FROM public.payment_receipts) = 0, 'outsider sees no receipts');

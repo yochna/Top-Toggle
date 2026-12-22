@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addressLines, getBookingDetail, getHistory, getProCard } from "@/lib/booking-detail";
 import { uuidSchema } from "@/lib/validation/common";
 import { todayIn } from "@/lib/utils";
-import { LIVE_STATUSES, fmtWindow, priceLine } from "@/lib/bookings";
+import { LIVE_STATUSES, fmtWindow, inr, priceLine } from "@/lib/bookings";
 import { Icon } from "@/components/icons";
 import { PriorityBadge, ProgressBar, StatusBadge, Timeline } from "@/components/booking/status";
 import { AddPhotosDialog, CancelDialog, CompletionPrompt, RescheduleDialog } from "@/components/booking/booking-actions";
@@ -22,6 +22,8 @@ import { CustomerVisitCharge } from "@/components/booking/visit-charge";
 import { getEstimates, getLedger, getOnlinePayments, getReview } from "@/lib/billing";
 import { EstimateDecision, EstimateView } from "@/components/billing/estimate";
 import { CustomerPayment } from "@/components/billing/payments";
+import { UpiPay } from "@/components/billing/upi";
+import { getPayee } from "@/lib/dues";
 import { ReviewForm, Stars } from "@/components/billing/review";
 
 export const metadata = { title: "Job" };
@@ -37,7 +39,7 @@ export default async function CustomerJobPage({ params, searchParams }: { params
   const active = !["closed", "cancelled"].includes(b.status);
   const canChange = ["open", "assigned"].includes(b.status);
   const live = LIVE_STATUSES.includes(b.status);
-  const [history, pro, slots, estimates, ledger, review, fee, code, online, { data: complaint }] = await Promise.all([
+  const [history, pro, slots, estimates, ledger, review, fee, code, payee, online, { data: complaint }] = await Promise.all([
     getHistory(b.id),
     b.proId ? getProCard(b.id) : Promise.resolve(null),
     canChange && b.priority !== "emergency" ? supabase.rpc("booking_slots", { p_from: todayIn(), p_days: 14 }) : Promise.resolve({ data: [] }),
@@ -46,6 +48,7 @@ export default async function CustomerJobPage({ params, searchParams }: { params
     b.status === "closed" ? getReview(b.id) : Promise.resolve(null),
     getVisitFee(b.id),
     getArrivalCode(b.id),
+    b.proId ? getPayee(b.id) : Promise.resolve(null),
     ["work_completed", "closed", "cancelled"].includes(b.status) ? getOnlinePayments(b.id) : Promise.resolve(null),
     supabase.from("complaints").select("id, reference, status").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
@@ -90,7 +93,9 @@ export default async function CustomerJobPage({ params, searchParams }: { params
         </div>
       )}
 
-      <NextStep step={customerNextStep(b.status, fee)} />
+      <NextStep step={customerNextStep(b.status, fee, payee?.kind === "visit" ? payee.amount : null)}>
+        {payee?.kind === "visit" && payee.upi_id && <div className="rounded-2xl border bg-card p-4"><UpiPay upiId={payee.upi_id} name={payee.name} amount={payee.amount} note={`${b.reference} visit`} /></div>}
+      </NextStep>
 
       {pro && <ProCardView pro={pro} live={live} />}
       {b.status === "on_the_way" && <LiveTracker bookingId={b.id} home={home} />}
@@ -146,6 +151,14 @@ export default async function CustomerJobPage({ params, searchParams }: { params
 
       {ledger && !(b.status === "cancelled" && ledger.payable === 0 && !ledger.transactions.length) && (
         <CustomerPayment bookingId={b.id} ledger={ledger} online={online} gateway={["work_completed", "closed", "cancelled"].includes(b.status) ? paymentsConfig()?.mode ?? null : null} />
+      )}
+
+      {payee?.kind === "work" && payee.upi_id && (
+        <section className="space-y-3 rounded-2xl border bg-card p-4">
+          <h2 className="font-display font-bold">Pay {inr(payee.amount)} by UPI</h2>
+          <UpiPay upiId={payee.upi_id} name={payee.name} amount={payee.amount} note={b.reference} />
+          <p className="text-xs text-muted-foreground">This goes straight to your Pro. Show them the transaction number so they can record it.</p>
+        </section>
       )}
 
       {canChange && (

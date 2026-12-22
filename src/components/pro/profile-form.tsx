@@ -205,7 +205,7 @@ export function ProProfileForm({
       <section className="space-y-4">
         <div>
           <h2 className="font-display text-lg font-semibold">Where should we pay you?</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Add your UPI ID so we can pay you. Only you and authorised staff can see it.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Customers pay you here. Your customer sees it only when a payment is due; our staff can see it too.</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="pro-upi">UPI ID</Label>

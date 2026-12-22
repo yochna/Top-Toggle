@@ -179,7 +179,7 @@ export async function saveSettings(input: unknown): Promise<ActionResult> {
   if (!p.success) return fromZod(p.error);
   const v = p.data;
   const { error, count } = await createClient().from("app_settings").update({
-    business_name: v.businessName, support_phone: v.supportPhone, support_email: v.supportEmail,
+    business_name: v.businessName, support_phone: v.supportPhone, support_email: v.supportEmail, business_upi_id: v.businessUpiId,
     working_days: v.workingDays, work_start: v.workStart, work_end: v.workEnd, slot_minutes: v.slotMinutes,
     max_bookings_per_slot: v.maxBookingsPerSlot, booking_horizon_days: v.bookingHorizonDays,
     cancel_cutoff_hours: v.cancelCutoffHours, reschedule_cutoff_hours: v.rescheduleCutoffHours,

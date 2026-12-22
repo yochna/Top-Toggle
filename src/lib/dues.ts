@@ -1,0 +1,32 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+
+export type Payee = { kind: "visit" | "work"; amount: number; upi_id: string | null; name: string; reference: string };
+
+/** Who the customer pays by UPI right now, and how much. Null when nothing is due to the Pro. */
+export async function getPayee(bookingId: string): Promise<Payee | null> {
+  const { data, error } = await createClient().rpc("booking_payee", { p_booking_id: bookingId });
+  if (error) throw new Error(error.message);
+  return data ? { ...(data as Payee), amount: Number((data as Payee).amount) } : null;
+}
+
+export type DuePayment = { id: string; amount: number; method: "upi" | "cash"; reference: string | null; status: "submitted" | "received" | "rejected"; created_at: string };
+export type MyDues = { to_pay: number; checking: number; blocked: boolean; rejected: boolean; upi_id: string | null; name: string; payments: DuePayment[] };
+
+/** What the signed-in Pro owes the platform. */
+export async function getMyDues(): Promise<MyDues> {
+  const { data, error } = await createClient().rpc("my_platform_dues");
+  if (error) throw new Error(error.message);
+  const d = data as MyDues | null;
+  if (!d) throw new Error("No Pro profile.");
+  return { ...d, to_pay: Number(d.to_pay), checking: Number(d.checking) };
+}
+
+export type ProDue = { id: string; name: string; phone: string; status: string; owed: number; received: number; checking: number; last_visit_at: string | null };
+
+/** Staff: every Pro with dues or payments, most owed first. */
+export async function getPlatformDues(proId?: string): Promise<ProDue[]> {
+  const { data, error } = await createClient().rpc("platform_dues", { p_pro_id: proId ?? null });
+  if (error) throw new Error(error.message);
+  return data as ProDue[];
+}

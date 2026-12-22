@@ -14,7 +14,7 @@ import { SLOT_OPTIONS } from "@/lib/validation/settings";
 import { cn } from "@/lib/utils";
 
 export type SettingsValues = {
-  businessName: string; supportPhone: string; supportEmail: string; workingDays: number[]; workStart: string; workEnd: string;
+  businessName: string; supportPhone: string; supportEmail: string; businessUpiId: string; workingDays: number[]; workStart: string; workEnd: string;
   slotMinutes: number; maxBookingsPerSlot: number; bookingHorizonDays: number; cancelCutoffHours: number; rescheduleCutoffHours: number;
   emergencyEnabled: boolean; unclaimedAlertMinutes: number; revisitOfferMinutes: number; defaultRadiusKm: number; maxRadiusKm: number; maxActiveJobsPerPro: number;
 };
@@ -57,6 +57,12 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
           <div className="space-y-1.5"><Label htmlFor="s-email">Support email</Label><Input id="s-email" type="email" value={v.supportEmail} onChange={(e) => set("supportEmail", e.target.value)} /><FieldError message={errors.supportEmail} /></div>
         </div>
         <p className="text-xs text-muted-foreground">Shown on receipts and emails.</p>
+        <div className="space-y-1.5 border-t pt-4 sm:max-w-sm">
+          <Label htmlFor="s-upi">Business UPI ID</Label>
+          <Input id="s-upi" placeholder="name@bank" autoComplete="off" value={v.businessUpiId} onChange={(e) => set("businessUpiId", e.target.value)} aria-invalid={!!errors.businessUpiId} />
+          <FieldError message={errors.businessUpiId} />
+          <p className="text-xs text-muted-foreground">Pros pay your share of each visit here. Once it&apos;s saved, a Pro must pay for their last visit before taking a new job.</p>
+        </div>
       </section>
 
       <section className="space-y-4 rounded-xl border bg-card p-5">

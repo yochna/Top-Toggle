@@ -11,7 +11,7 @@ const display = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-displa
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   title: { default: "Tap & Toggle", template: "%s · Tap & Toggle" },
-  description: "Tell us what needs repair, and a nearby Pro takes it. Track the visit, approve any extra work, pay after the job.",
+  description: "Tell us what needs repair, and a nearby Pro takes it. Track the visit, approve any extra work, pay for the work once it's done.",
   applicationName: "Tap & Toggle",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Tap & Toggle", statusBarStyle: "default" },

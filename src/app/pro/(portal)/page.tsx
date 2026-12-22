@@ -7,6 +7,8 @@ import { JobCard } from "@/components/booking/job-card";
 import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { DutyToggle } from "@/components/pro/job-actions";
 import { EmptyState } from "@/components/ui/misc";
+import { getMyDues } from "@/lib/dues";
+import { DuesCard } from "@/components/pro/dues-card";
 import { ProStatusCard } from "./status-card";
 
 export const metadata = { title: "Home" };
@@ -35,16 +37,18 @@ export default async function ProHome() {
     );
   }
 
-  const [active, pool, visits] = await Promise.all([
+  const [active, pool, visits, dues] = await Promise.all([
     listProJobs({ active: true, limit: 10 }),
     pro.availability === "available" ? listOpenJobs() : Promise.resolve([]),
     getVisitEarnings(1),
+    getMyDues(),
   ]);
 
   return (
     <div className="space-y-8">
       <section className="space-y-4">
         <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">Hi {first}</h1>
+        <DuesCard dues={dues} />
         <DutyToggle availability={pro.availability} />
         <dl className="grid grid-cols-3 divide-x rounded-2xl border bg-card text-center">
           <div className="p-3"><dt className="text-xs text-muted-foreground">Jobs done</dt><dd className="font-display text-xl font-bold tabular-nums">{pro.jobsCompleted}</dd></div>

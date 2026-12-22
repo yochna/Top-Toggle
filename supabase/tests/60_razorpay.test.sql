@@ -7,6 +7,9 @@ SET client_min_messages = warning;
 \set adm '''10000000-0000-0000-0000-000000000001'''
 SELECT b.id AS b FROM public.bookings b JOIN public.payments p ON p.booking_id = b.id WHERE b.customer_id = :cus AND p.amount_payable = 350 \gset
 SET ROLE authenticated;
+-- Staff void the visit charge recorded at the door, so the whole ₹350 is due.
+SELECT set_config('request.jwt.claim.sub', :adm, false);
+SELECT public.void_payment(t.id, 'Entered by mistake') FROM public.payment_transactions t JOIN public.payments p ON p.id = t.payment_id WHERE p.booking_id = :'b';
 SELECT set_config('request.jwt.claim.sub', :cus, false);
 SELECT public.t_expect(format('SELECT public.tt_gateway_prepare_order(%L, %L, ''test'')', :cus, :'b'), '42501', 'customer calls server function');
 SELECT public.t_expect('SELECT public.tt_gateway_capture(''order_1'', ''pay_1'', 35000, ''INR'', ''upi'', ''test'', ''x'')', '42501', 'customer marks self paid');

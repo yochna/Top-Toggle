@@ -31,7 +31,7 @@ export function CustomerVisitCharge({ bookingId, fee, code, cancelled }: { booki
         <h2 className="font-display font-bold">Visit charge {inr(fee.amount)}</h2>
         <Badge tone={LABEL[fee.status][1]}>{LABEL[fee.status][0]}</Badge>
       </div>
-      {fee.status === "not_due" && <p className="text-sm text-muted-foreground">Added only when your Pro reaches you. Cancel before that and you owe nothing.</p>}
+      {fee.status === "not_due" && <p className="text-sm text-muted-foreground">You pay this to your Pro when they arrive, before the work starts. Cancel before that and you owe nothing.</p>}
       {fee.status === "claimed" && <p className="text-sm">Your Pro says they arrived{fee.arrived_at ? ` at ${fmtDateTime(fee.arrived_at)}` : ""}. Is that right?</p>}
       {fee.status === "disputed" && <p className="text-sm text-muted-foreground">You told us: &ldquo;{fee.dispute_reason}&rdquo;. You don&apos;t owe this charge while our team checks.</p>}
       {["waived", "refunded", "confirmed"].includes(fee.status) && fee.resolution_note && <p className="text-sm text-muted-foreground">{fee.resolution_note}</p>}

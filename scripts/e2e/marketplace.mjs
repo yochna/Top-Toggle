@@ -117,6 +117,11 @@ try {
     assert((await admin.from("pro_documents").select("state").eq("pro_id", id).single()).data?.state === "verified", "the photo ID is recorded as verified");
   }
 
+  await staff.goto("/admin/settings");
+  await staff.fill("#s-upi", "tapandtoggle@okbank");
+  await staff.getByRole("button", { name: "Save settings" }).click();
+  assert(await until(async () => (await admin.from("app_settings").select("business_upi_id").single()).data?.business_upi_id === "tapandtoggle@okbank"), "business UPI ID saved in Settings");
+
   // --- Customer books from the rate card ---------------------------------
   await cust.goto("/app/addresses/new");
   await cust.fill("#addr-line1", "Flat 4, Sai Residency");
@@ -188,6 +193,41 @@ try {
   const custApi = await userClient(emails.customer, pw);
   const seen = JSON.stringify(must(await custApi.rpc("booking_visit_fee", { p_booking_id: jobId })));
   assert(!/paise|platform|earning/.test(seen) && !Object.values(JSON.parse(seen)).some((v) => [20, 30, 2000, 3000].includes(Number(v))) && !(await custApi.from("visit_fees").select("*")).data?.length, "customer API hides the split");
+
+  // --- Visit charge at the door, then the platform's share ----------------
+  await pro.getByRole("img", { name: /UPI QR code to pay ₹50/ }).waitFor();
+  assert(!(await pro.getByRole("button", { name: "Start work" }).count()) && /visit charge/.test((await proApi.rpc("transition_booking", { p_booking_id: jobId, p_to: "in_progress" })).error?.message ?? ""), "work can't start before the visit charge is paid");
+  await snap(pro, "pro-collect-visit");
+  await cust.reload();
+  const upi = await cust.getByRole("link", { name: /Pay ₹50 with a UPI app/ }).getAttribute("href");
+  assert(upi.startsWith("upi://pay?pa=ravi@example&") && upi.includes("am=50.00"), "customer pays exactly ₹50 to the Pro's UPI ID");
+  await snap(cust, "pay-visit");
+  await pro.getByRole("button", { name: "I've received ₹50" }).click();
+  await pro.getByRole("dialog").getByRole("button", { name: /^Record/ }).click();
+  await pro.getByRole("button", { name: "Start work" }).waitFor();
+  const extra = must(await custApi.rpc("create_booking", { p_address_id: must(await custApi.from("addresses").select("id").limit(1).single()).id, p_category_id: elec.id, p_subcategory_id: other.id, p_description: "Kitchen light flickers", p_priority: "normal", p_date: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), p_slot: "10:00", p_idempotency_key: null, p_accepted_visit_fee: 50 }));
+  await pro.goto("/pro/pool");
+  await pro.getByText("Pay ₹20 to take your next job").waitFor();
+  assert(!(await pro.locator(`[data-job="${extra.id}"]`).getByRole("button", { name: "Take this job" }).count()) && (await proApi.rpc("claim_booking", { p_booking_id: extra.id })).error, "Pro can't take another job while ₹20 is unpaid");
+  await snap(pro, "pro-dues");
+  const utr = String(Date.now()).slice(-12).padStart(12, "4");
+  await pro.fill("#due-ref", utr);
+  await pro.getByRole("button", { name: "I've paid" }).click();
+  await pro.locator(`[data-job="${extra.id}"]`).getByRole("button", { name: "Take this job" }).waitFor();
+  assert(true, "a UPI transaction number unlocks new jobs at once");
+  const due = () => staff.getByRole("listitem").filter({ hasText: utr });
+  await staff.goto("/admin/dues");
+  await snap(staff, "admin-dues");
+  await due().getByRole("button", { name: "Not received" }).click();
+  await until(async () => (await admin.from("pro_due_payments").select("status").eq("reference", utr).single()).data?.status === "rejected");
+  assert(/last visit/.test((await proApi.rpc("claim_booking", { p_booking_id: extra.id })).error?.message ?? ""), "money that never arrived blocks the Pro again");
+  await due().getByRole("button", { name: "Received", exact: true }).click();
+  assert(await until(async () => (await admin.from("pro_due_payments").select("status").eq("reference", utr).single()).data?.status === "received"), "staff can correct it");
+  must(await proApi.rpc("claim_booking", { p_booking_id: extra.id }));
+  must(await custApi.rpc("transition_booking", { p_booking_id: extra.id, p_to: "cancelled", p_note: "Fixed itself" }));
+  const seenDues = await custApi.rpc("my_platform_dues");
+  assert(!seenDues.data && !(await custApi.from("pro_due_payments").select("*")).data?.length, "customers can't see dues");
+  await pro.goto(`/pro/jobs/${jobId}`);
   await step("Start work");
 
   // --- Estimate ----------------------------------------------------------
@@ -219,8 +259,8 @@ try {
     await cust.reload();
     await snap(cust, "pay");
     await cust.getByRole("button", { name: /Pay ₹.* online/ }).click();
-    const paid = await until(async () => { const p = must(await admin.from("payments").select("amount_paid, status").eq("id", pay.id).single()); return Number(p.amount_paid) > 0 ? p : null; });
-    assert(paid && Number(paid.amount_paid) === Number(pay.amount_payable), `₹${paid?.amount_paid} paid online after the server checked it`);
+    const paid = await until(async () => { const p = must(await admin.from("payments").select("amount_paid, status").eq("id", pay.id).single()); return Number(p.amount_paid) === Number(pay.amount_payable) ? p : null; });
+    assert(paid && Number(paid.amount_paid) === Number(pay.amount_payable), `balance of ₹${pay.amount_payable - pay.amount_paid} paid online after the server checked it`);
     assert(!(await cust.evaluate(() => window.__opts)).includes(process.env.RAZORPAY_KEY_SECRET), "secret key never reaches the browser");
     await cust.getByText(/RCT-/).first().waitFor();
     await snap(cust, "paid");
@@ -232,7 +272,7 @@ try {
     const captured = { payment: { entity: { ...fake().payments[`pay_${run}000001`], status: "captured" } } };
     assert((await hook("payment.captured", captured, "wrong")).status === 401, "webhook with a bad signature is refused");
     assert((await hook("payment.captured", captured)).status === 200 && (await hook("payment.captured", captured)).status === 200, "webhook accepted, twice");
-    assert(must(await admin.from("payment_transactions").select("id").eq("payment_id", pay.id).eq("status", "succeeded")).length === 1, "still one payment and one receipt");
+    assert(must(await admin.from("payment_transactions").select("id").eq("payment_id", pay.id).eq("status", "succeeded").eq("method", "gateway")).length === 1, "still one payment and one receipt");
     const forged = await hook("order.paid", { payment: { entity: { id: `pay_${run}forged1`, order_id: order.id, amount: 100, currency: "INR", status: "captured", method: "upi" } } });
     assert((await forged.json()).applied === false, "a wrong amount is not applied");
 

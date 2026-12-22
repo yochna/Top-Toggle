@@ -126,6 +126,8 @@ export type ProAdmin = {
   status: ProStatus; status_note: string | null; submitted_at: string | null;
   rating_avg: number | null; rating_count: number; jobs_completed: number; releases_count: number;
   photoUrl: string | null; skills: string[]; jobs: AdminProJob[];
+  /** Other Pros using the same phone or UPI ID. */
+  sameDetails: { id: string; full_name: string; status: ProStatus; phone: string; bank_upi_id: string | null }[];
   documents: { id: string; kind: string; state: "pending" | "verified" | "rejected"; review_note: string | null; created_at: string; mime_type: string }[];
 };
 
@@ -150,8 +152,15 @@ export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
   ) ?? [];
   // RLS returns no rows unless the caller holds pros.approve.
   const documents = must(await s.from("pro_documents").select("id, kind, state, review_note, created_at, mime_type").eq("pro_id", id).order("created_at", { ascending: false })) ?? [];
+  const twinCols = "id, full_name, status, phone, bank_upi_id";
+  const [byPhone, byUpi] = await Promise.all([
+    s.from("pros").select(twinCols).neq("id", id).eq("phone", p.phone).limit(10),
+    p.bank_upi_id ? s.from("pros").select(twinCols).neq("id", id).ilike("bank_upi_id", p.bank_upi_id.replace(/[\\%_]/g, "\\$&")).limit(10) : Promise.resolve({ data: [], error: null }),
+  ]);
+  const twins = new Map([...(must(byPhone) ?? []), ...(must(byUpi) ?? [])].map((t) => [t.id, t]));
   return {
     ...p,
+    sameDetails: [...twins.values()] as ProAdmin["sameDetails"],
     documents: documents as ProAdmin["documents"],
     radius_km: Number(p.radius_km),
     photoUrl,

@@ -16,7 +16,7 @@ How the service works:
 - Customers book on the website. A verified Pro claims the job, visits, sends an estimate if one is needed, and does the work after the customer approves it.
 - Each booking goes to Pros in that area; the first eligible Pro to accept gets it.
 - Pros are checked by our team before they can take jobs.
-- A visit charge applies once the Pro actually reaches the customer. Cancelling before the Pro arrives costs nothing.
+- A visit charge applies once the Pro actually reaches the customer. The customer pays it to the Pro in cash or by UPI before the work starts, and pays for the work once it is done. Cancelling before the Pro arrives costs nothing.
 - Work that isn't on the rate card is quoted after the visit. Extra work is payable only after the customer approves the estimate in the app.
 - Customers pay the Pro in cash or by UPI, or online on the job page if a pay button is shown there.
 - For a problem after the work, the customer raises a complaint and our team may arrange a revisit.

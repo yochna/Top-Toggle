@@ -68,6 +68,7 @@ SELECT public.t_expect(format('SELECT public.dispute_visit(%L, ''Nobody came'')'
 
 -- Payable = fixed 300 + visit 50; both appear once.
 SELECT set_config('request.jwt.claim.sub', :prou, false);
+SELECT public.record_payment(:'b2', 50, 'cash');
 SELECT public.transition_booking(:'b2', 'in_progress'); SELECT public.transition_booking(:'b2', 'work_completed');
 RESET ROLE;
 SELECT public.t_assert((SELECT amount_payable FROM public.payments WHERE booking_id = :'b2') = 350, 'payable 350');
