@@ -69,9 +69,9 @@ export const INTEGRATIONS: Integration[] = [
     missing: missing("GEMINI_API_KEY"),
   },
   {
-    name: "WhatsApp assistant and help chat: paid AI replies (Anthropic)",
+    name: "WhatsApp assistant: AI replies (paid, Anthropic)",
     configured: aiConfigured(),
-    note: "Without it, WhatsApp answers with a fixed menu and hands over to staff.",
+    note: "Also answers the website chat. Without it, WhatsApp uses a fixed menu and hands over to staff.",
     test: "ai",
     missing: missing("ANTHROPIC_API_KEY", "WHATSAPP_AI_MODEL"),
   },
