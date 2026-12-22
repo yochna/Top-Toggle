@@ -4,6 +4,7 @@ import { requireCustomer } from "@/lib/auth/context";
 import { emailEnabled } from "@/lib/notifications";
 import { getPublicSettings } from "@/lib/customer";
 import { EmailPreference } from "@/components/notifications/email-preference";
+import { PhoneAlertsSetting } from "@/components/notifications/phone-alerts";
 import { WhatsAppLink } from "@/components/account/whatsapp-link";
 import { createClient } from "@/lib/supabase/server";
 import { dispatchWhatsAppNumber, toWhatsAppNumber } from "@/lib/waLinks";
@@ -42,6 +43,7 @@ export default async function AccountPage() {
         ))}
       </ul>
       {waNumber && <WhatsAppLink linkedTo={(wa as { linked_to: string | null } | null)?.linked_to ?? null} number={waNumber} />}
+      <PhoneAlertsSetting />
       <EmailPreference enabled={emailOn} hasEmail={!!ctx.email} />
       {(settings.supportPhone || settings.supportEmail) && (
         <p className="text-sm text-muted-foreground">

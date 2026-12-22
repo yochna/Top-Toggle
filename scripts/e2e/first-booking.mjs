@@ -1,13 +1,13 @@
 /** A brand-new customer books an emergency without typing a description. Local Supabase only. */
 import { createRequire } from "node:module";
-import { APP, admin, assert } from "./lib.mjs";
+import { APP, admin, assert, launch } from "./lib.mjs";
 import { createUser, login } from "./lib-seed.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const email = `first-${Date.now()}@tt.test`, pw = "E2e-pass-123456", shots = process.env.E2E_SHOTS;
 const id = await createUser(email, pw, "Nila Rao");
 const { data: area } = await admin.from("service_areas").select("pincode").limit(1).single();
-const browser = await chromium.launch();
+const browser = await launch(chromium);
 try {
   const page = await (await browser.newContext({ baseURL: APP, viewport: { width: 390, height: 844 } })).newPage();
   page.setDefaultTimeout(15000);

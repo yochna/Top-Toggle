@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { processEmailQueue, emailConfigured } from "@/lib/email/worker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reconcileGateway } from "@/lib/payments/service";
+import { processPushQueue } from "@/lib/push/worker";
 import { answerWaiting } from "@/lib/whatsapp/service";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,8 @@ function authorized(req: Request) {
  * alerts staff about jobs no Pro has claimed and opens expired revisit offers
  * to the pool, (2) checks online payments and refunds whose webhook never
  * came, (3) answers WhatsApp messages the webhook could not finish and deletes
- * chats older than 90 days, then (4) sends queued notification emails.
+ * chats older than 90 days, then (4) sends queued phone alerts and emails. Those normally go out right after
+ * the action that raised them (lib/push/worker.ts); this catches the rest.
  */
 export async function GET(req: Request) {
   if (!process.env.CRON_SECRET) return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 503 });
@@ -48,8 +50,9 @@ export async function GET(req: Request) {
       if (e2) throw new Error(e2.message);
       return r;
     });
+    const push = await attempt("push", () => processPushQueue());
     const counts = await processEmailQueue({ limit: 100, budgetMs: 20_000 });
-    return NextResponse.json({ sweep, payments, whatsapp, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
+    return NextResponse.json({ sweep, payments, whatsapp, push, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
   } catch (e) {
     console.error("[cron/notifications]", e);
     return NextResponse.json({ error: "worker failed" }, { status: 500 });

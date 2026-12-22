@@ -113,15 +113,23 @@ modify or drop v1 tables.
   | `NEXT_PUBLIC_MAP_DEFAULT_CENTER` | optional | `lat,lng,zoom` of your city |
   | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional | online payments, step 6 |
   | `WHATSAPP_*` (five) | optional | WhatsApp assistant, step 7 |
-  | `ANTHROPIC_API_KEY`, `WHATSAPP_AI_MODEL` | optional | AI replies in that assistant |
+  | `ANTHROPIC_API_KEY`, `WHATSAPP_AI_MODEL` | optional | AI replies in the help chat and that assistant |
   | `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` | optional | job emails; without them only in-app notifications go out |
 
+- [ ] **Region.** Pages make several database calls, so run the app next to the
+  database: Vercel → Settings → Functions → Region, the one closest to the
+  Supabase project's region (Supabase → Project Settings → General). Mumbai is
+  `bom1`. The default is Washington, D.C.
+- [ ] Supabase → Project Settings → JWT Keys: use an asymmetric signing key, so
+  a sign-in is checked in the app instead of by a call to Supabase.
+- [ ] Phone alerts: apply `20261231001000_mk_push_help.sql`, open the site on a
+  phone, tap Turn on under Alerts, close it, and post a job from another account.
 - [ ] Scheduling. The job sweeper runs every 5 minutes in Supabase via
   pg_cron (migration `20261228000800`); check it under Integrations → Cron.
   `vercel.json` calls `/api/cron/notifications` once a day (Hobby allows no
   more; a more frequent schedule makes Vercel reject the deploy). That route
-  sends queued emails, re-checks online payments whose webhook was missed and
-  retries unanswered WhatsApp messages. Once any of those is on, call it every
+  re-checks online payments whose webhook was missed, retries unanswered
+  WhatsApp messages and failed emails. Once any of those is on, call it every
   5 to 10 minutes from an external scheduler:
 
   ```bash

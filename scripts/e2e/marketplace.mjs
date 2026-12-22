@@ -21,7 +21,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 // Playwright is provided by the environment (global install), not a project dependency.
 const { chromium } = createRequire(import.meta.url)("playwright");
-import { APP, admin, assert, resetRateLimits, until } from "./lib.mjs";
+import { APP, admin, assert, resetRateLimits, until, launch } from "./lib.mjs";
 import { createUser, login, userClient } from "./lib-seed.mjs";
 
 if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(process.env.NEXT_PUBLIC_SUPABASE_URL || "")) {
@@ -56,7 +56,7 @@ const other = must(await admin.from("service_subcategories").select("id").eq("ca
 const bookingOf = async (id) => must(await admin.from("bookings").select("status, pro_id, visit_fee, reference, description, subcategory_id, address_id").eq("id", id).single());
 const feeOf = async (id) => must(await admin.from("visit_fees").select("*").eq("booking_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle());
 
-const browser = await chromium.launch();
+const browser = await launch(chromium);
 const errors = [];
 let shot = 0;
 const snap = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++shot).padStart(2, "0")}-${name}.png`, fullPage: true }); };
@@ -246,12 +246,15 @@ try {
   assert(await until(async () => (await admin.from("pro_due_payments").select("amount_paise").eq("reference", ahead).maybeSingle()).data?.amount_paise === 20000), "Pro pays ₹200 ahead with one number");
   await staff.goto("/admin/dues");
   await staff.getByRole("listitem").filter({ hasText: ahead }).getByRole("button", { name: "Received", exact: true }).click();
-  await staff.getByText("₹200 left").waitFor();
+  // This run's own Pro: a stopped earlier run can leave another one paid ahead.
+  const aheadPro = must(await admin.from("pro_due_payments").select("pro_id").eq("reference", ahead).single()).pro_id;
+  const paidAhead = staff.getByRole("listitem").filter({ has: staff.locator(`a[href="/admin/pros/${aheadPro}"]`), hasText: "₹200 left" });
+  await paidAhead.waitFor();
   await snap(staff, "admin-paid-ahead");
   await pro.reload();
-  await pro.getByText("Covers your next 10 visits.").waitFor();
+  await pro.getByRole("main").getByText("Covers your next 10 visits.").waitFor();
   await snap(pro, "pro-paid-ahead");
-  await staff.getByRole("button", { name: "Return money" }).click();
+  await paidAhead.getByRole("button", { name: "Return money" }).click();
   await staff.getByRole("dialog").getByRole("button", { name: "I've returned ₹200" }).click();
   assert(await until(async () => Number((await proApi.rpc("my_platform_dues")).data?.balance) === 0), "unused money is returned and leaves the balance");
   await pro.goto("/pro/pool");
@@ -430,6 +433,10 @@ try {
     if (process.env.WHATSAPP_AI_MODEL) {
       assert((await say("what happened to my latest one?")).reply === `${b3.reference} is cancelled.`, "AI answer backed by a lookup is sent");
       assert(/can't confirm that/.test((await say("so am I paid up?")).reply), "AI claim the backend doesn't support is withheld");
+      const chat = (message) => cust.evaluate((m) => fetch("/api/help", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: m }) }).then((r) => r.json()), message);
+      assert((await chat("what happened to my latest one?")).text === `${b3.reference} is cancelled.`, "the website's help chat answers about the signed-in customer's own job");
+      assert(/can't confirm that/.test((await chat("so am I paid up?")).text), "the website's help chat withholds an unsupported claim too");
+      assert(/^₹50, paid to the Pro when they reach your door/.test((await chat("crash: what is the visit charge")).text), "when AI is down the free answers take over");
     }
     assert(/person/.test((await say("human")).reply), "hand over to a person");
     const quiet = fake().sent.length;

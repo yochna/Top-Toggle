@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/icons";
 import { Logo } from "@/components/brand/logo";
+import { LiveAlerts } from "@/components/notifications/live-alerts";
 import { Badge } from "./badge";
 import { cn } from "@/lib/utils";
 import { UserMenu, type ShellUser } from "./user-menu";
@@ -39,6 +40,7 @@ export function MobileShell({
           <UserMenu user={user} compact />
         </div>
       </header>
+      <LiveAlerts portal={tabs[0].href as "/app" | "/pro"} />
       <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5">{children}</main>
       {!focused && <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur" aria-label="Primary">
         <ul className="mx-auto grid max-w-3xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>

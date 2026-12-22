@@ -92,10 +92,13 @@ Nothing is bookable until staff set it up. In the console:
 - **Job sweeper** (expired direct offers go back to the pool; staff are
   alerted about unclaimed jobs): runs every 5 minutes inside Supabase with
   pg_cron, set up by a migration. Nothing to configure.
-- **Email worker**: `GET /api/cron/notifications` (protected by
-  `CRON_SECRET`) sends queued emails and also runs the sweeper. `vercel.json`
-  runs it once a day, the most Vercel's Hobby plan allows. For timely emails,
-  call it more often from any scheduler with
+- **Alerts and emails** go out right after the server action that raised them
+  (`src/lib/push/worker.ts`). Alerts raised by the sweeper wait until anyone
+  has the app open, which asks for news every 30 seconds.
+- **Catch-up worker**: `GET /api/cron/notifications` (protected by
+  `CRON_SECRET`) sends what is left, retries failed emails and also runs the
+  sweeper. `vercel.json` runs it once a day, the most Vercel's Hobby plan
+  allows. To make retries sooner, call it more often from any scheduler with
   `Authorization: Bearer $CRON_SECRET`, or move to a paid plan and tighten the
   schedule.
 
@@ -115,7 +118,7 @@ PGHOST=/path/to/socket PGPORT=5432 PGUSER=postgres npm run test:db
 Applies every migration to a throwaway database on any local Postgres and runs
 `supabase/tests/*.test.sql`: job flow, RLS isolation, money, reviews,
 complaints, reports, email queue, config audit, verification, visit charge,
-Razorpay and WhatsApp functions. With the same variables, `npm run test:db:race`
+Razorpay, WhatsApp, phone alert and help functions. With the same variables, `npm run test:db:race`
 fires concurrent claims, bookings and payments at that database.
 
 ```bash
@@ -127,8 +130,9 @@ Pro applies and is verified by staff, customer books from the rate card, Pro
 claims it, arrives (code), sends an estimate and finishes, customer pays online
 and is part-refunded, a false arrival is disputed, and the WhatsApp assistant
 answers. `scripts/e2e/hardening.mjs` then covers sign-in links, staff roles,
-address privacy, suspension, missed visits, complaints, disputes and email retry.
-Razorpay, Meta, the AI provider and Resend are replaced by the stand-in in
+address privacy, suspension, missed visits, complaints, disputes and email retry,
+and `scripts/e2e/alerts-help.mjs` covers phone alerts, live alerts and the help chat.
+Razorpay, Meta, the AI provider, Resend and the push service are replaced by the stand-in in
 `scripts/e2e/fake-providers.cjs` (its header shows how to start the app with
 it); without it those parts are skipped. Seeds its
 own users and a throwaway pincode; refuses to run against a non-local Supabase.

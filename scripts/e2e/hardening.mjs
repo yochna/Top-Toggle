@@ -6,7 +6,7 @@
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { APP, admin, assert, latestLink, resetRateLimits, until } from "./lib.mjs";
+import { APP, admin, assert, latestLink, resetRateLimits, until, launch } from "./lib.mjs";
 import { createUser, login, userClient } from "./lib-seed.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -105,7 +105,7 @@ await refused(api.support.from("app_settings").update({ business_upi_id: "thief@
 assert(must(await api.support.rpc("pro_payout", { p_pro_id: ids.pro1Id })) === null && must(await api.finance.rpc("pro_payout", { p_pro_id: ids.pro1Id }))?.upi_id === "pro1@upi", "payout IDs: finance yes, support no");
 
 // --- Browser ---------------------------------------------------------------
-const browser = await chromium.launch();
+const browser = await launch(chromium);
 const errors = [];
 const open = async () => {
   const p = await (await browser.newContext({ baseURL: APP, viewport: { width: 390, height: 844 } })).newPage();
@@ -224,11 +224,12 @@ try {
       const row = async () => must(await admin.from("notification_delivery_logs").select("id, status, attempts, error, notifications!inner(dedupe_key)").eq("notifications.dedupe_key", `retry-${run}`).eq("channel", "email").single());
       const work = () => fetch(`${APP}/api/cron/notifications`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
       await work();
-      const first = await row();
+      // An open page may have sent it a moment earlier: wait for the answer, whoever asked.
+      const first = await until(async () => { const r = await row(); return r.error ? r : null; }, { timeout: 8000 }) ?? await row();
       assert(first.status === "queued" && first.attempts === 1 && first.error, "a refused email waits for another try and isn't called sent");
       must(await admin.from("notification_delivery_logs").update({ next_attempt_at: new Date(Date.now() - 1000).toISOString() }).eq("id", first.id));
       await Promise.all([work(), work()]);
-      assert((await row()).status === "sent", "the next try goes out");
+      assert(await until(async () => (await row()).status === "sent", { timeout: 8000 }), "the next try goes out");
       await work();
       assert(JSON.parse(readFileSync(FAKE, "utf8")).mails.filter((m) => m.key === first.id).length === 1, "once, even with two workers");
     }

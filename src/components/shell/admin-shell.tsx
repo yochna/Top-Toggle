@@ -7,6 +7,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { Menu } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { LiveAlerts } from "@/components/notifications/live-alerts";
 import { Badge } from "./badge";
 import { cn } from "@/lib/utils";
 import { UserMenu, type ShellUser } from "./user-menu";
@@ -78,10 +79,7 @@ export function AdminShell({
   const sidebarHeader = (
     <div className="px-6 pb-5 pt-5">
       <Logo />
-      <div className="mt-5 rounded-lg border bg-background px-3 py-2.5">
-        <div className="truncate text-sm font-semibold">{contextLabel}</div>
-        {contextSub && <div className="truncate text-xs text-muted-foreground">{contextSub}</div>}
-      </div>
+      {contextSub && <div className="mt-2 truncate text-sm text-muted-foreground">{contextSub}</div>}
     </div>
   );
   return (
@@ -108,6 +106,7 @@ export function AdminShell({
           <UserMenu user={user} />
         </div>
       </header>
+      <LiveAlerts portal="/admin" />
       <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
     </div>
   );

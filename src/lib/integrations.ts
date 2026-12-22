@@ -15,7 +15,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     name: "Scheduled worker (CRON_SECRET)",
     configured: Boolean(process.env.CRON_SECRET),
-    note: "Runs /api/cron/notifications: alerts staff about unclaimed jobs, opens expired revisit offers, sends queued emails. Without it, none of these run.",
+    note: "Runs /api/cron/notifications: alerts staff about unclaimed jobs, opens expired revisit offers, retries emails and phone alerts that did not go out. Most go out right after the action that raised them.",
   },
   {
     name: "Email notifications (Resend)",

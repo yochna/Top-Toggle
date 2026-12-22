@@ -1,5 +1,6 @@
 import { requirePro } from "@/lib/auth/context";
 import { getNotifications } from "@/lib/notifications";
+import { PhoneAlertsPrompt } from "@/components/notifications/phone-alerts";
 import { NotificationList } from "@/components/notifications/notification-list";
 
 export const metadata = { title: "Alerts" };
@@ -10,6 +11,7 @@ export default async function ProNotificationsPage() {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">Alerts</h1>
+      <PhoneAlertsPrompt text="Hear about new jobs even when the app is closed." />
       <NotificationList rows={rows} />
     </div>
   );

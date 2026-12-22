@@ -25,6 +25,8 @@ export default function PrivacyPage() {
             <li>Service requests, photos you upload, appointment times, estimates, payments and ratings.</li>
             <li>Your phone&apos;s location at the moment a Pro taps &ldquo;I&apos;ve arrived&rdquo; (Pros only), kept as proof of the visit.</li>
             <li>If you message us on WhatsApp: your number and the messages, deleted after 90 days.</li>
+            <li>If you turn on phone alerts: an address for your browser, removed when you turn them off or sign out there.</li>
+            <li>If you use Talk to a person in the help chat: your message. The rest of the chat isn&apos;t saved by us.</li>
             <li>Sign-in and security logs.</li>
           </ul>
           <p className="mt-2">Location: if you pin your address on the map or use your phone&apos;s location, we store that point with the address. A Pro&apos;s live location is shared only while they are on the way to a job, and deleted when they arrive or the job ends. We do not sell data or show ads.</p>
@@ -35,7 +37,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2 className="text-lg font-semibold">Services we use</h2>
-          <p className="mt-1">If you pay online, Razorpay handles the payment; we never see your card number, UPI PIN or bank login. WhatsApp messages travel through Meta. Our WhatsApp assistant is automated and may use an AI provider (Anthropic) to understand your message and write a reply. It gets the text of the chat and the booking details you ask about, not your address or phone number unless you type them. Send HUMAN for a person, or STOP to end the chat.</p>
+          <p className="mt-1">If you pay online, Razorpay handles the payment; we never see your card number, UPI PIN or bank login. WhatsApp messages travel through Meta. Phone alerts travel, encrypted, through your browser&apos;s maker (such as Google or Apple). Our help chat and WhatsApp assistant are automated and may use an AI provider (Anthropic) to understand your message and write a reply. It gets the text of the chat and the booking details you ask about, not your address or phone number unless you type them. Send HUMAN for a person, or STOP to end the chat.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Photos</h2>

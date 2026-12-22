@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 
-export type NotificationRow = { id: string; title: string; body: string; link: string | null; read_at: string | null; created_at: string };
+export type NotificationRow = { id: string; event: string; title: string; body: string; link: string | null; read_at: string | null; created_at: string };
 
 /**
  * Unread notifications for one portal (RLS: own rows only). Layouts pass the
@@ -14,7 +14,7 @@ export async function unreadCount(prefix: string): Promise<number> {
 
 /** Notifications, optionally only those whose link starts with a portal prefix. */
 export async function getNotifications(limit = 100, linkPrefix?: string): Promise<NotificationRow[]> {
-  let q = (await createClient()).from("notifications").select("id, title, body, link, read_at, created_at").order("created_at", { ascending: false }).limit(limit);
+  let q = (await createClient()).from("notifications").select("id, event, title, body, link, read_at, created_at").order("created_at", { ascending: false }).limit(limit);
   if (linkPrefix) q = q.like("link", `${linkPrefix}%`);
   const { data, error } = await q;
   if (error) throw new Error(error.message);

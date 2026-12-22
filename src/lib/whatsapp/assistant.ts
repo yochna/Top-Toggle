@@ -33,6 +33,12 @@ Rules:
 
 Write in the customer's language, plainly, in at most 80 words. No headings or tables.`;
 
+/** The same rules for the chat inside the website, where cancelling is a button on the job page. */
+const WEB_SYSTEM = SYSTEM
+  .replace("You answer WhatsApp messages for", "You answer the help chat on the website of")
+  .replace(/- To cancel or complain,.*\n/, "- To cancel or change the time, send them to the job's own link from get_my_bookings; both are free until the Pro sets off. For a problem after the work, they open the finished job and tap Raise a complaint.\n")
+  .replace("You can look things up and prepare a request.", "You can look things up.");
+
 const NO_INPUT = { type: "object" as const, properties: {}, required: [], additionalProperties: false };
 const TOOLS: Anthropic.Beta.BetaTool[] = [
   { name: "get_services", description: "Current services, prices, booking links, the visit charge and the areas we serve. Call before answering anything about services, prices, areas or how to book.", strict: true, input_schema: NO_INPUT },
@@ -55,11 +61,13 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   },
 ];
 
+const WEB_TOOLS = TOOLS.filter((t) => t.name !== "prepare_request").map((t) => (t.name === "get_my_bookings" ? { ...t, description: t.description?.replace("their WhatsApp is connected to an account", "they are signed in") } : t));
+
 const bookingsInput = z.object({ reference: z.string().max(40).nullable() });
 const requestInput = z.object({ action: z.enum(["cancel", "complaint"]), reference: z.string().min(3).max(40), text: z.string().max(1500) });
 const personInput = z.object({ reason: z.string().max(500), danger: z.boolean() });
 
-export type Turn = { waId: string; userId: string | null; body: string; history: { sender: string; body: string }[] };
+export type Turn = { /** The website's chat has no WhatsApp number and can't prepare requests. */ channel?: "web"; waId: string; userId: string | null; body: string; history: { sender: string; body: string }[] };
 /** `escalate` asks the caller to bring in a person. `fallback` means no usable answer. */
 export type Answer = { kind: "reply"; text: string } | { kind: "escalate"; reason: string; danger: boolean } | { kind: "fallback"; reason: string };
 
@@ -80,6 +88,8 @@ export async function answerWithAi(t: Turn): Promise<Answer> {
   const client = new Anthropic({ timeout: 20_000, maxRetries: 1 });
   const db = createAdminClient();
   const appUrl = publicEnv.appUrl();
+  const web = t.channel === "web";
+  const signIn = web ? `Sign in at ${appUrl}/login to see bookings here.` : `Sign in at ${appUrl}/app/account and tap Connect WhatsApp to see bookings here.`;
   const seen: string[] = [t.body];
   const bookings = new Map<string, ChatBooking>();
   let ask: string | null = null;
@@ -94,7 +104,7 @@ export async function answerWithAi(t: Turn): Promise<Answer> {
       });
     }
     if (name === "get_my_bookings") {
-      if (!t.userId) return JSON.stringify({ connected: false, tell_the_customer: `Sign in at ${appUrl}/app/account and tap Connect WhatsApp to see bookings here.` });
+      if (!t.userId) return JSON.stringify({ connected: false, tell_the_customer: signIn });
       const { reference } = bookingsInput.parse(input);
       const { data, error } = await db.rpc("tt_wa_bookings", { p_user_id: t.userId, p_reference: reference });
       if (error) throw new Error(error.message);
@@ -102,7 +112,7 @@ export async function answerWithAi(t: Turn): Promise<Answer> {
       for (const b of rows) bookings.set(b.reference, b);
       return JSON.stringify({ connected: true, bookings: rows.map((b) => ({ ...b, link: appUrl + b.link })) });
     }
-    if (name === "prepare_request") {
+    if (name === "prepare_request" && !web) {
       if (!t.userId) return JSON.stringify({ ok: false, message: `Their WhatsApp isn't connected. Send them to ${appUrl}/app/account to tap Connect WhatsApp.` });
       const p = requestInput.parse(input);
       const { data, error } = await db.rpc("tt_wa_propose", { p_wa_id: t.waId, p_action: p.action, p_reference: p.reference, p_text: p.text });
@@ -122,8 +132,8 @@ export async function answerWithAi(t: Turn): Promise<Answer> {
       const res = await client.beta.messages.create({
         model,
         max_tokens: 16_000,
-        system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-        tools: TOOLS,
+        system: [{ type: "text", text: web ? WEB_SYSTEM : SYSTEM, cache_control: { type: "ephemeral" } }],
+        tools: web ? WEB_TOOLS : TOOLS,
         messages,
         output_config: { effort: "low" },
         // Re-runs a wrongly declined request on another model. Haiku has no such fallback.
@@ -159,7 +169,7 @@ export async function answerWithAi(t: Turn): Promise<Answer> {
       const problem = checkReply(text, { bookings: Array.from(bookings.values()), text: seen.join("\n"), appUrl });
       if (problem) {
         console.warn("[whatsapp/ai] reply withheld:", problem);
-        return { kind: "reply", text: say.unsafe(appUrl) };
+        return { kind: "reply", text: web ? "I can't confirm that from here. Your job page always shows the latest." : say.unsafe(appUrl) };
       }
       return { kind: "reply", text };
     }

@@ -9,9 +9,10 @@ import { proVisitText } from "@/lib/visit-text";
 import { getJobContact, getProJob } from "@/lib/pro";
 import { uuidSchema } from "@/lib/validation/common";
 import { fmtWindow, inr, priceLine } from "@/lib/bookings";
-import { Icon } from "@/components/icons";
+import { JobHero } from "@/components/booking/job-hero";
+import { initials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { PriorityBadge, ProgressBar, Timeline } from "@/components/booking/status";
+import { Timeline } from "@/components/booking/status";
 import { AddPhotosDialog } from "@/components/booking/booking-actions";
 import { NextStep, proNextStep } from "@/components/booking/next-step";
 import { AutoRefresh } from "@/components/booking/auto-refresh";
@@ -66,18 +67,7 @@ export default async function ProJobPage(props: { params: Promise<{ id: string }
       {active && <AutoRefresh seconds={30} />}
       <Link href="/pro/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="h-4 w-4" />My jobs</Link>
 
-      <header className="flex items-start gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-mint text-brand-deep"><Icon name={b.category_icon ?? "wrench"} className="h-6 w-6" /></span>
-        <div className="min-w-0">
-          <h1 className="font-display text-xl font-bold leading-tight">{b.issue ?? b.category}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-            <span>{b.status === "cancelled" ? "Cancelled" : window}</span>
-            <PriorityBadge priority={b.priority} />
-          </div>
-        </div>
-      </header>
-
-      <ProgressBar status={b.status} />
+      <JobHero pro icon={b.category_icon ?? "wrench"} title={b.issue ?? b.category ?? "Job"} when={window} place={[b.area, b.city].filter(Boolean).join(", ")} priority={b.priority} status={b.status} />
 
       {(active || workDue) && (
         <NextStep step={proNextStep(b.status === "closed" ? "work_completed" : b.status, fee, visitDue?.amount, workDue?.amount)}>
@@ -94,25 +84,26 @@ export default async function ProJobPage(props: { params: Promise<{ id: string }
           )}
         </NextStep>
       )}
-      {b.status === "on_the_way" && <LocationSharer bookingId={b.id} />}
 
       {contact && (
-        <section className="space-y-3 rounded-2xl border bg-card p-4">
-          <div className="flex items-center gap-3">
+        <section className="space-y-4 rounded-2xl border bg-card p-4" aria-label="Customer">
+          <div className="flex gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-mint font-display text-sm font-bold text-brand-deep">{initials(contact.name ?? "Customer")}</span>
             <div className="min-w-0 flex-1">
-              <p className="font-medium">{contact.name ?? "Customer"}</p>
-              <p className="whitespace-pre-line text-sm text-muted-foreground">{addressLines(contact.address as AddressSnapshot)}</p>
-              <p className="mt-2 whitespace-pre-wrap break-words text-sm">{b.description}</p>
+              <p className="font-display text-lg font-bold leading-tight">{contact.name ?? "Customer"}</p>
+              <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{addressLines(contact.address as AddressSnapshot)}</p>
             </div>
           </div>
+          {b.description && <p className="whitespace-pre-wrap break-words rounded-xl bg-muted/60 px-3.5 py-3 text-sm">{b.description}</p>}
           <div className="grid grid-cols-2 gap-2">
-            {contact.phone && <Button asChild variant="outline"><a href={`tel:${contact.phone}`}><Phone />Call</a></Button>}
-            {directions && <Button asChild variant="outline"><a href={directions} target="_blank" rel="noreferrer"><Navigation />Directions</a></Button>}
+            {contact.phone && <Button asChild variant={b.status === "assigned" || b.status === "on_the_way" ? "secondary" : "outline"} size="lg"><a href={`tel:${contact.phone}`}><Phone />Call</a></Button>}
+            {directions && <Button asChild variant={b.status === "assigned" || b.status === "on_the_way" ? "secondary" : "outline"} size="lg"><a href={directions} target="_blank" rel="noreferrer"><Navigation />Directions</a></Button>}
           </div>
           {home && mapsConfigured() && <MapView home={home} className="h-44" />}
         </section>
       )}
 
+      {b.status === "on_the_way" && <LocationSharer bookingId={b.id} />}
       {b.status === "assigned" && <div className="flex justify-center"><ReleaseDialog bookingId={b.id} /></div>}
 
       {b.status === "closed" && review && (

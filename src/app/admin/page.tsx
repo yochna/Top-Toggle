@@ -1,66 +1,85 @@
 import Link from "next/link";
-import { AlertTriangle, ClipboardList, Inbox, MessageSquareWarning, Siren, UserCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, MessageSquareWarning, Siren, UserCheck, type LucideIcon } from "lucide-react";
 import { requireStaff } from "@/lib/auth/context";
-import { dashboardCounts, listJobs } from "@/lib/admin";
-import { StatCard } from "@/components/ui/stat-card";
-import { PageHeader } from "@/components/ui/misc";
-import { PriorityBadge } from "@/components/booking/status";
+import { dashboardCounts, listJobs, type AdminJobRow } from "@/lib/admin";
+import { JobRow } from "@/components/admin/job-row";
 import { AutoRefresh } from "@/components/booking/auto-refresh";
-import { fmtWindow } from "@/lib/bookings";
+import type { BookingStatus } from "@/lib/bookings";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Dashboard" };
 
+const STAGES: { label: string; key: BookingStatus[]; dot: string }[] = [
+  { label: "Waiting for a Pro", key: ["open"], dot: "bg-brand-spark" },
+  { label: "Pro accepted", key: ["assigned"], dot: "bg-brand-leaf" },
+  { label: "At the visit", key: ["on_the_way", "arrived"], dot: "bg-brand-leaf" },
+  { label: "Working", key: ["in_progress", "awaiting_approval"], dot: "bg-brand-leaf" },
+  { label: "To close", key: ["work_completed"], dot: "bg-white" },
+];
+
 export default async function AdminHome(props: { searchParams: Promise<{ denied?: string }> }) {
-  const searchParams = await props.searchParams;
-  const ctx = await requireStaff();
+  const [searchParams, ctx] = await Promise.all([props.searchParams, requireStaff()]);
   const canJobs = ctx.can("bookings.view_all");
-  const [c, unclaimed] = await Promise.all([dashboardCounts(), canJobs ? listJobs({ status: "unclaimed", limit: 20 }) : Promise.resolve([])]);
-  const stale = unclaimed.filter((j) => (j.unclaimed_minutes ?? 0) >= c.unclaimedMinutes);
+  const [c, jobs] = await Promise.all([dashboardCounts(), canJobs ? listJobs({ status: "active" }) : Promise.resolve([])]);
+  const isLate = (j: AdminJobRow) => (j.unclaimed_minutes ?? 0) >= c.unclaimedMinutes;
+  const open = jobs.filter((j) => j.status === "open").sort((a, b) => Number(b.priority === "emergency") - Number(a.priority === "emergency") || (b.unclaimed_minutes ?? 0) - (a.unclaimed_minutes ?? 0));
+  const moving = jobs.filter((j) => j.status !== "open");
+
+  const todo = ([
+    [c.emergencies, `emergenc${c.emergencies === 1 ? "y" : "ies"} open`, "Check that someone is on the way", "/admin/jobs?status=active", Siren, true],
+    [c.unclaimed, `job${c.unclaimed === 1 ? "" : "s"} waiting more than ${c.unclaimedMinutes} min`, "Assign a Pro yourself", "/admin/jobs?status=unclaimed", AlertTriangle, true],
+    [c.openComplaints, `open complaint${c.openComplaints === 1 ? "" : "s"}`, "Reply or arrange a revisit", "/admin/complaints", MessageSquareWarning, false],
+    [c.pendingPros, `Pro${c.pendingPros === 1 ? "" : "s"} to check`, "Look at their photo ID", "/admin/pros?status=pending", UserCheck, false],
+  ] as [number, string, string, string, LucideIcon, boolean][]).filter(([n]) => n > 0);
 
   return (
     <div className="space-y-8">
       <AutoRefresh seconds={60} />
       {searchParams.denied && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Your role doesn&apos;t include access to that page.</p>}
-      <PageHeader title="Today" description="What needs attention right now. Refreshes every minute." />
+      <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">Today</h1>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <Link href="/admin/jobs?status=unclaimed"><StatCard label="Waiting for a Pro" value={c.openJobs} icon={<Inbox />} /></Link>
-        <Link href="/admin/jobs?status=unclaimed"><StatCard label={`Unclaimed > ${c.unclaimedMinutes} min`} value={c.unclaimed} icon={<AlertTriangle />} tone={c.unclaimed ? "danger" : "default"} /></Link>
-        <Link href="/admin/jobs?status=active"><StatCard label="Live jobs" value={c.liveJobs} icon={<ClipboardList />} /></Link>
-        <Link href="/admin/jobs?status=active"><StatCard label="Emergencies open" value={c.emergencies} icon={<Siren />} tone={c.emergencies ? "warning" : "default"} /></Link>
-        <Link href="/admin/pros?status=pending"><StatCard label="Pros to review" value={c.pendingPros} icon={<UserCheck />} tone={c.pendingPros ? "warning" : "default"} /></Link>
-        <Link href="/admin/complaints"><StatCard label="Open complaints" value={c.openComplaints} icon={<MessageSquareWarning />} tone={c.openComplaints ? "warning" : "default"} /></Link>
-      </div>
+      <section aria-labelledby="todo">
+        <h2 id="todo" className="mb-3 font-display text-lg font-bold">Needs you now</h2>
+        {todo.length === 0 ? (
+          <p className="flex items-center gap-3 rounded-2xl bg-secondary px-5 py-4 text-sm"><CheckCircle2 className="h-5 w-5 text-primary" aria-hidden />Nothing right now. New work shows up here by itself.</p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {todo.map(([n, label, hint, href, I, urgent]) => (
+              <li key={label}>
+                <Link href={href} className={cn("flex h-full items-center gap-4 rounded-2xl border bg-card p-4 transition-colors hover:border-primary/40", urgent && "border-red-200 bg-red-50 hover:border-red-300")}>
+                  <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", urgent ? "bg-red-100 text-red-700" : "bg-brand-spark/20 text-amber-900")}><I className="h-5 w-5" aria-hidden /></span>
+                  <span className="min-w-0 flex-1"><span className="block font-semibold">{n} {label}</span><span className="block text-sm text-muted-foreground">{hint}</span></span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {canJobs && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-bold">Jobs no Pro has taken</h2>
-          {unclaimed.length === 0 ? (
-            <p className="rounded-xl border border-dashed bg-card px-4 py-6 text-center text-sm text-muted-foreground">Every open job has a Pro.</p>
-          ) : (
-            <div className="overflow-hidden rounded-xl border bg-card">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                  <tr><th className="px-4 py-2 font-medium">Job</th><th className="px-4 py-2 font-medium">Where</th><th className="hidden px-4 py-2 font-medium md:table-cell">When</th><th className="px-4 py-2 font-medium">Waiting</th></tr>
-                </thead>
-                <tbody className="divide-y">
-                  {unclaimed.map((j) => (
-                    <tr key={j.id} className={(j.unclaimed_minutes ?? 0) >= c.unclaimedMinutes ? "bg-red-50/50" : ""}>
-                      <td className="px-4 py-2.5">
-                        <Link href={`/admin/jobs/${j.id}`} className="font-medium hover:underline">{j.reference}</Link>
-                        <div className="text-xs text-muted-foreground">{j.category}{j.issue ? ` · ${j.issue}` : ""} <PriorityBadge priority={j.priority} /></div>
-                      </td>
-                      <td className="px-4 py-2.5">{j.area} <span className="text-muted-foreground">{j.pincode}</span></td>
-                      <td className="hidden px-4 py-2.5 md:table-cell">{fmtWindow(j.preferred_start, j.preferred_end)}</td>
-                      <td className="px-4 py-2.5 tabular-nums">{j.unclaimed_minutes} min</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {stale.length > 0 && <p className="text-sm text-muted-foreground">Open a job to see suggested Pros and assign one by hand.</p>}
-        </section>
+        <>
+          <section className="rounded-3xl bg-brand-deep p-5 text-white sm:p-6" aria-labelledby="stages">
+            <h2 id="stages" className="font-display text-lg font-bold text-white">Jobs in progress</h2>
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-5">
+              {STAGES.map((s) => (
+                <div key={s.label} className="flex flex-col-reverse justify-end gap-1">
+                  <dt className="flex items-center gap-1.5 text-sm text-white/75"><span className={cn("h-2 w-2 shrink-0 rounded-full", s.dot)} aria-hidden />{s.label}</dt>
+                  <dd className="font-display text-3xl font-extrabold leading-none tabular-nums">{jobs.filter((j) => s.key.includes(j.status)).length}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <div className="grid items-start gap-6 xl:grid-cols-2">
+            {([["Waiting for a Pro", open, "Every job has a Pro.", "/admin/jobs?status=unclaimed"], ["With a Pro", moving, "No visits under way.", "/admin/jobs?status=active"]] as const).map(([title, rows, none, href]) => (
+              <section key={title} className="overflow-hidden rounded-2xl border bg-card">
+                <div className="flex items-center justify-between border-b px-5 py-3.5"><h2 className="font-display text-lg font-bold">{title}</h2>{rows.length > 8 && <Link href={href} className="text-sm font-medium text-brand-deep hover:underline">See all {rows.length}</Link>}</div>
+                {rows.length ? <ul className="divide-y">{rows.slice(0, 8).map((j) => <li key={j.id}><JobRow j={j} late={isLate(j)} /></li>)}</ul> : <p className="px-5 py-8 text-center text-sm text-muted-foreground">{none}</p>}
+              </section>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

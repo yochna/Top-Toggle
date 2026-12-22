@@ -27,13 +27,15 @@ Supabase; it does not mean a feature is production-ready.
 
 | Integration | State | What works without it | To enable |
 |---|---|---|---|
-| Email (Resend) | Code complete, **pending keys** | Emails are queued and marked `pending_integration`; never reported as sent. In-app notifications work. | `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` (verified domain), `CRON_SECRET`, and a scheduler for `/api/cron/notifications`. |
-| Scheduling | Sweeper: pg_cron every 5 min (migration). Email worker: daily Vercel cron. | — | For emails sooner than daily, call `/api/cron/notifications` from an external scheduler or use a paid Vercel plan. |
+| Email (Resend) | Code complete, **pending keys** | Emails are queued and marked `pending_integration`; never reported as sent. In-app notifications work. | `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` (verified domain), `CRON_SECRET`. |
+| Phone alerts (web push) | Built; tested against a stand-in push service, **not yet on a real phone** | Alerts in the app, live every 30 s while it is open | Apply migration `20261231001000`, then each person taps Turn on. No keys: the site makes its own pair in `push_keys`. iPhones need the site added to the Home Screen first. |
+| Help chat on the website | Built. Free built-in answers, live job status for the signed-in customer, and messages to staff. **AI answers pending a key** | Everything except free-form AI answers | `ANTHROPIC_API_KEY`, `WHATSAPP_AI_MODEL` (shared with WhatsApp). Capped at 40 AI replies a day per customer, 10 per visitor and 2,000 in all. |
+| Scheduling | Sweeper: pg_cron every 5 min (migration). Alerts and emails go out right after the action that raised them; a daily Vercel cron catches the rest. | — | A failed email is retried by the next action or the daily run. For sooner, call `/api/cron/notifications` from an external scheduler. |
 | Phone OTP (SMS) | Pending provider | Email sign-in | SMS provider in Supabase → Authentication → Phone. |
 | Map tiles | Works with any XYZ tile URL | Without `NEXT_PUBLIC_MAP_TILE_URL` maps are hidden; pincode + "use my location" still work | Use a tile provider for production (OSM's public server forbids heavy use). |
 | Reverse geocoding | Not built | Customer types the address and drops a pin | — |
 | Online payments (Razorpay) | Code complete, **pending keys and a real test-mode run** | Cash/UPI recorded by the Pro or staff, numbered receipts | `RAZORPAY_*`; see DEPLOY step 6. `record_payment` still refuses `gateway`: only verified gateway results can create those entries. |
-| WhatsApp support chat (click-to-chat) | Built | Hidden until `NEXT_PUBLIC_DISPATCH_WHATSAPP` is set; in-app + email still work | Set the dedicated business number. No paid API needed. |
+| WhatsApp support chat (click-to-chat) | Built, inside the help chat and on job pages | Hidden until `NEXT_PUBLIC_DISPATCH_WHATSAPP` is set; in-app + email still work | Set the dedicated business number. No paid API needed. |
 | WhatsApp assistant | Code complete, **pending Meta setup and a real run** | Click-to-chat, in-app + email | `WHATSAPP_*`; AI replies also need `ANTHROPIC_API_KEY`, `WHATSAPP_AI_MODEL`. See DEPLOY step 7. |
 | Automated WhatsApp job updates | Not built | In-app + email | Needs approved message templates. The assistant only answers people who write first. |
 

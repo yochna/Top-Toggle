@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, RotateCcw, Search } from "lucide-react";
+import { BellRing, ChevronLeft, IndianRupee, RotateCcw, Search, Users } from "lucide-react";
+import { JobHero } from "@/components/booking/job-hero";
+import { PhoneAlertsPrompt } from "@/components/notifications/phone-alerts";
+import { HelpButton } from "@/components/help/help-button";
 import { requireCustomer } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { addressLines, getBookingDetail, getHistory, getProCard } from "@/lib/booking-detail";
 import { uuidSchema } from "@/lib/validation/common";
 import { isPast, todayIn } from "@/lib/utils";
-import { LIVE_STATUSES, fmtWindow, inr, priceLine } from "@/lib/bookings";
+import { LIVE_STATUSES, fmtWindow, inr, priceLine, timeAgo } from "@/lib/bookings";
 import { Button } from "@/components/ui/button";
 import { bookAgainHref } from "@/lib/book-link";
 import { Icon } from "@/components/icons";
@@ -73,18 +76,7 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
     <div className="space-y-6 pb-6">
       {active && <AutoRefresh seconds={b.status === "open" ? 20 : 30} />}
       <Link href="/app/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="h-4 w-4" />My jobs</Link>
-      <header className="flex items-start gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-mint text-brand-deep"><Icon name={b.category.icon} className="h-6 w-6" /></span>
-        <div className="min-w-0">
-          <h1 className="font-display text-xl font-bold leading-tight">{b.subcategory ?? b.category.name}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-            <span>{b.status === "cancelled" ? "Cancelled" : window}</span>
-            <PriorityBadge priority={b.priority} />
-          </div>
-        </div>
-      </header>
-
-      <ProgressBar status={b.status} />
+      <JobHero icon={b.category.icon} title={b.subcategory ?? b.category.name} when={window} place={[b.address.area, b.address.city].filter(Boolean).join(", ")} priority={b.priority} status={b.status} />
 
       {missed && (
         <section role="status" className="space-y-1 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
@@ -94,17 +86,25 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
       )}
 
       {b.status === "open" && !missed && (
-        <div className="flex items-start gap-3 rounded-2xl border border-dashed bg-card p-4">
-          <span className="relative mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center">
-            <span className="absolute inset-0 animate-pulse-ring rounded-full bg-primary/30" aria-hidden />
-            <Search className="relative h-4 w-4 text-primary" aria-hidden />
-          </span>
-          <div className="text-sm">
-            <p className="font-display text-lg font-bold leading-tight">Request sent. Finding a Pro</p>
-            <p className="mt-1 text-muted-foreground">Nothing to do now. We&apos;ll alert you when a Pro near {b.address.area ?? "you"} takes your job.</p>
+        <section className="space-y-5 rounded-3xl border bg-card p-5" role="status">
+          <div className="flex items-center gap-4">
+            <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-secondary">
+              <span className="absolute inset-3 animate-pulse-ring rounded-full bg-primary/40 motion-reduce:hidden" aria-hidden />
+              <Search className="relative h-5 w-5 text-primary" aria-hidden />
+            </span>
+            <div>
+              <h2 className="font-display text-lg font-bold leading-tight">Request sent. Finding a Pro</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">Sent {timeAgo(b.createdAt)}. You can close this page.</p>
+            </div>
           </div>
-        </div>
+          <ol className="space-y-3 border-t pt-4 text-sm">
+            <li className="flex gap-3"><Users className="h-5 w-5 shrink-0 text-primary" aria-hidden /><span>Pros near {b.address.area ?? "you"} can see your job. The first one free takes it.</span></li>
+            <li className="flex gap-3"><BellRing className="h-5 w-5 shrink-0 text-primary" aria-hidden /><span>We alert you with their name, photo and phone number.</span></li>
+            <li className="flex gap-3"><IndianRupee className="h-5 w-5 shrink-0 text-primary" aria-hidden /><span>{fee ? `You pay ${inr(fee.amount)} only when they reach your door.` : "You pay only once the work is done."} Cancelling now is free.</span></li>
+          </ol>
+        </section>
       )}
+      {active && <PhoneAlertsPrompt text={b.status === "open" ? "Get an alert on your phone when a Pro takes your job." : "Get job updates on your phone, even with the app closed."} />}
 
       <NextStep step={missed ? null : customerNextStep(b.status, fee, payee?.kind === "visit" ? payee.amount : null)}>
         {fee && ["on_the_way", "arrived"].includes(b.status) && ["not_due", "claimed"].includes(fee.status) && <CustomerArrival bookingId={b.id} fee={fee} code={code} />}
@@ -184,7 +184,7 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
           <Link href={`/app/complaints/new?job=${b.id}`} className="inline-block text-sm text-muted-foreground underline underline-offset-4">Not happy with the work? Raise a complaint</Link>
         )
       )}
-      {help && <a href={help} target="_blank" rel="noopener noreferrer" className="block text-sm text-muted-foreground underline underline-offset-4">Need help? Chat on WhatsApp</a>}
+      <HelpButton whatsapp={help} />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/app/(auth)/actions";
+import { forgetThisDevice } from "@/components/notifications/phone-alerts";
 import { initials } from "@/lib/utils";
 import { useInstallPrompt } from "@/components/pwa/use-install-prompt";
 
@@ -61,7 +62,7 @@ export function UserMenu({ user, compact }: { user: ShellUser; compact?: boolean
             <Download />Install app
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={() => signOut()}>
+        <DropdownMenuItem onSelect={async () => { await forgetThisDevice().catch(() => {}); await signOut(); }}>
           <LogOut />Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

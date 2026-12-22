@@ -37,7 +37,7 @@ export function parseCommand(text: string): Command | null {
 }
 
 const money = (n: number) => `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-const STATUS: Record<string, string> = {
+export const STATUS: Record<string, string> = {
   open: "looking for a Pro", assigned: "Pro assigned", on_the_way: "Pro on the way", arrived: "Pro has arrived", in_progress: "work in progress",
   awaiting_approval: "estimate waiting for your approval", work_completed: "work completed", closed: "closed", cancelled: "cancelled",
 };

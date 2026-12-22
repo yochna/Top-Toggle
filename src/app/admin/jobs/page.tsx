@@ -23,7 +23,7 @@ export default async function AdminJobs(props: { searchParams: Promise<{ status?
   const [rows, c] = await Promise.all([listJobs({ status }), dashboardCounts()]);
   return (
     <div className="space-y-5">
-      <PageHeader title="Jobs" description={`Pros claim jobs from the pool. Jobs open for more than ${c.unclaimedMinutes} minutes are flagged red; assign one by hand from the job page.`} />
+      <PageHeader title="Jobs" description={`Pros take jobs themselves. If one waits more than ${c.unclaimedMinutes} minutes, open it and assign a Pro.`} />
       <nav className="flex flex-wrap gap-1.5" aria-label="Filter">
         {FILTERS.map(([k, label]) => (
           <Link key={k} href={`/admin/jobs?status=${k}`} aria-current={status === k ? "page" : undefined}

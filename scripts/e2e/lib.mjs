@@ -54,3 +54,31 @@ export async function until(fn, { timeout = 20000, interval = 300 } = {}) {
   }
   return last;
 }
+
+/**
+ * A browser whose page loads wait until streamed content is in place. While a
+ * page streams in, React briefly keeps a hidden copy of each late part, which
+ * would match a locator twice.
+ */
+export async function launch(chromium) {
+  const browser = await chromium.launch();
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const context = await newContext(options);
+    const newPage = context.newPage.bind(context);
+    context.newPage = async () => {
+      const page = await newPage();
+      for (const name of ["goto", "reload"]) {
+        const load = page[name].bind(page);
+        page[name] = async (...args) => {
+          const response = await load(...args);
+          await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'), null, { timeout: 10000 });
+          return response;
+        };
+      }
+      return page;
+    };
+    return context;
+  };
+  return browser;
+}

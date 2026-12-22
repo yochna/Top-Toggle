@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
-import { WhatsAppSupport } from "@/components/support/whatsapp-support";
+import { HelpChat } from "@/components/help/help-chat";
 import "./globals.css";
 
 // One variable family: weight and size carry the hierarchy.
@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-IN" data-scroll-behavior="smooth" className={jakarta.variable}>
       <body className="min-h-dvh font-sans">
         {children}
-        <WhatsAppSupport />
+        <HelpChat />
         <Toaster position="top-center" richColors closeButton />
       </body>
     </html>

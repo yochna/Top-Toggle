@@ -15,7 +15,7 @@ import type { BookingStatus } from "@/lib/bookings";
 import { cn } from "@/lib/utils";
 
 /** On/off duty. Off-duty Pros don't see or get alerts for new jobs. */
-export function DutyToggle({ availability }: { availability: "available" | "off_duty" }) {
+export function DutyToggle({ availability, quiet }: { availability: "available" | "off_duty"; /** Beside something more important, such as the job in hand. */ quiet?: boolean }) {
   const { pending, run } = useAction();
   const on = availability === "available";
   return (
@@ -27,17 +27,17 @@ export function DutyToggle({ availability }: { availability: "available" | "off_
       onClick={() => run(() => setAvailability(on ? "off_duty" : "available"))}
       className={cn(
         "group flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-colors disabled:opacity-70",
-        on ? "border-transparent bg-brand-deep text-white" : "bg-card",
+        on && !quiet ? "border-transparent bg-brand-deep text-white" : "bg-card",
       )}
     >
-      <span className={cn("relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors", on ? "bg-primary" : "bg-muted text-muted-foreground")}>
-        {on && <span className="absolute inset-0 animate-pulse-ring rounded-full bg-primary/40" aria-hidden />}
+      <span className={cn("relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors", on ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
+        {on && !quiet && <span className="absolute inset-0 animate-pulse-ring rounded-full bg-primary/40" aria-hidden />}
         <Power className="relative h-5 w-5" aria-hidden />
       </span>
       <span className="flex-1">
         <span className="block font-display text-lg font-bold leading-tight">{on ? "You're on duty" : "You're off duty"}</span>
-        <span className={cn("block text-sm", on ? "text-white/70" : "text-muted-foreground")}>
-          {on ? "New jobs near you show up here and you get alerts. Tap to go off duty." : "Tap to go on duty and start seeing jobs near you."}
+        <span className={cn("block text-sm", on && !quiet ? "text-white/70" : "text-muted-foreground")}>
+          {on ? (quiet ? "Tap to go off duty after this job." : "New jobs near you show up here and you get alerts. Tap to go off duty.") : "Tap to go on duty and start seeing jobs near you."}
         </span>
       </span>
       <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted-foreground/30")} aria-hidden>

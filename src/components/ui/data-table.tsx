@@ -25,6 +25,7 @@ export function DataTable<T>({
   pageSize = 25,
   onRowClick,
   hiddenColumns = [],
+  phoneRow,
 }: {
   columns: ColumnDef<T, unknown>[];
   data: T[];
@@ -35,6 +36,8 @@ export function DataTable<T>({
   onRowClick?: (row: T) => void;
   /** Column ids kept for searching but not shown. */
   hiddenColumns?: string[];
+  /** On phones, show each row this way instead of a table that scrolls sideways. */
+  phoneRow?: (row: T) => React.ReactNode;
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
@@ -68,7 +71,8 @@ export function DataTable<T>({
         </div>
         {toolbar && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{toolbar}</div>}
       </div>
-      <div className="overflow-x-auto">
+      {phoneRow && (rows.length ? <ul className="divide-y md:hidden">{rows.map((r) => <li key={r.id}>{phoneRow(r.original)}</li>)}</ul> : <p className="px-5 py-12 text-center text-sm text-muted-foreground md:hidden">{empty}</p>)}
+      <div className={cn("overflow-x-auto", phoneRow && "hidden md:block")}>
         <table className="w-full text-sm">
           <thead className="bg-background text-left text-xs text-muted-foreground">
             {table.getHeaderGroups().map((hg) => (

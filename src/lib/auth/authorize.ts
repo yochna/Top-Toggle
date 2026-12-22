@@ -1,5 +1,6 @@
 import "server-only";
 import { getContext, type AppContext } from "./context";
+import { deliverAlertsSoon } from "@/lib/push/worker";
 import type { Permission } from "./permissions";
 
 /**
@@ -14,5 +15,7 @@ export async function authorize(
   if (opts.staff && !ctx.isStaff) return { ok: false, error: "You don't have permission to do that." };
   if (opts.pro && !ctx.pro) return { ok: false, error: "Set up your Pro profile first." };
   if (opts.anyOf?.length && !opts.anyOf.some((p) => ctx.can(p))) return { ok: false, error: "You don't have permission to do that." };
+  // Whatever this action changes, the people it alerts hear about it right after.
+  deliverAlertsSoon();
   return { ok: true, ctx };
 }

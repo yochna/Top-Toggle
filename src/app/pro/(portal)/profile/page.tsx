@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Pencil, Star } from "lucide-react";
+import { PhoneAlertsSetting } from "@/components/notifications/phone-alerts";
 import { requirePro } from "@/lib/auth/context";
 import { getCatalogue } from "@/lib/catalogue";
 import { getMyPro, listLeaves } from "@/lib/pro";
@@ -77,6 +78,8 @@ export default async function ProProfilePage() {
           )}
         </section>
       )}
+
+      <PhoneAlertsSetting />
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">Payout details</h2>

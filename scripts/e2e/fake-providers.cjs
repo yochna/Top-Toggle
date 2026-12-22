@@ -1,5 +1,5 @@
 /**
- * TEST ONLY. Stands in for api.razorpay.com, graph.facebook.com, api.anthropic.com and api.resend.com so the
+ * TEST ONLY. Stands in for api.razorpay.com, graph.facebook.com, api.anthropic.com, api.resend.com and Google's push service so the
  * end-to-end run can exercise our own code without credentials. It proves our
  * side of the integration, not the providers'. Never loaded by the app itself:
  *
@@ -10,6 +10,26 @@ const { randomUUID } = require("node:crypto");
 const file = process.env.FAKE_PROVIDERS_FILE;
 if (file && process.env.VERCEL) throw new Error("fake providers must never run on Vercel");
 if (file) {
+  // The push library uses https.request, not fetch. Keeps the encrypted message so the test can open it.
+  const https = require("node:https");
+  const { EventEmitter } = require("node:events");
+  const realRequest = https.request;
+  https.request = function (...args) {
+    const o = args[0];
+    if ((o?.hostname ?? o?.host) !== "fcm.googleapis.com") return realRequest.apply(this, args);
+    const req = new EventEmitter(), parts = [];
+    req.write = (c) => parts.push(Buffer.from(c));
+    req.setTimeout = req.destroy = () => req;
+    req.end = () => setImmediate(() => {
+      const s = load(), gone = /gone/.test(o.path);
+      (s.pushes ??= []).push({ path: o.path, headers: o.headers, body: Buffer.concat(parts).toString("base64") });
+      save(s);
+      const res = Object.assign(new EventEmitter(), { statusCode: gone ? 410 : 201, headers: {} });
+      args.at(-1)(res);
+      setImmediate(() => { res.emit("data", Buffer.from("")); res.emit("end"); });
+    });
+    return req;
+  };
   const real = globalThis.fetch;
   const load = () => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return { orders: {}, payments: {}, refunds: {}, sent: [] }; } };
   const save = (s) => fs.writeFileSync(file, JSON.stringify(s));
@@ -32,12 +52,12 @@ if (file) {
       return msg([{ type: "text", text: /paid/.test(asked) ? `${b.reference}: your payment has been received.` : `${b.reference} is cancelled.` }], "end_turn");
     }
     if (url.host === "api.resend.com") {
-      // Refuses the first attempt for an address with "flaky" in it; accepts the next.
-      const to = [body.to].flat()[0];
+      // Refuses the first attempt at every email to an address with "flaky" in it; accepts the next.
+      const to = [body.to].flat()[0], key = new Headers(init.headers).get("Idempotency-Key");
       s.mails = s.mails ?? []; s.mailTries = s.mailTries ?? {};
-      s.mailTries[to] = (s.mailTries[to] ?? 0) + 1;
-      if (/flaky/.test(to) && s.mailTries[to] === 1) { save(s); return json({ message: "down" }, 500); }
-      const m = { id: id("mail"), to, subject: body.subject, key: new Headers(init.headers).get("Idempotency-Key") };
+      s.mailTries[key] = (s.mailTries[key] ?? 0) + 1;
+      if (/flaky/.test(to) && s.mailTries[key] === 1) { save(s); return json({ message: "down" }, 500); }
+      const m = { id: id("mail"), to, subject: body.subject, key };
       s.mails.push(m); save(s); return json({ id: m.id });
     }
     if (url.host === "graph.facebook.com" && !init?.body) return json({ display_phone_number: "+91 98765 00000", verified_name: "Test" });

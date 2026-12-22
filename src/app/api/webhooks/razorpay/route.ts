@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { deliverAlertsSoon } from "@/lib/push/worker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseWebhook, verifyWebhookSignature } from "@/lib/payments/razorpay";
 import { paymentsConfig, recordRefundResult, settlePayment } from "@/lib/payments/service";
@@ -31,6 +32,7 @@ export async function POST(req: Request) {
   const { data: fresh, error } = await db.rpc("tt_gateway_event_begin", { p_event_id: eventId, p_type: event.type });
   if (error) return NextResponse.json({ error: "try again" }, { status: 500 });
   if (!fresh) return NextResponse.json({ ok: true, repeat: true });
+  deliverAlertsSoon();
 
   const finish = (e: string | null) => db.rpc("tt_gateway_event_finish", { p_event_id: eventId, p_error: e });
   try {

@@ -1,27 +1,29 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, MapPin, Phone } from "lucide-react";
 import { logPrivateView } from "@/lib/audit";
 import { requireStaff } from "@/lib/auth/context";
 import { addressLines, getBookingDetail, getHistory, getProCard } from "@/lib/booking-detail";
 import { getCustomerSummary, getInternalNotes, suggestPros } from "@/lib/admin";
 import { uuidSchema } from "@/lib/validation/common";
-import { fmtDateTime, fmtWindow, inr, priceLine } from "@/lib/bookings";
+import { fmtDateTime, fmtWindow, inr, priceLine, timeAgo } from "@/lib/bookings";
 import { getVisitFee } from "@/lib/visit-fee";
 import { getEstimates, getLedger, getOnlinePayments, getReview } from "@/lib/billing";
+import { initials } from "@/lib/utils";
 import { Icon } from "@/components/icons";
 import { PriorityBadge, StatusBadge, Timeline } from "@/components/booking/status";
 import { EstimateDecision, EstimateView } from "@/components/billing/estimate";
 import { PaymentPanel } from "@/components/billing/payments";
 import { Stars } from "@/components/billing/review";
-import { AssignPanel, NoteForm, StaffCancel } from "@/components/admin/jobs";
+import { AssignPanel } from "@/components/admin/assign";
+import { NoteForm, StaffCancel } from "@/components/admin/jobs";
 
 export const metadata = { title: "Job" };
 
 function Card({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border bg-card p-4 ${className ?? ""}`}>
-      <h2 className="mb-3 font-semibold">{title}</h2>
+    <section className={`rounded-2xl border bg-card p-5 ${className ?? ""}`}>
+      <h2 className="mb-4 font-display text-lg font-bold leading-tight">{title}</h2>
       {children}
     </section>
   );
@@ -54,27 +56,60 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
   return (
     <div className="space-y-6">
       <Link href="/admin/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="h-4 w-4" />Jobs</Link>
-      <header className="flex flex-wrap items-start gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-mint text-brand-deep"><Icon name={b.category.icon} className="h-5 w-5" /></span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold">{b.subcategory ?? b.category.name} <span className="font-normal text-muted-foreground">{b.reference}</span></h1>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+      <header className="flex flex-wrap items-start gap-4">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-mint text-brand-deep"><Icon name={b.category.icon} className="h-6 w-6" /></span>
+        <div className="min-w-[13rem] flex-1">
+          <h1 className="font-display text-2xl font-extrabold leading-tight tracking-[-0.02em]">{b.subcategory ?? b.category.name}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
             <StatusBadge status={b.status} /><PriorityBadge priority={b.priority} />
-            <span>{b.category.name} · posted {fmtDateTime(b.createdAt)}{b.claimedAt ? ` · ${b.assignedBy ? "assigned" : "claimed"} ${fmtDateTime(b.claimedAt)}` : ""}</span>
+            <span className="font-medium text-foreground">{b.reference}</span>
+            <span>Posted {timeAgo(b.createdAt)}</span>
+            {b.claimedAt && <span>{b.assignedBy ? "Assigned" : "Taken"} {timeAgo(b.claimedAt)}</span>}
           </div>
         </div>
         {active && ctx.can("bookings.manage") && <StaffCancel bookingId={b.id} />}
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-        <div className="space-y-6">
-          <Card title="Details">
-            <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-              <div><dt className="text-muted-foreground">Window</dt><dd>{b.priority === "emergency" ? "As soon as possible" : fmtWindow(b.preferredStart, b.preferredEnd)}</dd></div>
-              <div><dt className="text-muted-foreground">Price</dt><dd>{priceLine({ pricing_type: b.pricingType, base_amount: b.baseAmount })}</dd></div>
-              <div><dt className="text-muted-foreground">Customer</dt><dd>{customer?.full_name ?? "—"}<span className="block text-muted-foreground">{[b.address.contact_phone, customer?.email].filter(Boolean).join(" · ")}</span></dd></div>
-              <div><dt className="text-muted-foreground">Address</dt><dd className="whitespace-pre-line">{addressLines(b.address)}{b.lat !== null ? "\n(pinned on map)" : ""}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-muted-foreground">Problem</dt><dd className="whitespace-pre-wrap">{b.description}</dd></div>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
+        {/* First on a phone, on the right on a desktop: a job without a Pro is why staff are here. */}
+        <div className="min-w-0 space-y-6 lg:order-2">
+          <Card title={pro ? "Pro" : canAssign ? "Choose a Pro" : "Pro"} className={b.status === "open" ? "border-primary/30 shadow-raised" : undefined}>
+            {pro ? (
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-mint font-display font-bold text-brand-deep">{initials(pro.name)}</span>
+                <div className="min-w-0 flex-1 text-sm">
+                  <Link href={`/admin/pros/${pro.id}`} className="text-base font-semibold hover:underline">{pro.name}</Link>
+                  <p className="text-muted-foreground">{pro.jobs_completed} job{pro.jobs_completed === 1 ? "" : "s"} done{pro.rating_avg !== null ? `, rated ${Number(pro.rating_avg).toFixed(1)}` : ""}</p>
+                </div>
+                {pro.phone && <a href={`tel:${pro.phone}`} aria-label={`Call ${pro.name}`} className="flex h-10 w-10 items-center justify-center rounded-full border text-primary hover:bg-secondary"><Phone className="h-4 w-4" /></a>}
+              </div>
+            ) : <p className="text-sm text-muted-foreground">{b.status === "open" ? "Matching Pros on duty can already take this job themselves. Assign one if it has waited too long." : "No Pro on this job."}</p>}
+            {canAssign && (pro ? (
+              <details className="mt-4 border-t pt-3"><summary className="min-h-9 cursor-pointer text-sm font-semibold text-brand-deep">Change Pro</summary><div className="mt-3"><AssignPanel bookingId={b.id} suggestions={suggestions} currentProId={b.proId} /></div></details>
+            ) : <div className="mt-4"><AssignPanel bookingId={b.id} suggestions={suggestions} currentProId={b.proId} /></div>)}
+          </Card>
+          {ctx.can("notes.manage") && (
+            <Card title="Internal notes">
+              <NoteForm bookingId={b.id} />
+              <ul className="mt-3 space-y-2 text-sm">
+                {notes.map((n) => <li key={n.id} className="rounded-lg bg-muted/50 p-2.5"><p className="whitespace-pre-wrap">{n.body}</p><p className="mt-1 text-xs text-muted-foreground">{n.author} · {fmtDateTime(n.created_at)}</p></li>)}
+              </ul>
+            </Card>
+          )}
+        </div>
+
+        <div className="min-w-0 space-y-6 lg:order-1">
+          <Card title="Customer and job">
+            <div className="flex items-center gap-3 border-b pb-4">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted font-display text-sm font-bold">{initials(customer?.full_name ?? "Customer")}</span>
+              <div className="min-w-0 flex-1 text-sm"><p className="text-base font-semibold">{customer?.full_name ?? "Customer"}</p><p className="truncate text-muted-foreground">{[b.address.contact_phone, customer?.email].filter(Boolean).join(", ")}</p></div>
+              {b.address.contact_phone && <a href={`tel:${b.address.contact_phone}`} aria-label="Call the customer" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-primary hover:bg-secondary"><Phone className="h-4 w-4" /></a>}
+            </div>
+            <p className="my-4 whitespace-pre-wrap break-words rounded-xl bg-muted/60 px-4 py-3 text-sm">{b.description}</p>
+            <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+              <div><dt className="text-muted-foreground">When</dt><dd className="font-medium">{b.priority === "emergency" ? "As soon as possible" : fmtWindow(b.preferredStart, b.preferredEnd)}</dd></div>
+              <div><dt className="text-muted-foreground">Price</dt><dd className="font-medium">{priceLine({ pricing_type: b.pricingType, base_amount: b.baseAmount })}</dd></div>
+              <div><dt className="text-muted-foreground">Address</dt><dd className="whitespace-pre-line">{addressLines(b.address)}</dd><dd className="mt-1"><a className="inline-flex items-center gap-1 font-medium text-brand-deep underline-offset-4 hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.lat !== null ? `${b.lat},${b.lng}` : addressLines(b.address).replace(/\n/g, ", "))}`}><MapPin className="h-3.5 w-3.5" aria-hidden />Open in Maps</a></dd></div>
               {b.cancelReason && <div className="sm:col-span-2"><dt className="text-muted-foreground">Cancelled</dt><dd>{b.cancelReason}</dd></div>}
               {fee && <div><dt className="text-muted-foreground">Visit charge</dt><dd>{inr(fee.amount)} · {fee.status.replace("_", " ")}{fee.arrived_at ? ` · arrived ${fmtDateTime(fee.arrived_at)}` : ""}{ctx.can("visit_fees.manage") && fee.status !== "not_due" && <> · <Link className="underline" href="/admin/visit-charges?view=all">details</Link></>}</dd></div>}
               {b.revisitOf && <div><dt className="text-muted-foreground">Revisit of</dt><dd><Link className="underline" href={`/admin/jobs/${b.revisitOf}`}>earlier job</Link></dd></div>}
@@ -111,25 +146,6 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
           <Card title="Timeline"><Timeline items={[...history].reverse()} /></Card>
         </div>
 
-        <div className="space-y-6">
-          <Card title="Pro">
-            {pro ? (
-              <div className="text-sm">
-                <Link href={`/admin/pros/${pro.id}`} className="font-medium hover:underline">{pro.name}</Link>
-                <p className="text-muted-foreground">{pro.phone ?? ""}{pro.rating_avg !== null ? ` · ★ ${Number(pro.rating_avg).toFixed(1)}` : ""} · {pro.jobs_completed} jobs</p>
-              </div>
-            ) : <p className="text-sm text-muted-foreground">{b.status === "open" ? "Waiting in the pool. Any matching Pro on duty can take it." : "None."}</p>}
-            {canAssign && <div className="mt-4 border-t pt-4"><AssignPanel bookingId={b.id} suggestions={suggestions} currentProId={b.proId} /></div>}
-          </Card>
-          {ctx.can("notes.manage") && (
-            <Card title="Internal notes">
-              <NoteForm bookingId={b.id} />
-              <ul className="mt-3 space-y-2 text-sm">
-                {notes.map((n) => <li key={n.id} className="rounded-lg bg-muted/50 p-2.5"><p className="whitespace-pre-wrap">{n.body}</p><p className="mt-1 text-xs text-muted-foreground">{n.author} · {fmtDateTime(n.created_at)}</p></li>)}
-              </ul>
-            </Card>
-          )}
-        </div>
       </div>
     </div>
   );
