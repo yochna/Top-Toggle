@@ -42,6 +42,30 @@ export async function reviewProDocument(input: unknown): Promise<ActionResult> {
   return { ok: true, message: p.data.state === "verified" ? "Document verified." : "Document rejected." };
 }
 
+/**
+ * Approves a pending Pro in one step: accepts the photo ID staff just looked at,
+ * then the account. Takes that document's id, so an ID swapped in meanwhile isn't
+ * accepted unseen. review_pro() still refuses without a verified photo ID.
+ */
+export async function verifyPro(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["pros.approve"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ proId: uuidSchema, documentId: uuidSchema }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const s = createClient();
+  const { data: doc } = await s.from("pro_documents").select("state, kind").eq("id", p.data.documentId).eq("pro_id", p.data.proId).maybeSingle();
+  if (!doc || doc.kind !== "id_proof") return fail("Photo ID not found. Refresh the page.");
+  if (doc.state === "rejected") return fail("That photo ID was rejected. Ask the Pro for a new one.");
+  if (doc.state === "pending") {
+    const r = await s.rpc("review_pro_document", { p_document_id: p.data.documentId, p_state: "verified", p_note: null });
+    if (r.error) return fromDbError(r.error, "Could not accept the photo ID.");
+  }
+  const { error } = await s.rpc("review_pro", { p_pro_id: p.data.proId, p_action: "approve", p_note: null });
+  revalidatePath("/admin", "layout");
+  if (error) return fromDbError(error, "Could not verify the Pro.");
+  return { ok: true, message: "Verified. We've told them to go on duty." };
+}
+
 /** Opens an ID document through a one-minute signed link. RLS on storage repeats the check. */
 export async function openProDocument(documentId: string): Promise<ActionResult<{ url: string }>> {
   const a = await authorize({ anyOf: ["pros.approve"] });

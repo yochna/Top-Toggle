@@ -11,6 +11,7 @@ import { Icon } from "@/components/icons";
 import { PriorityBadge, ProgressBar, StatusBadge, Timeline } from "@/components/booking/status";
 import { AddPhotosDialog, CancelDialog, CompletionPrompt, RescheduleDialog } from "@/components/booking/booking-actions";
 import { LiveTracker } from "@/components/booking/live-tracker";
+import { NextStep, customerNextStep } from "@/components/booking/next-step";
 import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { ProCardView } from "@/components/booking/pro-card";
 import type { SlotRow } from "@/lib/actions/bookings";
@@ -88,6 +89,8 @@ export default async function CustomerJobPage({ params, searchParams }: { params
           </div>
         </div>
       )}
+
+      <NextStep step={customerNextStep(b.status, fee)} />
 
       {pro && <ProCardView pro={pro} live={live} />}
       {b.status === "on_the_way" && <LiveTracker bookingId={b.id} home={home} />}

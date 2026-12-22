@@ -74,6 +74,20 @@ export function parseWhatsAppWebhook(rawBody: string, phoneNumberId: string): { 
 
 export type SendResult = { ok: true; id: string } | { ok: false; error: string; retryable: boolean };
 
+/** Reads the number's own profile: proves the token, number id and API version without messaging anyone. */
+export async function checkWhatsAppNumber(cfg: WhatsAppConfig, fetchImpl: typeof fetch = fetch): Promise<{ ok: true; number: string } | { ok: false; error: string }> {
+  try {
+    const res = await fetchImpl(`https://graph.facebook.com/${cfg.apiVersion}/${cfg.phoneNumberId}?fields=display_phone_number,verified_name`, {
+      headers: { Authorization: `Bearer ${cfg.accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(10_000),
+    });
+    const j = obj(await res.json().catch(() => null));
+    if (res.ok && str(j.display_phone_number)) return { ok: true, number: [str(j.display_phone_number), str(j.verified_name)].filter(Boolean).join(" · ") };
+    return { ok: false, error: `${res.status} ${str(obj(j.error).message)}`.trim().slice(0, 300) };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Network error" };
+  }
+}
+
 /** Free-form text. Meta allows this only within 24 hours of the customer's last message. */
 export async function sendWhatsAppText(cfg: WhatsAppConfig, to: string, body: string, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
   try {

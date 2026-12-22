@@ -109,13 +109,12 @@ try {
   await snap(staff, "admin-pros");
   for (const id of [proId, rivalProId]) {
     await staff.goto(`/admin/pros/${id}`);
-    await staff.getByRole("button", { name: "Verify", exact: true }).click();
-    assert(await until(async () => (await admin.from("pro_documents").select("state").eq("pro_id", id).single()).data?.state === "verified"), "staff verify the document");
-    await staff.reload();
+    assert(await staff.getByRole("button", { name: "Verify Pro" }).isDisabled(), "staff must confirm they checked the ID");
+    await staff.getByRole("checkbox").check();
     if (id === proId) await snap(staff, "admin-pro");
     await staff.getByRole("button", { name: "Verify Pro" }).click();
-    await staff.getByRole("dialog").getByRole("button", { name: "Verify Pro" }).click();
-    assert(await until(async () => (await admin.from("pros").select("status").eq("id", id).single()).data?.status === "approved"), "staff approve the Pro");
+    assert(await until(async () => (await admin.from("pros").select("status").eq("id", id).single()).data?.status === "approved"), "staff verify the ID and the Pro in one step");
+    assert((await admin.from("pro_documents").select("state").eq("pro_id", id).single()).data?.state === "verified", "the photo ID is recorded as verified");
   }
 
   // --- Customer books from the rate card ---------------------------------
@@ -289,10 +288,22 @@ try {
   must(await custApi.rpc("transition_booking", { p_booking_id: job2, p_to: "cancelled", p_note: "No longer needed" }));
   assert(!must(await admin.from("payments").select("amount_payable").eq("booking_id", job2)).some((p) => Number(p.amount_payable) > 0), "cancelled job owes nothing");
 
+  if (FAKE) {
+    await staff.goto("/admin/settings");
+    for (const [name, said] of [["Test Online payments", /accepted your test keys/], ["Test WhatsApp assistant (Business", /Connected to/], ["Test WhatsApp assistant: AI", /key and model work/]]) {
+      await staff.getByRole("button", { name }).click();
+      await staff.getByText(said).first().waitFor();
+    }
+    assert(true, "connection tests report each provider");
+    await snap(staff, "admin-settings");
+  }
+
   // --- Unsigned-in and wrong-role access ----------------------------------
   const anon = await session(null);
   for (const path of ["/app", "/pro", "/admin", "/admin/whatsapp"]) { await anon.goto(path); assert(new URL(anon.url()).pathname === "/login", `${path} needs sign-in`); }
   await cust.goto("/admin/visit-charges");
+  await snap(cust, "not-staff");
+  assert(new URL(cust.url()).pathname === "/not-staff" && (await cust.locator("body").innerText()).includes(emails.customer), "a customer opening the console is told why it won't open");
   assert(!new URL(cust.url()).pathname.startsWith("/admin/visit"), "customer can't open the admin app");
   await Promise.all([pro.goto("/pro/earnings"), staff.goto("/admin/payments"), cust.goto("/app/account")]);
   await Promise.all([snap(pro, "earnings"), snap(staff, "admin-payments")]);

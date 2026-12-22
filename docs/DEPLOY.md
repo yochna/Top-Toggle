@@ -147,6 +147,9 @@ modify or drop v1 tables.
 
 ## 6. Online payments (Razorpay)
 
+Admin → Settings → Integrations lists what is still missing, gives the webhook
+URLs for steps 6 and 7, and has a Test button that checks the keys with each provider.
+
 Do this on a preview deployment with a separate Supabase project first.
 
 - [ ] Create **test** API keys and a webhook in the Razorpay dashboard. URL

@@ -102,6 +102,8 @@ export function razorpayClient(cfg: Pick<RazorpayConfig, "keyId" | "keySecret">,
 
   const id = encodeURIComponent;
   return {
+    /** Any signed read proves the keys work. */
+    ping: () => call("GET", "/payments?count=1", (v) => (isObj(v) && Array.isArray(v.items) ? true : null)),
     createOrder: (o: { amountPaise: number; receipt: string; notes: Record<string, string> }) =>
       call("POST", "/orders", (v) => (isObj(v) && str(v.id)?.startsWith("order_") && v.amount === o.amountPaise && v.currency === "INR" ? { id: v.id as string } : null), {
         amount: o.amountPaise, currency: "INR", receipt: o.receipt.slice(0, 40), notes: o.notes,

@@ -20,6 +20,7 @@ if (file) {
     if (url.host !== "api.razorpay.com" && url.host !== "graph.facebook.com" && url.host !== "api.anthropic.com") return real(input, init);
     const s = load();
     const body = init?.body ? JSON.parse(init.body) : {};
+    if (url.host === "api.anthropic.com" && url.pathname.startsWith("/v1/models/")) return json({ id: url.pathname.split("/").at(-1), type: "model", display_name: "Test", created_at: "2026-01-01T00:00:00Z" });
     if (url.host === "api.anthropic.com") {
       // Scripted: look the bookings up first, then answer honestly, or lie when asked "am I paid".
       const last = body.messages.at(-1);
@@ -30,12 +31,14 @@ if (file) {
       const b = JSON.parse(last.content[0].content).bookings[0];
       return msg([{ type: "text", text: /paid/.test(asked) ? `${b.reference}: your payment has been received.` : `${b.reference} is cancelled.` }], "end_turn");
     }
+    if (url.host === "graph.facebook.com" && !init?.body) return json({ display_phone_number: "+91 98765 00000", verified_name: "Test" });
     if (url.host === "graph.facebook.com") {
       const m = { id: `wamid.${randomUUID()}`, to: body.to, body: body.text?.body };
       s.sent.push(m); save(s);
       return json({ messages: [{ id: m.id }] });
     }
     const [, , kind, key, action] = url.pathname.split("/");
+    if (kind === "payments" && !key) return json({ entity: "collection", count: 0, items: [] });
     if (kind === "orders" && init?.method === "POST") { const o = { id: id("order"), amount: body.amount, currency: body.currency }; s.orders[o.id] = o; save(s); return json(o); }
     if (kind === "orders" && action === "payments") return json({ items: Object.values(s.payments).filter((p) => p.order_id === key) });
     if (kind === "payments" && action === "refund") {

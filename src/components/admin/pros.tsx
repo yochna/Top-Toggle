@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/input";
 import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAction } from "@/lib/use-action";
-import { openProDocument, reviewPro, reviewProDocument } from "@/lib/actions/admin";
+import { openProDocument, reviewPro, reviewProDocument, verifyPro } from "@/lib/actions/admin";
 import type { AdminProRow } from "@/lib/admin";
 import { DOCUMENT_KIND_LABEL, DOCUMENT_STATE, PRO_STATUS } from "@/lib/pro-status";
 import { fmtDateTime } from "@/lib/bookings";
@@ -48,9 +48,22 @@ export function ProsTable({ rows }: { rows: AdminProRow[] }) {
   return <DataTable columns={columns} data={rows} searchPlaceholder="Search name, phone, skill, pincode…" onRowClick={(p) => router.push(`/admin/pros/${p.id}`)} empty="No Pros here." pageSize={50} />;
 }
 
+async function openDocument(id: string) {
+  // Open the tab during the click so popup blockers allow it, then point it at the link.
+  const tab = window.open("", "_blank");
+  if (tab) tab.opener = null;
+  const r = await openProDocument(id);
+  if (!r.ok || !r.data) {
+    tab?.close();
+    toast.error(r.ok ? "Could not open the document." : r.error);
+    return;
+  }
+  if (tab) tab.location.href = r.data.url;
+  else toast.error("Allow pop-ups for this site to open documents.");
+}
+
 /** Which actions fit each status. review_pro() enforces the same table. */
 const ACTIONS = {
-  approve: { label: "Verify Pro", desc: "They can go on duty and take jobs. Verify their photo ID below first.", note: false, variant: "default" as const },
   reject: { label: "Reject", desc: "They can fix what you describe and submit again.", note: true, variant: "destructive" as const },
   suspend: { label: "Suspend", desc: "They're taken off duty. Jobs they've claimed but not started go back to the pool.", note: true, variant: "destructive" as const },
   reinstate: { label: "Reinstate", desc: "They can go back on duty.", note: false, variant: "default" as const },
@@ -59,13 +72,41 @@ const ACTIONS = {
 };
 const BY_STATUS: Record<string, (keyof typeof ACTIONS)[]> = {
   draft: ["deactivate"],
-  pending: ["approve", "reject", "deactivate"],
+  pending: ["reject", "deactivate"],
   approved: ["suspend", "deactivate"],
   rejected: ["deactivate"],
   suspended: ["reinstate", "deactivate"],
   deactivated: ["reactivate"],
 };
 type ProAction = keyof typeof ACTIONS;
+
+/** The whole check in one place: open the ID, compare, verify. */
+export function VerifyProCard({ proId, name, documents }: { proId: string; name: string; documents: { id: string; kind: string; state: string }[] }) {
+  const [checked, setChecked] = useState(false);
+  const { pending, run } = useAction();
+  const id = documents.find((d) => d.kind === "id_proof" && d.state !== "rejected");
+  if (!id) {
+    return (
+      <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <h2 className="font-semibold">Waiting for a photo ID</h2>
+        <p className="mt-1">{name} hasn&apos;t uploaded one yet, so they can&apos;t be verified. They see a reminder when they sign in.</p>
+      </section>
+    );
+  }
+  return (
+    <section className="space-y-4 rounded-xl border border-primary/40 bg-secondary p-4">
+      <div>
+        <h2 className="font-semibold">Verify {name}</h2>
+        <p className="mt-1 text-sm text-secondary-foreground">Once verified, they can go on duty and take jobs.</p>
+      </div>
+      <ol className="space-y-3 text-sm">
+        <li className="flex flex-wrap items-center gap-3"><span>1. Look at the photo ID.</span><Button size="sm" variant="outline" onClick={() => openDocument(id.id)}>Open photo ID</Button></li>
+        <li><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={checked} onChange={(e) => setChecked(e.target.checked)} /><span>2. The ID is readable and the name on it is <strong>{name}</strong>.</span></label></li>
+      </ol>
+      <Button disabled={!checked} loading={pending} onClick={() => run(() => verifyPro({ proId, documentId: id.id }))}>Verify Pro</Button>
+    </section>
+  );
+}
 
 export function ProDecision({ proId, status }: { proId: string; status: string }) {
   const available = BY_STATUS[status] ?? [];
@@ -103,20 +144,6 @@ export function ProDocuments({ documents }: { documents: { id: string; kind: str
   const { pending, run } = useAction();
   if (!documents.length) return <p className="text-sm text-muted-foreground">Nothing uploaded yet. A photo ID is needed before this Pro can be verified.</p>;
 
-  async function open(id: string) {
-    // Open the tab during the click so popup blockers allow it, then point it at the link.
-    const tab = window.open("", "_blank");
-    if (tab) tab.opener = null;
-    const r = await openProDocument(id);
-    if (!r.ok || !r.data) {
-      tab?.close();
-      toast.error(r.ok ? "Could not open the document." : r.error);
-      return;
-    }
-    if (tab) tab.location.href = r.data.url;
-    else toast.error("Allow pop-ups for this site to open documents.");
-  }
-
   return (
     <>
       <ul className="divide-y rounded-xl border text-sm">
@@ -126,8 +153,8 @@ export function ProDocuments({ documents }: { documents: { id: string; kind: str
               <p className="flex items-center gap-2 font-medium">{DOCUMENT_KIND_LABEL[d.kind] ?? d.kind}<Badge tone={DOCUMENT_STATE[d.state][1]}>{DOCUMENT_STATE[d.state][0]}</Badge></p>
               <p className="text-xs text-muted-foreground">Uploaded {fmtDateTime(d.created_at)}{d.review_note ? ` · ${d.review_note}` : ""}</p>
             </div>
-            <Button size="sm" variant="outline" onClick={() => open(d.id)}>Open</Button>
-            {d.state !== "verified" && <Button size="sm" loading={pending} onClick={() => run(() => reviewProDocument({ documentId: d.id, state: "verified" }))}>Verify</Button>}
+            <Button size="sm" variant="outline" onClick={() => openDocument(d.id)}>Open</Button>
+            {d.state !== "verified" && d.kind !== "id_proof" && <Button size="sm" loading={pending} onClick={() => run(() => reviewProDocument({ documentId: d.id, state: "verified" }))}>Verify</Button>}
             {d.state !== "rejected" && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setNote(""); setRejecting(d.id); }}>Reject</Button>}
           </li>
         ))}

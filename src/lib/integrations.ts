@@ -1,4 +1,5 @@
 import "server-only";
+import { publicEnv } from "@/lib/env";
 import { aiConfigured } from "@/lib/whatsapp/assistant";
 import { whatsappConfig } from "@/lib/whatsapp/service";
 import { paymentsConfig } from "@/lib/payments/service";
@@ -6,7 +7,11 @@ import { paymentsConfig } from "@/lib/payments/service";
 const pay = paymentsConfig();
 
 /** What is and isn't wired up. Derived from server env; never exposes values. */
-export const INTEGRATIONS: { name: string; configured: boolean; note: string }[] = [
+type Integration = { name: string; configured: boolean; note: string; test?: "razorpay" | "whatsapp" | "ai"; missing?: string[]; webhook?: string };
+const missing = (...keys: string[]) => keys.filter((k) => !process.env[k]?.trim());
+const appUrl = publicEnv.appUrl();
+const testKeysIgnored = !pay && process.env.RAZORPAY_KEY_ID?.trim().startsWith("rzp_test_") && process.env.VERCEL_ENV === "production";
+export const INTEGRATIONS: Integration[] = [
   {
     name: "Scheduled worker (CRON_SECRET)",
     configured: Boolean(process.env.CRON_SECRET),
@@ -35,7 +40,12 @@ export const INTEGRATIONS: { name: string; configured: boolean; note: string }[]
   {
     name: pay?.mode === "test" ? "Online payments (Razorpay, TEST mode)" : "Online payments (Razorpay)",
     configured: Boolean(pay?.webhookSecret),
-    note: "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET. Without them only cash and UPI payments are recorded. Test keys are ignored on the production site.",
+    note: testKeysIgnored
+      ? "Test keys are ignored on the live site. For a trial before launch, also set RAZORPAY_ALLOW_TEST_MODE to true."
+      : "Customers pay by card, UPI or netbanking after the work. Without it, only cash and UPI recorded by the Pro.",
+    test: "razorpay",
+    missing: missing("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"),
+    webhook: `${appUrl}/api/webhooks/razorpay`,
   },
   {
     name: "WhatsApp support chat (click-to-chat)",
@@ -45,11 +55,16 @@ export const INTEGRATIONS: { name: string; configured: boolean; note: string }[]
   {
     name: "WhatsApp assistant (Business Platform)",
     configured: whatsappConfig() !== null,
-    note: "WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_API_VERSION. Answers customers who message first; it never starts a chat.",
+    note: "Answers customers who message first; it never starts a chat.",
+    test: "whatsapp",
+    missing: missing("WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_API_VERSION"),
+    webhook: `${appUrl}/api/webhooks/whatsapp`,
   },
   {
     name: "WhatsApp assistant: AI replies",
     configured: aiConfigured(),
-    note: "ANTHROPIC_API_KEY and WHATSAPP_AI_MODEL. Without them the assistant answers with a fixed menu and hands over to staff.",
+    note: "Without it, the assistant answers with a fixed menu and hands over to staff.",
+    test: "ai",
+    missing: missing("ANTHROPIC_API_KEY", "WHATSAPP_AI_MODEL"),
   },
 ];

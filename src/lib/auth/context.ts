@@ -74,7 +74,7 @@ export async function requireUser(): Promise<AppContext> {
 /** Staff console gate; optionally a specific permission. */
 export async function requireStaff(permission?: Permission): Promise<AppContext> {
   const ctx = await requireUser();
-  if (!ctx.isStaff) redirect(homePathFor(ctx));
+  if (!ctx.isStaff) redirect("/not-staff");
   if (permission && !ctx.can(permission)) redirect("/admin?denied=" + encodeURIComponent(permission));
   return ctx;
 }

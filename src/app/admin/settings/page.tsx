@@ -5,6 +5,7 @@ import { HolidayForm, RemoveHoliday, SettingsForm } from "@/components/admin/set
 import { fmtDate } from "@/lib/bookings";
 import { todayIn } from "@/lib/utils";
 import { INTEGRATIONS } from "@/lib/integrations";
+import { TestIntegration } from "@/components/admin/test-integration";
 
 export const metadata = { title: "Settings" };
 
@@ -43,7 +44,11 @@ export default async function AdminSettings() {
           {INTEGRATIONS.map((i) => (
             <li key={i.name} className="flex items-start gap-3 py-2.5">
               <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${i.configured ? "bg-primary" : "bg-amber-500"}`} aria-hidden />
-              <span className="flex-1"><span className="font-medium">{i.name}</span> <span className="text-muted-foreground">· {i.configured ? "configured" : "pending"}</span><span className="block text-muted-foreground">{i.note}</span></span>
+              <span className="flex-1"><span className="font-medium">{i.name}</span> <span className="text-muted-foreground">· {i.configured ? "configured" : "pending"}</span><span className="block text-muted-foreground">{i.note}</span>
+                {!!i.missing?.length && <span className="mt-1 block">Add in Vercel, then redeploy: {i.missing.map((k) => <code key={k} className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-xs">{k}</code>)}</span>}
+                {i.webhook && <span className="mt-1 block text-muted-foreground">Webhook URL: <code className="select-all break-all rounded bg-muted px-1.5 py-0.5 text-xs text-foreground">{i.webhook}</code></span>}
+              </span>
+              {i.test && i.configured && <TestIntegration id={i.test} name={i.name} />}
             </li>
           ))}
         </ul>

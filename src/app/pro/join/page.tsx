@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { requireUser } from "@/lib/auth/context";
 import { getCatalogue } from "@/lib/catalogue";
 import { getMyPro, listMyDocuments, proSettings } from "@/lib/pro";
+import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { DocumentUpload, SubmitApplication } from "@/components/pro/documents";
 import { ProProfileForm } from "@/components/pro/profile-form";
 import { cn } from "@/lib/utils";
@@ -46,11 +47,19 @@ export default async function JoinPage({ searchParams }: { searchParams: { edit?
           <Steps current={waiting && hasId ? 2 : 1} />
           <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">{waiting && hasId ? "We're checking your details" : "Verify who you are"}</h1>
           <p className="mt-2 text-muted-foreground">
-            {waiting && hasId ? "You'll get an alert when you're verified. You can take jobs after that." : "Customers let you into their homes, so our team checks a photo ID before your first job. Aadhaar, PAN, driving licence, voter ID or passport all work."}
+            {waiting && hasId ? "There's nothing more for you to do. Our team is looking at your photo ID, and this page moves on by itself once you're verified. Then go on duty to see jobs." : "Customers let you into their homes, so our team checks a photo ID before your first job. Aadhaar, PAN, driving licence, voter ID or passport all work."}
           </p>
-          {pro.statusNote && <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{pro.statusNote}</p>}
+          {pro.statusNote && !(waiting && hasId) && <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{pro.statusNote}</p>}
         </div>
-        <DocumentUpload userId={ctx.userId} documents={documents} />
+        {waiting && hasId ? (
+          <>
+            <AutoRefresh seconds={30} />
+            <details className="rounded-2xl border bg-card px-4 py-3 text-sm">
+              <summary className="cursor-pointer font-medium">My documents</summary>
+              <div className="mt-4"><DocumentUpload userId={ctx.userId} documents={documents} /></div>
+            </details>
+          </>
+        ) : <DocumentUpload userId={ctx.userId} documents={documents} />}
         {(pro.status === "draft" || pro.status === "rejected") && <SubmitApplication ready={hasId} label={pro.status === "rejected" ? "Submit again" : "Submit for review"} />}
         <p className="text-center text-sm"><Link className="text-muted-foreground underline underline-offset-4" href="/pro/join?edit=1">Edit my details</Link></p>
       </div>

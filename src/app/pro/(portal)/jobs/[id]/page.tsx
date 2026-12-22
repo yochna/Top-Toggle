@@ -12,6 +12,7 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { PriorityBadge, StatusBadge, Timeline } from "@/components/booking/status";
 import { AddPhotosDialog } from "@/components/booking/booking-actions";
+import { NextStep, proNextStep } from "@/components/booking/next-step";
 import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { MapView, mapsConfigured } from "@/components/map/map-view";
 import { getEstimates, getLedger, getReview } from "@/lib/billing";
@@ -40,6 +41,7 @@ export default async function ProJobPage({ params }: { params: { id: string } })
   const pending = estimates.find((e) => e.status === "pending");
   const shownEstimates = estimates.filter((e) => e.status !== "superseded");
   const canEstimate = ["arrived", "in_progress"].includes(b.status) && !pending;
+  const needsCode = b.status === "arrived" && !!fee?.can_enter_code;
   const home = contact?.lat != null && contact?.lng != null ? { lat: contact.lat, lng: contact.lng } : null;
   const directions = home
     ? `https://www.google.com/maps/dir/?api=1&destination=${home.lat},${home.lng}`
@@ -62,6 +64,19 @@ export default async function ProJobPage({ params }: { params: { id: string } })
         </div>
       </header>
 
+      {active && (
+        <NextStep step={proNextStep(b.status, fee)}>
+          {needsCode && fee && <ProVisitCharge bookingId={b.id} fee={fee} />}
+          <div className="space-y-2">
+            <StepButtons bookingId={b.id} status={b.status} />
+            {canEstimate && (
+              <EstimateForm bookingId={b.id} revising={estimates.length > 0} trigger={<Button variant="outline" size="lg" className="w-full"><FileText />{estimates.length ? "Send a new estimate" : "Extra work? Send an estimate"}</Button>} />
+            )}
+          </div>
+        </NextStep>
+      )}
+      {b.status === "on_the_way" && <LocationSharer bookingId={b.id} />}
+
       {contact && (
         <section className="space-y-3 rounded-2xl border bg-card p-4">
           <div className="flex items-center gap-3">
@@ -78,25 +93,8 @@ export default async function ProJobPage({ params }: { params: { id: string } })
         </section>
       )}
 
-      {fee && <ProVisitCharge bookingId={b.id} fee={fee} />}
-
-      {b.status === "on_the_way" && <LocationSharer bookingId={b.id} />}
-
-      {active && (
-        <section className="space-y-2">
-          {b.status === "awaiting_approval" && (
-            <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Waiting for the customer to approve your estimate. You&apos;ll get an alert when they answer.</p>
-          )}
-          {b.status === "work_completed" && (
-            <p className="rounded-2xl bg-secondary px-4 py-3 text-sm">Work marked complete. Record the payment you received below. The customer confirms and closes the job.</p>
-          )}
-          <StepButtons bookingId={b.id} status={b.status} />
-          {canEstimate && (
-            <EstimateForm bookingId={b.id} revising={estimates.length > 0} trigger={<Button variant="outline" size="lg" className="w-full"><FileText />{estimates.length ? "Send a new estimate" : "Extra work? Send an estimate"}</Button>} />
-          )}
-          {b.status === "assigned" && <div className="flex justify-center"><ReleaseDialog bookingId={b.id} /></div>}
-        </section>
-      )}
+      {fee && !needsCode && <ProVisitCharge bookingId={b.id} fee={fee} />}
+      {b.status === "assigned" && <div className="flex justify-center"><ReleaseDialog bookingId={b.id} /></div>}
 
       {b.status === "closed" && review && (
         <div className="flex items-center gap-2 rounded-2xl border bg-card px-4 py-3 text-sm"><span>Customer rating</span><Stars rating={review.rating} />{review.comment && <span className="truncate text-muted-foreground">&ldquo;{review.comment}&rdquo;</span>}</div>

@@ -130,6 +130,12 @@ export async function updatePassword(input: unknown): Promise<ActionResult> {
   redirect("/go");
 }
 
+/** From the "not a staff account" page: sign out, then come back to the console after signing in. */
+export async function switchAccount() {
+  await createClient().auth.signOut();
+  redirect("/login?next=/admin");
+}
+
 export async function signOut() {
   await createClient().auth.signOut();
   redirect("/login");

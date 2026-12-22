@@ -2,8 +2,9 @@ import Link from "next/link";
 import { ChevronRight, Inbox, IndianRupee, Star } from "lucide-react";
 import { requirePro } from "@/lib/auth/context";
 import { inr } from "@/lib/bookings";
-import { getMyPro, getVisitEarnings, listOpenJobs, listProJobs } from "@/lib/pro";
+import { getMyPro, getVisitEarnings, listMyDocuments, listOpenJobs, listProJobs } from "@/lib/pro";
 import { JobCard } from "@/components/booking/job-card";
+import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { DutyToggle } from "@/components/pro/job-actions";
 import { EmptyState } from "@/components/ui/misc";
 import { ProStatusCard } from "./status-card";
@@ -17,11 +18,13 @@ export default async function ProHome() {
   const first = pro.fullName.split(" ")[0];
 
   if (pro.status !== "approved") {
-    const current = await listProJobs({ active: true, limit: 10 });
+    const [current, documents] = await Promise.all([listProJobs({ active: true, limit: 10 }), listMyDocuments(pro.id)]);
+    const needsId = !documents.some((d) => d.kind === "id_proof" && d.state !== "rejected");
     return (
       <div className="space-y-6">
         <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">Hi {first}</h1>
-        <ProStatusCard status={pro.status} note={pro.statusNote} />
+        {pro.status === "pending" && <AutoRefresh seconds={30} />}
+        <ProStatusCard status={pro.status} note={pro.statusNote} needsId={needsId} />
         {current.length > 0 && (
           <section className="space-y-3">
             <h2 className="text-lg font-bold">Jobs to finish</h2>

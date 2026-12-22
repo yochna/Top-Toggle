@@ -7,7 +7,7 @@ import { uuidSchema } from "@/lib/validation/common";
 import { fmtDateTime } from "@/lib/bookings";
 import { Badge } from "@/components/ui/badge";
 import { JobCard } from "@/components/booking/job-card";
-import { ProDecision, ProDocuments } from "@/components/admin/pros";
+import { ProDecision, ProDocuments, VerifyProCard } from "@/components/admin/pros";
 import { PRO_STATUS } from "@/lib/pro-status";
 
 export const metadata = { title: "Pro" };
@@ -40,6 +40,8 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
         {canManage && <ProDecision proId={p.id} status={p.status} />}
       </header>
 
+      {canManage && p.status === "pending" && <VerifyProCard proId={p.id} name={p.full_name} documents={p.documents} />}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border bg-card p-4">
           <h2 className="mb-3 font-semibold">Profile</h2>
@@ -65,7 +67,7 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
       {canManage && (
         <section className="rounded-xl border bg-card p-4">
           <h2 className="font-semibold">Verification documents</h2>
-          <p className="mb-3 mt-1 text-xs text-muted-foreground">Only staff who verify Pros can open these. Links expire after a minute. Check that the name on the ID matches the profile.</p>
+          <p className="mb-3 mt-1 text-xs text-muted-foreground">Only staff who verify Pros can open these. Links expire after a minute.</p>
           <ProDocuments documents={p.documents} />
         </section>
       )}
