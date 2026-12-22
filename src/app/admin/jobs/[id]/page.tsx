@@ -33,7 +33,6 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const b = await getBookingDetail(params.id);
   if (!b) notFound();
-  await logPrivateView("job", b.id);
   const active = !["closed", "cancelled"].includes(b.status);
   const canAssign = ctx.can("bookings.assign") && ["open", "assigned"].includes(b.status);
   const [history, pro, customer, notes, suggestions, estimates, ledger, review, fee, online] = await Promise.all([
@@ -47,6 +46,7 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
     b.status === "closed" ? getReview(b.id) : Promise.resolve(null),
     getVisitFee(b.id),
     ctx.can("payments.view") ? getOnlinePayments(b.id) : Promise.resolve(null),
+    logPrivateView("job", b.id),
   ]);
   const pending = estimates.find((e) => e.status === "pending");
   const shown = estimates.filter((e) => e.status !== "superseded");

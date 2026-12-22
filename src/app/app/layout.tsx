@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function CustomerLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireCustomer();
-  const count = await unreadCount();
+  const count = unreadCount("/app");
   return (
     <MobileShell
       title="Tap & Toggle"

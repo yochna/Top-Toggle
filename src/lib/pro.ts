@@ -1,9 +1,10 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { signedPhotos } from "@/lib/booking-detail";
 import type { BookingPriority, BookingStatus } from "@/lib/bookings";
 
-import type { ProStatus } from "@/lib/auth/context";
+import { getContext, type ProStatus } from "@/lib/auth/context";
 
 export type { ProStatus };
 
@@ -39,8 +40,8 @@ export async function getPayout(proId?: string): Promise<{ upi_id: string | null
   const { data, error } = await supabase.rpc("pro_payout", proId ? { p_pro_id: proId } : {});
   if (error?.code === "PGRST202") {
     // Only between deploying this version and applying migration 20261231000900.
-    const { data: { user } } = await supabase.auth.getUser();
-    const { data: old } = await supabase.from("pros").select("bank_upi_id").eq(proId ? "id" : "user_id", proId ?? user?.id ?? "").maybeSingle();
+    const ctx = await getContext();
+    const { data: old } = await supabase.from("pros").select("bank_upi_id").eq(proId ? "id" : "user_id", proId ?? ctx?.userId ?? "").maybeSingle();
     return old ? { upi_id: old.bank_upi_id, shared_with: null } : null;
   }
   if (error) throw new Error(error.message);
@@ -48,18 +49,17 @@ export async function getPayout(proId?: string): Promise<{ upi_id: string | null
 }
 
 /** The signed-in user's Pro record (RLS: own row only), or null. */
-export async function getMyPro(): Promise<MyPro | null> {
+export const getMyPro = cache(async (): Promise<MyPro | null> => {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-  const { data: p, error } = await supabase
+  const ctx = await getContext();
+  if (!ctx?.pro) return null;
+  const [{ data: p, error }, payout] = await Promise.all([supabase
     .from("pros")
     .select("id, full_name, phone, bio, experience_years, photo_path, base_area, base_pincode, base_lat, base_lng, radius_km, service_pincodes, status, status_note, availability, rating_avg, rating_count, jobs_completed, pro_skills(category_id)")
-    .eq("user_id", user.id)
-    .maybeSingle();
+    .eq("user_id", ctx.userId)
+    .maybeSingle(), getPayout()]);
   if (error) throw new Error(error.message);
   if (!p) return null;
-  const payout = await getPayout();
   const photoUrl = p.photo_path ? supabase.storage.from("pro-photos").getPublicUrl(p.photo_path).data.publicUrl : null;
   return {
     id: p.id,
@@ -83,7 +83,7 @@ export async function getMyPro(): Promise<MyPro | null> {
     jobsCompleted: p.jobs_completed,
     skills: (p.pro_skills ?? []).map((s: { category_id: string }) => s.category_id),
   };
-}
+});
 
 export type OpenJob = {
   id: string;

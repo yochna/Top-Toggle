@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
+const PUBLIC = ["/", "/terms", "/privacy"];
 const PROTECTED = ["/app", "/admin", "/pro", "/receipts", "/go"];
 
 /**
@@ -8,10 +9,13 @@ const PROTECTED = ["/app", "/admin", "/pro", "/receipts", "/go"];
  * which permission) is enforced server-side in each layout and by RLS.
  */
 export async function proxy(request: NextRequest) {
-  const { response, user } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
+  // Public pages are the same for everyone, so they don't wait for a sign-in check.
+  if (PUBLIC.includes(pathname)) return NextResponse.next({ request });
+  const entry = pathname === "/login" || pathname === "/signup";
+  const { response, signedIn } = await updateSession(request, { strict: entry });
 
-  if (!user && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+  if (!signedIn && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
@@ -19,7 +23,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (user && (pathname === "/login" || pathname === "/signup")) {
+  if (signedIn && entry) {
     const url = request.nextUrl.clone();
     url.pathname = "/go";
     url.search = "";

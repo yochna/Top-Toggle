@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { getContext } from "@/lib/auth/context";
 import { one } from "@/lib/booking-detail";
 import type { BookingPriority, BookingStatus } from "@/lib/bookings";
 
@@ -35,12 +36,12 @@ export type JobRow = {
 };
 
 export async function listMyJobs(opts: { active?: boolean; limit?: number } = {}): Promise<JobRow[]> {
-  const ctxUser = (await (await createClient()).auth.getUser()).data.user;
-  if (!ctxUser) return [];
+  const ctx = await getContext();
+  if (!ctx) return [];
   let q = (await createClient())
     .from("bookings")
     .select("id, reference, status, priority, description, preferred_start, preferred_end, created_at, address, service_categories(name, icon), service_subcategories(name)")
-    .eq("customer_id", ctxUser.id)
+    .eq("customer_id", ctx.userId)
     .order("created_at", { ascending: false })
     .limit(opts.limit ?? 100);
   if (opts.active !== undefined) q = opts.active ? q.not("status", "in", "(closed,cancelled)") : q.in("status", ["closed", "cancelled"]);

@@ -14,35 +14,35 @@ import { ProStatusCard } from "./status-card";
 export const metadata = { title: "Home" };
 
 export default async function ProHome() {
-  await requirePro();
-  const pro = await getMyPro();
+  const ctx = await requirePro();
+  const approved = ctx.pro.status === "approved";
+  const [pro, active, pool, visits, dues] = await Promise.all([
+    getMyPro(),
+    listProJobs({ active: true, limit: 10 }),
+    approved && ctx.pro.availability === "available" ? listOpenJobs() : Promise.resolve([]),
+    approved ? getVisitEarnings(1) : Promise.resolve(null),
+    approved ? getMyDues() : Promise.resolve(null),
+  ]);
   if (!pro) return null;
   const first = pro.fullName.split(" ")[0];
 
-  if (pro.status !== "approved") {
-    const [current, documents] = await Promise.all([listProJobs({ active: true, limit: 10 }), listMyDocuments(pro.id)]);
+  if (!visits || !dues) {
+    const documents = await listMyDocuments(pro.id);
     const needsId = !documents.some((d) => d.kind === "id_proof" && d.state !== "rejected");
     return (
       <div className="space-y-6">
         <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">Hi {first}</h1>
         {pro.status === "pending" && <AutoRefresh seconds={30} />}
         <ProStatusCard status={pro.status} note={pro.statusNote} needsId={needsId} />
-        {current.length > 0 && (
+        {active.length > 0 && (
           <section className="space-y-3">
             <h2 className="text-lg font-bold">Jobs to finish</h2>
-            <div className="space-y-2">{current.map((j) => <JobCard key={j.id} href={`/pro/jobs/${j.id}`} job={j} pro />)}</div>
+            <div className="space-y-2">{active.map((j) => <JobCard key={j.id} href={`/pro/jobs/${j.id}`} job={j} pro />)}</div>
           </section>
         )}
       </div>
     );
   }
-
-  const [active, pool, visits, dues] = await Promise.all([
-    listProJobs({ active: true, limit: 10 }),
-    pro.availability === "available" ? listOpenJobs() : Promise.resolve([]),
-    getVisitEarnings(1),
-    getMyDues(),
-  ]);
 
   const onDuty = pro.availability === "available";
   return (

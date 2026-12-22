@@ -18,14 +18,20 @@ export type AppContext = {
   can: (p: Permission) => boolean;
 };
 
+/** Reads a token the database has already accepted. Never call it on one that hasn't been checked. */
+function verifiedClaims(token: string): { sub?: string; email?: string; phone?: string } {
+  return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+}
+
 /** Signed-in user's identity, staff permissions and Pro record. Cached per request. */
 export const getContext = cache(async (): Promise<AppContext | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  const token = (await supabase.auth.getSession()).data.session?.access_token;
+  if (!token) return null;
+  // The cookie alone proves nothing. PostgREST checks the token's signature and
+  // expiry before it runs my_context(), so one request both verifies and loads.
   const { data, error } = await supabase.rpc("my_context");
+  if (error?.code?.startsWith("PGRST3")) return null;
   if (error) throw new Error(`Could not load your account: ${error.message}`);
   const c = (data ?? {}) as {
     profile?: AppContext["profile"];
@@ -34,11 +40,14 @@ export const getContext = cache(async (): Promise<AppContext | null> => {
     pro?: AppContext["pro"];
     addresses?: number;
   };
+  const claims = verifiedClaims(token);
+  // A deleted account keeps a valid token until it expires.
+  if (!claims.sub || (!c.profile && !(await supabase.auth.getUser()).data.user)) return null;
   const permissions = c.permissions ?? [];
   return {
-    userId: user.id,
-    email: user.email ?? null,
-    phone: user.phone ? `+${user.phone.replace(/^\+/, "")}` : null,
+    userId: claims.sub,
+    email: claims.email || null,
+    phone: claims.phone ? `+${claims.phone.replace(/^\+/, "")}` : null,
     profile: c.profile ?? null,
     isStaff: Boolean(c.is_staff),
     permissions,

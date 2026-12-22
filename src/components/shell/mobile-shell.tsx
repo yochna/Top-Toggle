@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/icons";
 import { Logo } from "@/components/brand/logo";
+import { Badge } from "./badge";
 import { cn } from "@/lib/utils";
 import { UserMenu, type ShellUser } from "./user-menu";
 
-export type TabItem = { href: string; label: string; icon: IconName; badge?: number; primary?: boolean };
+export type TabItem = { href: string; label: string; icon: IconName; badge?: Promise<number>; primary?: boolean };
 
 /** Mobile-first app frame with a bottom tab bar (customers & Pros). */
 export function MobileShell({
@@ -62,11 +63,7 @@ export function MobileShell({
                     <Icon name={t.icon} className="h-[22px] w-[22px]" />
                   )}
                   {t.label}
-                  {!!t.badge && (
-                    <span className="absolute left-1/2 top-1.5 ml-2 min-w-[18px] rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-[18px] text-white">
-                      {t.badge > 99 ? "99+" : t.badge}
-                    </span>
-                  )}
+                  {t.badge && <Badge count={t.badge} className="absolute left-1/2 top-1.5 ml-2 min-w-[18px] px-1 text-[10px] leading-[18px]" />}
                 </Link>
               </li>
             );

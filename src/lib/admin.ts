@@ -13,26 +13,26 @@ function must<R extends { data: unknown; error: { message: string } | null }>(r:
 
 export async function dashboardCounts() {
   const s = await createClient();
-  const settings = must(await s.from("app_settings").select("unclaimed_alert_minutes").single())!;
-  const cutoff = new Date(Date.now() - settings.unclaimed_alert_minutes * 60_000).toISOString();
   const head = { count: "exact" as const, head: true };
-  const [pending, open, stale, live, emergency, complaints] = await Promise.all([
+  const [settings, pending, open, live, emergency, complaints] = await Promise.all([
+    s.from("app_settings").select("unclaimed_alert_minutes").single(),
     s.from("pros").select("id", head).eq("status", "pending"),
-    s.from("bookings").select("id", head).eq("status", "open"),
-    s.from("bookings").select("id", head).eq("status", "open").lt("created_at", cutoff),
+    s.from("bookings").select("created_at").eq("status", "open").limit(1000),
     s.from("bookings").select("id", head).in("status", ["assigned", "on_the_way", "arrived", "in_progress", "awaiting_approval", "work_completed"]),
     s.from("bookings").select("id", head).eq("priority", "emergency").not("status", "in", "(closed,cancelled)"),
     s.from("complaints").select("id", head).in("status", ["open", "in_review", "escalated"]),
   ]);
-  for (const r of [pending, open, stale, live, emergency, complaints]) if (r.error) throw new Error(r.error.message);
+  for (const r of [settings, pending, open, live, emergency, complaints]) if (r.error) throw new Error(r.error.message);
+  const unclaimedMinutes = settings.data!.unclaimed_alert_minutes as number;
+  const cutoff = Date.now() - unclaimedMinutes * 60_000;
   return {
     pendingPros: pending.count ?? 0,
-    openJobs: open.count ?? 0,
-    unclaimed: stale.count ?? 0,
+    openJobs: open.data!.length,
+    unclaimed: open.data!.filter((b) => new Date(b.created_at).getTime() < cutoff).length,
     liveJobs: live.count ?? 0,
     emergencies: emergency.count ?? 0,
     openComplaints: complaints.count ?? 0,
-    unclaimedMinutes: settings.unclaimed_alert_minutes as number,
+    unclaimedMinutes,
   };
 }
 

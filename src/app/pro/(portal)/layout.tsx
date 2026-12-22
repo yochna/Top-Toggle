@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ProLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requirePro();
-  const count = await unreadCount();
+  const count = unreadCount("/pro");
   const approved = ctx.pro.status === "approved";
   return (
     <MobileShell

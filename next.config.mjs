@@ -44,6 +44,9 @@ const nextConfig = {
   // target of several published Next.js 14 advisories.
   images: { unoptimized: true },
   experimental: {
+    // Going back to a tab within 20 seconds shows it at once. Actions and
+    // router.refresh() still clear this, so a change is never hidden.
+    staleTimes: { dynamic: 20 },
     cpus: 1,
     workerThreads: false,
   },

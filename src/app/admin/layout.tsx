@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: { default: "Console", template: "%s Â
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await requireStaff();
-  const [unread, settings] = await Promise.all([unreadCount(), getPublicSettings()]);
+  const [ctx, settings] = await Promise.all([requireStaff(), getPublicSettings()]);
+  const unread = unreadCount("/admin");
   const can = ctx.can;
   const pick = (...items: (NavItem | false)[]) => items.filter(Boolean) as NavItem[];
   const groups: NavGroup[] = [

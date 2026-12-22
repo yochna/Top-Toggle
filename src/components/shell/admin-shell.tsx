@@ -7,10 +7,11 @@ import { Icon, type IconName } from "@/components/icons";
 import { Menu } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "./badge";
 import { cn } from "@/lib/utils";
 import { UserMenu, type ShellUser } from "./user-menu";
 
-export type NavItem = { href: string; label: string; icon: IconName; soon?: boolean; badge?: number };
+export type NavItem = { href: string; label: string; icon: IconName; soon?: boolean; badge?: Promise<number> };
 export type NavGroup = { label?: string; items: NavItem[] };
 
 function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
@@ -48,7 +49,7 @@ function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () =
                   >
                     <Icon name={item.icon} className={cn("h-4 w-4", active ? "text-primary" : "text-muted-foreground")} />
                     <span className="flex-1">{item.label}</span>
-                    {!!item.badge && <span className="min-w-[20px] rounded-full bg-primary px-1.5 text-center text-[11px] font-semibold leading-5 text-white">{item.badge > 99 ? "99+" : item.badge}</span>}
+                    {item.badge && <Badge count={item.badge} className="min-w-[20px] px-1.5 text-[11px] leading-5" />}
                   </Link>
                 </li>
               );
