@@ -52,6 +52,8 @@ Each promise on `/` and what enforces it:
 | Rate every visit, complain from the job page, free revisit | `submit_review`, `raise_complaint`, `create_revisit` (support role). |
 | Follow the Pro on a map while they travel, if they share | `pro_locations` written only while `on_the_way`; rows deleted on any other status. |
 
+| 4-digit arrival code confirms the visit | Customer sees the code; the Pro must enter it, or the customer confirms the arrival themselves (`src/lib/actions/visits.ts`). |
+| Sample bill in "Why us" | First fixed price in the live catalogue plus the current visit charge. |
 | "From ₹…" on a service card | The lowest fixed price in the live catalogue; hidden when a service has none. |
 | Areas served, pincode check | `service_areas` and `check_pincode`; nothing is hard-coded. |
 

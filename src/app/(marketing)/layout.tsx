@@ -15,8 +15,8 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         <SiteHeader />
         {children}
         <footer className="rounded-t-[2.5rem] bg-brand-forest text-white">
-          <div className="mx-auto grid max-w-[1240px] gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:px-8">
-            <div>
+          <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-x-6 gap-y-10 px-5 py-14 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:px-8">
+            <div className="col-span-2 lg:col-span-1">
               <Logo tone="light" />
               <p className="mt-4 max-w-[34ch] text-sm leading-relaxed text-white/70">Home repairs by Pros who work near you. See the price first, follow the visit, pay when it&apos;s done.</p>
             </div>
@@ -33,6 +33,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             </nav>
             <nav aria-label="Help" className="space-y-3 text-sm">
               <p className="font-semibold">Help</p>
+              <Link href="/#about" className={`block ${link}`}>Who we are</Link>
               <Link href="/#faq" className={`block ${link}`}>Questions</Link>
               {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={`block ${link}`}>WhatsApp</a>}
               <Link href="/privacy" className={`block ${link}`}>Privacy</Link>

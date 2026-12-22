@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-const LINKS = [["Services", "/#services"], ["How it works", "/#how"], ["For Pros", "/#pros"], ["Questions", "/#faq"]] as const;
+const LINKS = [["Services", "/#services"], ["Why us", "/#why"], ["How it works", "/#how"], ["For Pros", "/#pros"], ["Questions", "/#faq"]] as const;
 
 export function SiteHeader() {
   const [moved, setMoved] = useState(false);

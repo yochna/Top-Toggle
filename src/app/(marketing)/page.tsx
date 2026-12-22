@@ -7,6 +7,8 @@ import { Reveal, Stagger, StaggerItem, Underline } from "@/components/marketing/
 import { ServiceSearch, type SearchItem } from "@/components/marketing/service-search";
 import { HeroDemo } from "@/components/marketing/hero-demo";
 import { EstimateDemo } from "@/components/marketing/estimate-demo";
+import { WhoWeAre, WhyUs, type BillExample } from "@/components/marketing/why-us";
+import { dispatchWhatsAppNumber, waMeLink } from "@/lib/waLinks";
 import { bookHref } from "@/lib/book-link";
 import { inr } from "@/lib/bookings";
 import { paymentsConfig } from "@/lib/payments/service";
@@ -22,33 +24,6 @@ export const revalidate = 300;
  * Every promise on this page is enforced in the database. If you change one,
  * change the rule it points to (see docs/PROGRESS.md › "Landing page claims").
  */
-const promises = (visit: string, online: boolean) => [
-  {
-    claim: "A nearby Pro accepts your request.",
-    how: "Pros nearby who do this kind of work see your request. The first to take it gets the job, and you see who's coming.",
-  },
-  {
-    claim: "You see the visit charge before you book.",
-    how: `${visit} is shown before you confirm, and added only when the Pro reaches you. Cancel before that and you owe nothing. If nobody turned up, say so in the app and the charge goes on hold.`,
-  },
-  {
-    claim: "Nothing extra without your yes.",
-    how: "Need parts or more work? The Pro sends an itemised estimate. The job pauses until you approve it.",
-  },
-  {
-    claim: "Your address stays private until a Pro takes the job.",
-    how: "Pros browsing open jobs see the area, pincode and distance only. The street address and phone go to the one Pro who claims it.",
-  },
-  {
-    claim: "Pay for the work once it's done.",
-    how: `You pay the visit charge when the Pro arrives, and the rest after the work, in cash or by UPI${online ? ", or online from the job page once the work is done" : ""}. Each payment gets a receipt in the app.`,
-  },
-  {
-    claim: "If it isn't right, tell us.",
-    how: "Rate every visit and raise a complaint from the job page. Our support team can book a free revisit.",
-  },
-];
-
 const PRO_STEPS = [
   { title: "Tell us what you do", body: "Your skills, your base location and how far you'll travel." },
   { title: "Send your photo ID", body: "Only our verification team can open it. They check it before you can take jobs." },
@@ -69,6 +44,22 @@ const faq = (visit: string, online: boolean) => [
   {
     q: "When and how do I pay?",
     a: `You pay nothing to book. The visit charge is paid to the Pro when they arrive, before they start. You pay for the work once it's done. Pay in cash or by UPI, which goes straight to the Pro${online ? ", or pay for the work online from the job page" : ""}. A receipt appears on your job each time.`,
+  },
+  {
+    q: "What is the visit charge for?",
+    a: `It pays for the Pro's trip to your home. ${visit} is shown before you confirm and applies only once the Pro reaches you. If the job is cancelled before then, you owe nothing. If nobody turned up, say so in the app and the charge goes on hold while our team checks.`,
+  },
+  {
+    q: "Can I follow the Pro on the way?",
+    a: "You get an alert when they set off. If they share their location, you can follow them on a map until they arrive.",
+  },
+  {
+    q: "What if no Pro takes my job?",
+    a: "The job page shows we're still looking. Until a Pro takes the job you can cancel it any time, and there's nothing to pay.",
+  },
+  {
+    q: "Can I cancel a booking?",
+    a: "Yes, from the job page. Before a Pro takes it, cancel any time. After that, you can cancel online until shortly before the visit; closer than that, contact support.",
   },
   {
     q: "What if my problem isn't on the list?",
@@ -110,11 +101,19 @@ function areasLine(areas: ServedArea[]): string | null {
   return areas.length > few.length ? `${line}, and ${areas.length - few.length} more` : line;
 }
 
+/** Jobs with one fixed price; inspections and quotes are left out. */
+function fixedPrices(c: CatalogueCategory): BillExample[] {
+  return c.subs.flatMap((s) => (s.price && /^₹[\d,]+$/.test(s.price) ? [{ issue: s.name, price: Number(s.price.replace(/\D/g, "")) }] : []));
+}
+
 /** "From ₹120": the lowest fixed price listed for a service. */
 function fromPrice(c: CatalogueCategory): string | null {
-  const fixed = c.subs.map((s) => s.price).filter((x): x is string => !!x && /^₹[\d,]+$/.test(x)).map((x) => Number(x.replace(/\D/g, "")));
+  const fixed = fixedPrices(c).map((x) => x.price);
   return fixed.length ? `From ${inr(Math.min(...fixed))}` : null;
 }
+
+/** A sample bill built from a job that is really on the rate card. */
+const billExample = (cats: CatalogueCategory[]): BillExample | null => cats.flatMap(fixedPrices)[0] ?? null;
 
 const H2 = "text-balance text-[2rem] font-extrabold leading-[1.1] tracking-[-0.035em] text-brand-navy sm:text-[2.6rem]";
 const WRAP = "mx-auto max-w-[1240px] px-5 lg:px-8";
@@ -124,8 +123,11 @@ export default async function LandingPage() {
   const visit = charge ? `A ${inr(charge)} visit charge` : "The visit charge";
   const online = paymentsConfig()?.mode === "live";
   const trades = catalogue ? tradesLine(catalogue) : null;
+  const cities = [...new Set((areas ?? []).map((a) => a.city))];
+  const city = cities.length === 1 ? cities[0] : null;
   const served = areas ? areasLine(areas) : null;
   const search: SearchItem[] = (catalogue ?? []).flatMap((c) => c.subs.filter((s) => !s.isOther).map((s) => ({ serviceId: c.id, service: c.name, issueId: s.id, issue: s.name, price: s.price ?? c.price })));
+  const whatsapp = waMeLink(dispatchWhatsAppNumber(), "Hi Tap & Toggle, I have a question.");
   const steps = [
     { title: "Book", body: "Pick the problem, your address and a time. You see the price first, and pay nothing yet." },
     { title: "Track", body: "A nearby Pro takes the job. You get their name, photo and rating, and an alert when they set off." },
@@ -172,7 +174,7 @@ export default async function LandingPage() {
       <section id="services" className="relative z-10 rounded-t-[2.5rem] bg-white pb-16 pt-14 md:pb-24 md:pt-20">
         <div className={WRAP}>
           <Reveal className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
-            <h2 className={H2}>What do you need fixed?</h2>
+            <h2 className={`${H2} lg:shrink-0 lg:whitespace-nowrap`}>What do you need fixed?</h2>
             <p className="max-w-[56ch] text-brand-muted">Tap a job to book it at the price shown. Parts or extra work are added only if you approve them. {visit} applies once the Pro reaches you.</p>
           </Reveal>
           {catalogue === null ? (
@@ -204,15 +206,15 @@ export default async function LandingPage() {
                   </div>
                 </StaggerItem>
               ))}
-              <StaggerItem as="div" className="flex flex-col justify-between gap-10 rounded-[1.75rem] bg-brand-deep p-7 text-white md:max-lg:col-span-2">
+              <StaggerItem as="div" className="flex flex-col gap-8 rounded-[1.75rem] bg-gradient-to-b from-brand-deep to-brand-forest p-7 text-white md:max-lg:col-span-2">
                 <div>
                   <PenLine className="h-9 w-9 text-brand-leaf" aria-hidden />
                   <h3 className="mt-6 text-2xl font-extrabold leading-tight tracking-[-0.03em] text-white">Not on the list?</h3>
                   <p className="mt-3 leading-relaxed text-white/75">Describe it in your own words and add a photo. The Pro looks at it, then sends an estimate for you to approve.</p>
                 </div>
-                <div className="space-y-6">
-                  <ul className="space-y-2.5" aria-label="Examples">
-                    {["“Low water pressure upstairs”", "“Fan regulator gets hot”", "“Pipe bangs at night”"].map((t) => <li key={t} className="w-fit rounded-2xl rounded-bl-md bg-white/10 px-4 py-2.5 text-[15px]">{t}</li>)}
+                <div className="flex flex-1 flex-col justify-between gap-8">
+                  <ul className="space-y-3" aria-label="Examples">
+                    {["“Low water pressure upstairs”", "“Fan regulator gets hot”", "“Pipe bangs at night”", "“Doorbell stopped ringing”"].map((t) => <li key={t} className="w-fit rounded-2xl rounded-bl-md bg-white/10 px-4 py-2.5 text-[15px]">{t}</li>)}
                   </ul>
                   <Button asChild size="lg" variant="secondary" className="w-full"><Link href="/app/book">Tell us what&apos;s wrong</Link></Button>
                 </div>
@@ -234,8 +236,10 @@ export default async function LandingPage() {
         </div>
       </section>
 
+      <WhyUs charge={charge || null} bill={catalogue ? billExample(catalogue) : null} heading={H2} wrap={WRAP} />
+
       {/* How it works, with the example job beside it */}
-      <section id="how" className="py-16 md:py-24">
+      <section id="how" className="bg-brand-plate py-16 md:py-24">
         <div className={`${WRAP} grid items-center gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-20`}>
           <div>
             <Reveal><h2 className={H2}>Three steps, all in one app</h2></Reveal>
@@ -254,21 +258,6 @@ export default async function LandingPage() {
             <Reveal className="mt-10"><Button asChild size="xl"><Link href="/app/book">Book a repair<ArrowRight /></Link></Button></Reveal>
           </div>
           <Reveal delay={0.1}><HeroDemo /></Reveal>
-        </div>
-      </section>
-
-      {/* Promises, each with the rule behind it */}
-      <section className="bg-brand-plate py-16 md:py-24">
-        <div className={WRAP}>
-          <Reveal><h2 className={`${H2} max-w-[18ch]`}>What we promise, and how the app keeps it</h2></Reveal>
-          <Stagger as="dl" className="mt-10 grid gap-x-12 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
-            {promises(visit, online).map((p) => (
-              <StaggerItem as="div" key={p.claim} className="border-t-2 border-brand-green pt-5">
-                <dt className="text-lg font-bold leading-snug tracking-[-0.02em]">{p.claim}</dt>
-                <dd className="mt-2 text-[15px] leading-relaxed text-brand-muted">{p.how}</dd>
-              </StaggerItem>
-            ))}
-          </Stagger>
         </div>
       </section>
 
@@ -291,8 +280,10 @@ export default async function LandingPage() {
         </div>
       </section>
 
+      <WhoWeAre city={city} heading={H2} wrap={WRAP} />
+
       {/* For Pros */}
-      <section id="pros" className="px-3 sm:px-5">
+      <section id="pros" className="bg-gradient-to-b from-white from-50% to-transparent to-50% px-3 sm:px-5">
         <div className="mx-auto max-w-[1360px] rounded-[2.5rem] bg-brand-navy text-white">
           <div className={`${WRAP} grid gap-12 py-14 lg:grid-cols-[1fr_1.25fr] lg:gap-20 lg:py-20`}>
             <Reveal>
@@ -316,7 +307,15 @@ export default async function LandingPage() {
       {/* Questions */}
       <section id="faq" className="py-16 md:py-24">
         <div className={`${WRAP} grid gap-8 md:grid-cols-[1fr_1.7fr] md:gap-16`}>
-          <Reveal><h2 className={H2}>Questions people ask</h2></Reveal>
+          <Reveal className="md:sticky md:top-28 md:self-start">
+            <h2 className={H2}>Questions people ask</h2>
+            {whatsapp && (
+              <>
+                <p className="mt-4 max-w-[34ch] leading-relaxed text-brand-muted">Can&apos;t find your answer? Send us a message.</p>
+                <Button asChild size="lg" variant="outline" className="mt-5"><a href={whatsapp} target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a></Button>
+              </>
+            )}
+          </Reveal>
           <Reveal className="space-y-3">
             {faq(visit, online).map((f) => (
               <details key={f.q} className="group rounded-2xl border bg-white transition-shadow open:shadow-raised">
