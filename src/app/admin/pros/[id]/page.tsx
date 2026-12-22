@@ -18,7 +18,7 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const p = await getProForAdmin(params.id);
   if (!p) notFound();
-  const due = ctx.can("visit_fees.manage") ? (await getPlatformDues(p.id))[0] : undefined;
+  const due = ctx.can("visit_fees.manage") ? (await getPlatformDues(p.id))?.[0] : undefined;
   const canManage = ctx.can("pros.approve");
   const status = p.status as keyof typeof PRO_STATUS;
 

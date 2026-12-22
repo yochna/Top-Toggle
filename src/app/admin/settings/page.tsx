@@ -21,7 +21,7 @@ export default async function AdminSettings() {
     <div className="max-w-4xl space-y-8">
       <PageHeader title="Settings" description="Applies to new jobs straight away." />
       <SettingsForm initial={{
-        businessName: st.business_name, supportPhone: st.support_phone ?? "", supportEmail: st.support_email ?? "", businessUpiId: st.business_upi_id ?? "",
+        businessName: st.business_name, supportPhone: st.support_phone ?? "", supportEmail: st.support_email ?? "", businessUpiId: st.business_upi_id === undefined ? undefined : st.business_upi_id ?? "",
         workingDays: st.working_days, workStart: st.work_start, workEnd: st.work_end, slotMinutes: st.slot_minutes,
         maxBookingsPerSlot: st.max_bookings_per_slot, bookingHorizonDays: st.booking_horizon_days, cancelCutoffHours: st.cancel_cutoff_hours,
         rescheduleCutoffHours: st.reschedule_cutoff_hours, emergencyEnabled: st.emergency_enabled, unclaimedAlertMinutes: st.unclaimed_alert_minutes,

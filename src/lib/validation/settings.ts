@@ -9,7 +9,7 @@ export const settingsSchema = z
     businessName: z.string().trim().min(2, "Enter a name").max(80),
     supportPhone: optionalPhoneSchema,
     supportEmail: optionalEmailSchema,
-    businessUpiId: z.string().trim().max(160).regex(/^([A-Za-z0-9._-]{2,100}@[A-Za-z][A-Za-z0-9]{1,63})?$/, "Enter a valid UPI ID, like name@bank").transform((v) => v || null),
+    businessUpiId: z.string().trim().max(160).regex(/^([A-Za-z0-9._-]{2,100}@[A-Za-z][A-Za-z0-9]{1,63})?$/, "Enter a valid UPI ID, like name@bank").transform((v) => v || null).optional(),
     workingDays: z.array(z.coerce.number().int().min(1).max(7)).min(1, "Choose at least one working day"),
     workStart: time,
     workEnd: time,

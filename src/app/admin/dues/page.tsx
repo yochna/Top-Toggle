@@ -15,10 +15,11 @@ const STATUS = { submitted: ["Check it", "amber"], received: ["Received", "green
 
 export default async function DuesPage() {
   const ctx = await requireStaff("visit_fees.manage");
+  const dues = await getPlatformDues();
+  if (!dues) return <PageHeader title="Dues from Pros" description="Waiting for the database update. Run the latest migration, then refresh this page." />;
   const s = createClient();
   const cols = "id, pro_id, amount_paise, method, reference, status, created_at, pros(full_name)";
-  const [dues, open, past, settings] = await Promise.all([
-    getPlatformDues(),
+  const [open, past, settings] = await Promise.all([
     s.from("pro_due_payments").select(cols).eq("status", "submitted").order("created_at").limit(300),
     s.from("pro_due_payments").select(cols).neq("status", "submitted").order("created_at", { ascending: false }).limit(50),
     s.from("app_settings").select("business_upi_id").single(),

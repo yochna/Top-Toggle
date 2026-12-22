@@ -147,7 +147,7 @@ modify or drop v1 tables.
 
 ## Visit charge and dues from Pros
 
-Apply `20261231000700_mk_visit_payment_and_dues.sql` before deploying the code that uses it.
+Apply `20261231000700_mk_visit_payment_and_dues.sql` to switch this on. The code runs without it; the feature stays off until then.
 
 - The customer pays the visit charge to the Pro at the door (UPI QR or cash). Work can't start until arrival is confirmed and the charge is recorded.
 - Save the business UPI ID in Admin → Settings to switch dues on. From then on, a Pro who collected a visit charge must pay the platform share before taking another job. Earlier visits aren't billed.
