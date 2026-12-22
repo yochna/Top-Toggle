@@ -147,10 +147,7 @@ export function AddPhotosDialog({ bookingId, kind = "issue", trigger }: { bookin
 /** Customer's choices once the Pro marks the work complete. */
 export function CompletionPrompt({ bookingId }: { bookingId: string }) {
   return (
-    <div className="rounded-2xl border border-primary/30 bg-secondary/60 p-4">
-      <div className="font-medium">Is the problem fixed?</div>
-      <p className="mt-0.5 text-sm text-muted-foreground">Confirm to close the job, or tell the Pro what's still wrong.</p>
-      <div className="mt-3 flex flex-wrap gap-2">
+    <div className="grid grid-cols-2 gap-2">
         <TransitionButton bookingId={bookingId} to="closed"><CheckCircle2 />Yes, it's fixed</TransitionButton>
         <NoteTransitionDialog
           bookingId={bookingId}
@@ -160,7 +157,6 @@ export function CompletionPrompt({ bookingId }: { bookingId: string }) {
           placeholder="e.g. The fan is still making a noise"
           trigger={<Button variant="outline"><RotateCcw />Not fixed</Button>}
         />
-      </div>
     </div>
   );
 }

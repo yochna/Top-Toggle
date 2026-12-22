@@ -13,7 +13,7 @@ import { fmtDate, inr } from "@/lib/bookings";
 import { todayIn } from "@/lib/utils";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, PRO_PAYMENT_METHODS } from "@/lib/validation/billing";
 import { refundOnlinePayment, retryOnlineRefund } from "@/lib/actions/payments";
-import { CheckPaymentButton, OnlineHistory, PayOnlineButton, type OnlinePayments } from "./online-pay";
+import { CheckPaymentButton, OnlineHistory, type OnlinePayments } from "./online-pay";
 import { recordPayment, recordRefund, setAmountPayable, voidPayment } from "@/lib/actions/billing";
 
 export type LedgerProps = {
@@ -69,22 +69,16 @@ function TxList({ l, canVoid, visitCharge }: { l: LedgerProps; canVoid?: boolean
   );
 }
 
-/** Customer view: amounts, ways to pay, and receipts. */
+/** Customer view: the bill and its receipts. */
 export function CustomerPayment({ bookingId, ledger, online, gateway }: { bookingId: string; ledger: LedgerProps; online: OnlinePayments | null; gateway: "live" | "test" | null }) {
   const due = Math.max(ledger.payable - ledger.paid, 0);
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Payment</h2>
-        <PaymentStatusBadge status={ledger.status} payable={ledger.payable} />
-      </div>
+    <div className="space-y-3">
       <Totals l={ledger} />
-      {due >= 1 && gateway && <PayOnlineButton bookingId={bookingId} due={due} test={gateway === "test"} />}
-      {due > 0 && <p className="text-xs text-muted-foreground">{gateway ? "Or pay the Pro in cash or by UPI." : "Pay the Pro in cash or by UPI once the work is done."} Your receipt appears here when the payment is recorded.</p>}
       <TxList l={ledger} />
       {online && <OnlineHistory online={online} />}
       {due > 0 && gateway && online?.open_order && <CheckPaymentButton bookingId={bookingId} />}
-    </section>
+    </div>
   );
 }
 
@@ -118,8 +112,7 @@ export function PaymentPanel({ bookingId, ledger, canRecord, canRefund, closed, 
   );
 }
 
-/** `fixed`: exactly `due` was collected, so the amount can't be changed. */
-export function RecordPaymentDialog({ bookingId, due, disabled, methods, fixed, trigger }: { bookingId: string; due: number; disabled?: boolean; methods: readonly (typeof PAYMENT_METHODS)[number][]; fixed?: boolean; trigger?: React.ReactNode }) {
+function RecordPaymentDialog({ bookingId, due, disabled, methods }: { bookingId: string; due: number; disabled?: boolean; methods: readonly (typeof PAYMENT_METHODS)[number][] }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<string>("cash");
@@ -130,14 +123,14 @@ export function RecordPaymentDialog({ bookingId, due, disabled, methods, fixed, 
   const needsRef = ["upi", "bank_transfer", "card"].includes(method);
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) setAmount(due > 0 ? String(due) : ""); }}>
-      <DialogTrigger asChild>{trigger ?? <Button size="sm" disabled={disabled}><IndianRupee />Record payment</Button>}</DialogTrigger>
+      <DialogTrigger asChild><Button size="sm" disabled={disabled}><IndianRupee />Record payment</Button></DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Record payment</DialogTitle>
           <DialogDescription>For money already received. A numbered receipt is issued.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5"><Label htmlFor="pay-amount">Amount (₹)</Label><Input id="pay-amount" type="number" inputMode="decimal" min="0" step="0.01" value={amount} readOnly={fixed} onChange={(e) => setAmount(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="pay-amount">Amount (₹)</Label><Input id="pay-amount" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
           <div className="space-y-1.5">
             <Label htmlFor="pay-method">Method</Label>
             <NativeSelect id="pay-method" value={method} onChange={(e) => setMethod(e.target.value)}>

@@ -40,7 +40,7 @@ export default async function PoolPage() {
       <AutoRefresh seconds={30} />
       <div>
         <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">Open jobs</h1>
-        <p className="text-sm text-muted-foreground">Jobs matching your skills and area. The first Pro to take one gets it. Refreshes every 30 seconds.</p>
+        <p className="text-sm text-muted-foreground">The first Pro to take a job gets it.</p>
       </div>
       <DuesCard dues={dues} />
       {jobs.length === 0 ? (
@@ -74,7 +74,7 @@ export default async function PoolPage() {
                   <div><dt className="sr-only">Price</dt><dd className="font-medium">{priceLine(j)}</dd></div>
                   {j.photos > 0 && <div className="flex items-center gap-1.5 text-muted-foreground"><Camera className="h-4 w-4" aria-hidden /><dd>{j.photos} photo{j.photos === 1 ? "" : "s"}</dd></div>}
                 </dl>
-                <p className="text-xs text-muted-foreground">The exact address and the customer&apos;s number are shown after you take the job.</p>
+                <p className="text-xs text-muted-foreground">You&apos;ll see the address and phone number after you take it.</p>
                 {/* Offers are free revisits, which stay open. */}
                 {dues.blocked && !j.is_offer ? <p className="rounded-xl bg-muted px-3 py-2.5 text-center text-sm text-muted-foreground">{dues.to_pay > 0 ? `Pay ${inr(dues.to_pay)} above to take this job` : "You can take this once your payment is checked"}</p> : <ClaimButton bookingId={j.id} />}
               </div>

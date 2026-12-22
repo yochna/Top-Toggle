@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, Check, ChevronRight, MapPin, PenLine, Plus, Siren, Zap } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, MapPin, PenLine, Plus, Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -81,6 +81,7 @@ export function BookingWizard({
   const [date, setDate] = useState<string | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
   const [addressId, setAddressId] = useState<string>(resumeAddressId ?? firstServed?.id ?? "");
+  const [choosing, setChoosing] = useState(false);
   const [pending, start] = useTransition();
   const [stage, setStage] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -130,7 +131,7 @@ export function BookingWizard({
   const cat = categories.find((c) => c.id === catId) ?? null;
   const sub = cat?.subs.find((s) => s.id === subId) ?? null;
   const priceText = sub?.price ?? cat?.price ?? null;
-  const issueOk = !!cat && !!sub && (sub.isOther ? customIssue.trim().length >= MIN_CUSTOM : desc.trim().length >= 5);
+  const issueOk = !!cat && !!sub && (sub.isOther ? customIssue.trim().length >= MIN_CUSTOM : true);
   const whenOk = priority === "emergency" || (!!date && !!slot);
   const address = addresses.find((a) => a.id === addressId) ?? null;
   // A saved step without a service (cleared draft, old link) would be a dead end.
@@ -139,21 +140,19 @@ export function BookingWizard({
   }, [hydrated, cat, step]);
   const canEmergency = !!cat?.allowEmergency && emergency.enabled;
 
-  const steps: Step[] = priority === "emergency" ? ["service", "issue", "where", "review"] : ["service", "issue", "where", "when", "review"];
-  const idx = steps.indexOf(step);
-  const back = () => (idx > 0 ? setStep(steps[idx - 1]) : router.back());
+  const idx = ALL_STEPS.indexOf(step);
+  const back = () => (idx > 0 ? setStep(ALL_STEPS[idx - 1]) : router.push("/app"));
+  // Naming the issue is enough; the customer's own words are a bonus.
+  const description = sub?.isOther ? customIssue.trim() : desc.trim().length >= 5 ? desc.trim() : `${cat?.name}: ${sub?.name}${desc.trim() ? `. ${desc.trim()}` : ""}`;
 
   function submit() {
-    const finalDescription = sub?.isOther && customIssue.trim()
-      ? `${customIssue.trim()}${desc.trim() ? `\n\n${desc.trim()}` : ""}`
-      : desc;
     start(async () => {
       setStage("Sending your request…");
       const r = await createBooking({
         addressId,
         categoryId: catId,
         subcategoryId: subId,
-        description: finalDescription,
+        description,
         priority,
         date,
         slot,
@@ -180,7 +179,7 @@ export function BookingWizard({
         // ignore
       }
       toast.success(r.message);
-      router.replace(`/app/jobs/${id}?new=1`);
+      router.replace(`/app/jobs/${id}`);
       router.refresh();
     });
   }
@@ -192,14 +191,14 @@ export function BookingWizard({
       <div className="mb-5 flex items-center gap-3">
         <button type="button" onClick={back} className="rounded-full p-2 hover:bg-muted" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button>
         <div className="flex flex-1 gap-1.5" aria-hidden>
-          {steps.map((s, i) => <span key={s} className={cn("h-1.5 flex-1 rounded-full", i <= idx ? "bg-primary" : "bg-muted")} />)}
+          {ALL_STEPS.map((s, i) => <span key={s} className={cn("h-1.5 flex-1 rounded-full", i <= idx ? "bg-primary" : "bg-muted")} />)}
         </div>
+        <p className="text-sm text-muted-foreground">Step {idx + 1} of {ALL_STEPS.length}</p>
       </div>
 
       {step === "service" && (
         <section className="animate-rise">
           <h1 className="font-display text-2xl font-bold">What needs repair?</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Pick the closest one. You can describe the exact problem next.</p>
           <ul className="mt-4 grid grid-cols-2 gap-3">
             {categories.map((c, i) => (
               <li key={c.id} className="animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
@@ -265,19 +264,23 @@ export function BookingWizard({
             <p className="text-sm text-muted-foreground">{cat.name}</p>
             <h1 className="font-display text-2xl font-bold">What&apos;s the problem?</h1>
           </div>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Issue type">
-            {cat.subs.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                role="radio"
-                aria-checked={subId === s.id}
-                onClick={() => { setSubId(s.id); if (!s.isOther) setCustomIssue(""); }}
-                className={cn("rounded-full border px-3.5 py-2 text-sm transition-colors", subId === s.id ? "border-primary bg-secondary font-medium text-secondary-foreground" : "bg-card")}
-              >
-                {s.name}
-              </button>
-            ))}
+          <div>
+            <div className="divide-y overflow-hidden rounded-2xl border bg-card" role="radiogroup" aria-label="Issue type">
+              {cat.subs.filter((s) => !sub || choosing || s.id === subId).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={subId === s.id}
+                  onClick={() => { setSubId(s.id); setChoosing(false); if (!s.isOther) setCustomIssue(""); }}
+                  className={cn("flex min-h-[3.25rem] w-full items-center gap-3 px-4 py-3 text-left", subId === s.id && "bg-secondary font-medium text-secondary-foreground")}
+                >
+                  <span className="flex-1">{s.name}</span>
+                  {subId === s.id ? <Check className="h-5 w-5 text-primary" aria-hidden /> : <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />}
+                </button>
+              ))}
+            </div>
+            {sub && !choosing && <button type="button" onClick={() => setChoosing(true)} className="mt-1 px-1 py-2 text-sm font-medium text-brand-deep underline underline-offset-4">Choose a different problem</button>}
           </div>
           {sub?.isOther && (
             <div className="space-y-1.5 rounded-2xl border border-primary/30 bg-secondary/50 p-4 animate-rise">
@@ -286,38 +289,14 @@ export function BookingWizard({
               <p className="text-xs text-muted-foreground">There&apos;s no set price for this. The Pro looks at it, then sends an estimate. Nothing is added unless you approve it.</p>
             </div>
           )}
-          <div className="space-y-1.5">
-            <Label htmlFor="desc">{sub?.isOther ? "Anything else the Pro should know (optional)" : "Describe it"}</Label>
-            <Textarea id="desc" rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. The bedroom fan hums but doesn't spin" maxLength={2000} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Photos <span className="font-normal text-muted-foreground">(optional, helps the Pro come prepared)</span></Label>
+          {sub && !sub.isOther && <div className="space-y-1.5">
+            <Label htmlFor="desc">Tell the Pro more <span className="font-normal text-muted-foreground">(optional)</span></Label>
+            <Textarea id="desc" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. The bedroom fan hums but doesn't spin" maxLength={2000} />
+          </div>}
+          {sub && <div className="space-y-1.5">
+            <Label>Add a photo <span className="font-normal text-muted-foreground">(optional)</span></Label>
             <PhotoPicker files={photos} onChange={setPhotos} />
-          </div>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">How soon?</legend>
-            <div className="grid gap-2">
-              {[
-                { v: "normal" as const, label: "Normal", hint: "Pick a convenient time", icon: Check, show: true },
-                { v: "urgent" as const, label: "Urgent", hint: "Shown to Pros as urgent. Pick the earliest slot that works.", icon: Zap, show: true },
-                { v: "emergency" as const, label: "Emergency", hint: "Leak, sparks, no power. Sent to Pros now and our team is alerted.", icon: Siren, show: canEmergency },
-              ]
-                .filter((o) => o.show)
-                .map((o) => (
-                  <label key={o.v} className={cn("flex cursor-pointer items-center gap-3 rounded-xl border bg-card px-3 py-2.5", priority === o.v && (o.v === "emergency" ? "border-red-400 bg-red-50" : "border-primary bg-secondary/60"))}>
-                    <input type="radio" name="priority" className="sr-only" checked={priority === o.v} onChange={() => setPriority(o.v)} />
-                    <o.icon className={cn("h-4 w-4", o.v === "emergency" ? "text-red-600" : "text-primary")} />
-                    <span className="flex-1 text-sm"><span className="font-medium">{o.label}</span><span className="block text-xs text-muted-foreground">{o.hint}</span></span>
-                  </label>
-                ))}
-            </div>
-            {priority === "emergency" && emergency.phone && (
-              <p className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>For danger to life or property, also call <a className="font-semibold underline" href={`tel:${emergency.phone}`}>{emergency.phone}</a>.</span>
-              </p>
-            )}
-          </fieldset>
+          </div>}
         </section>
       )}
 
@@ -352,8 +331,8 @@ export function BookingWizard({
               </li>
             ))}
           </ul>
-          <Button asChild variant="outline" className="w-full">
-            <Link href={`/app/addresses/new?next=${encodeURIComponent(nextUrl)}`}><Plus />Add an address</Link>
+          <Button asChild size="lg" variant={addresses.length ? "outline" : "default"} className="w-full">
+            <Link href={`/app/addresses/new?next=${encodeURIComponent(nextUrl)}`}><Plus />{addresses.length ? "Use a different address" : "Add your address"}</Link>
           </Button>
         </section>
       )}
@@ -361,8 +340,25 @@ export function BookingWizard({
       {step === "when" && (
         <section className="space-y-4 animate-rise">
           <h1 className="font-display text-2xl font-bold">When should the Pro come?</h1>
-          <p className="text-sm text-muted-foreground">Pros see your preferred window. The one who takes the job commits to it.</p>
-          <SlotPicker slots={slots} date={date} slot={slot} onChange={(d, s) => { setDate(d); setSlot(s); }} />
+          {canEmergency && (
+            <button type="button" role="checkbox" aria-checked={priority === "emergency"} onClick={() => setPriority(priority === "emergency" ? "normal" : "emergency")}
+              className={cn("flex w-full items-center gap-3 rounded-2xl border p-4 text-left", priority === "emergency" ? "border-red-400 bg-red-50" : "bg-card")}>
+              <Siren className="h-5 w-5 shrink-0 text-red-600" aria-hidden />
+              <span className="flex-1"><span className="block font-medium">It&apos;s an emergency, come now</span><span className="block text-sm text-muted-foreground">Water leak, sparks or no power</span></span>
+              {priority === "emergency" && <Check className="h-5 w-5 text-red-600" aria-hidden />}
+            </button>
+          )}
+          {priority === "emergency" ? emergency.phone && (
+            <p className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span>For danger to life or property, also call <a className="font-semibold underline" href={`tel:${emergency.phone}`}>{emergency.phone}</a>.</span>
+            </p>
+          ) : (
+            <>
+              <SlotPicker slots={slots} date={date} slot={slot} onChange={(d, s) => { setDate(d); setSlot(s); }} />
+              <label className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" className="h-5 w-5 accent-[hsl(var(--primary))]" checked={priority === "urgent"} onChange={(e) => setPriority(e.target.checked ? "urgent" : "normal")} />Tell Pros it&apos;s urgent</label>
+            </>
+          )}
         </section>
       )}
 
@@ -371,13 +367,10 @@ export function BookingWizard({
           <h1 className="font-display text-2xl font-bold">Check and send</h1>
           <dl className="divide-y rounded-2xl border bg-card text-sm">
             {[
-              ["Service", `${cat.name} · ${sub?.isOther ? customIssue.trim() || sub.name : sub?.name ?? ""}`],
-              ["Problem", finalDescriptionForReview(sub, customIssue, desc)],
-              ["Photos", photos.length ? `${photos.length} attached` : "None"],
-              ["Address", address ? `${address.label}: ${address.summary}` : "—"],
-              ["Contact", address ? `${address.contactName}, ${address.contactPhone}` : "—"],
+              ["Problem", sub?.isOther ? `${cat.name}: ${customIssue.trim()}` : `${sub?.name ?? ""}${desc.trim() ? `\n${desc.trim()}` : ""}`],
+              ...(photos.length ? [["Photos", `${photos.length} added`]] : []),
+              ["Where", address ? `${address.summary}\n${address.contactPhone}` : "—"],
               ["When", priority === "emergency" ? "Emergency, as soon as possible" : `${date ? new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)) : ""}, ${slot ? fmtClock(slot) : ""}${priority === "urgent" ? " · Urgent" : ""}`],
-              ["Price", priceText ?? "Priced after the Pro inspects"],
             ].map(([k, v]) => (
               <div key={k} className="flex gap-4 px-4 py-3">
                 <dt className="w-20 shrink-0 text-muted-foreground">{k}</dt>
@@ -385,44 +378,35 @@ export function BookingWizard({
               </div>
             ))}
           </dl>
-          {visitCharge > 0 && (
-            <div className="rounded-2xl border border-primary/30 bg-secondary/60 p-4">
-              <p className="flex items-baseline justify-between gap-4 font-medium"><span>Visit charge</span><span className="tabular-nums">{inr(visitCharge)}</span></p>
-              <p className="mt-1 text-sm text-muted-foreground">Added to your bill only when your Pro reaches you. Cancel before that and you owe nothing. By sending this request you agree to it.</p>
-            </div>
-          )}
-          <p className="text-xs leading-relaxed text-muted-foreground">If the Pro needs parts or more work, they&apos;ll send an estimate and wait for your approval. {visitCharge > 0 && "You pay the visit charge when they arrive. "}You pay for the work once it&apos;s done.</p>
+          <div className="rounded-2xl bg-secondary p-4">
+            <h2 className="font-display text-lg font-bold">Nothing to pay now</h2>
+            <dl className="mt-3 space-y-3 text-sm">
+              {visitCharge > 0 && <div className="flex justify-between gap-4"><dt>When the Pro arrives<span className="block text-muted-foreground">Visit charge</span></dt><dd className="font-semibold tabular-nums">{inr(visitCharge)}</dd></div>}
+              <div className="flex justify-between gap-4"><dt>When the work is done<span className="block text-muted-foreground">Extra work is added only if you approve it</span></dt><dd className="shrink-0 text-right font-semibold tabular-nums">{priceText ?? "Pro tells you first"}</dd></div>
+            </dl>
+          </div>
+          {visitCharge > 0 && <p className="text-sm text-muted-foreground">By sending this request you agree to the {inr(visitCharge)} visit charge. Cancel before the Pro arrives and you owe nothing.</p>}
         </section>
       )}
 
-      <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t bg-background/95 p-4 backdrop-blur">
-        <div className="mx-auto max-w-xl">
+      {step !== "service" && !(step === "where" && !addresses.length) && <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 backdrop-blur">
+        <div className="mx-auto max-w-xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {step === "issue" && (
             <Button className="w-full" size="lg" disabled={!issueOk} onClick={() => setStep("where")}>
               Continue <ChevronRight />
             </Button>
           )}
-          {step === "where" && <Button className="w-full" size="lg" disabled={!address?.served} onClick={() => setStep(priority === "emergency" ? "review" : "when")}>Continue <ChevronRight /></Button>}
+          {step === "where" && <Button className="w-full" size="lg" disabled={!address?.served} onClick={() => setStep("when")}>Continue <ChevronRight /></Button>}
           {step === "when" && <Button className="w-full" size="lg" disabled={!whenOk} onClick={() => setStep("review")}>Continue <ChevronRight /></Button>}
           {step === "review" && (
             <Button className="w-full" size="lg" variant={priority === "emergency" ? "destructive" : "default"} loading={pending} disabled={!address?.served || !issueOk || !whenOk || !key} onClick={submit}>
               {pending ? stage ?? "Sending…" : priority === "emergency" ? "Send urgent request" : "Send request"}
             </Button>
           )}
-          {step === "issue" && !issueOk && cat && (
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              {sub?.isOther ? customIssue.trim().length < MIN_CUSTOM ? "Describe what you need in a few words" : "" : !subId ? "Choose the issue type" : desc.trim().length < 5 ? "Add a short description" : ""}
-            </p>
-          )}
+          {step === "issue" && !issueOk && <p className="mt-2 text-center text-sm text-muted-foreground">{sub ? "Tell us what it is in a few words" : "Tap the problem you have"}</p>}
+          {step === "when" && !whenOk && <p className="mt-2 text-center text-sm text-muted-foreground">Tap a time</p>}
         </div>
-      </div>
+      </div>}
     </div>
   );
-}
-
-function finalDescriptionForReview(sub: { name: string; isOther: boolean } | null, customIssue: string, desc: string) {
-  if (sub?.isOther && customIssue.trim()) {
-    return `${customIssue.trim()}${desc.trim() ? `\n\n${desc.trim()}` : ""}`;
-  }
-  return desc || sub?.name || "—";
 }

@@ -131,6 +131,8 @@ try {
   await cust.fill("#addr-contactPhone", "9876543210");
   await cust.getByRole("button", { name: /save/i }).click();
   await cust.waitForURL((u) => !u.pathname.endsWith("/new"));
+  await cust.goto("/app");
+  await snap(cust, "customer-home");
   await cust.goto("/");
   await snap(cust, "landing");
   await cust.locator(`a[href*="issue=${issue.id}"]`).click();
@@ -138,6 +140,7 @@ try {
   await cust.locator('[role=radiogroup][aria-label="Issue type"] [aria-checked=true]').waitFor();
   assert((await cust.locator('[role=radiogroup][aria-label="Issue type"] [aria-checked=true]').innerText()).includes(issue.name), "rate card opens the form with that issue chosen");
   await snap(cust, "book-what");
+  assert(!(await cust.locator('nav[aria-label="Primary"]').count()) && await cust.getByRole("button", { name: /^continue/i }).isEnabled(), "choosing the problem is enough to continue");
   await cust.fill("#desc", "Bedroom fan hums but doesn't spin");
   const next = async () => cust.getByRole("button", { name: /^continue/i }).click();
   await next();
@@ -166,6 +169,10 @@ try {
   await pro.getByRole("switch").click();
   await pro.locator(`[data-job="${jobId}"]`).waitFor();
   await snap(pro, "pool");
+  await pro.goto("/pro");
+  await snap(pro, "pro-home");
+  await pro.goto("/pro/pool");
+  await pro.locator(`[data-job="${jobId}"]`).waitFor();
   assert(!(await pro.locator("main").innerText()).includes("Sai Residency"), "address hidden in the pool");
   const before = (await rivalApi.from("bookings").select("id").eq("id", jobId)).data?.length ?? 0;
   assert(before === 0, "an unclaimed job's row isn't readable by Pros");
@@ -203,8 +210,11 @@ try {
   assert(upi.startsWith("upi://pay?pa=ravi@example&") && upi.includes("am=50.00"), "customer pays exactly ₹50 to the Pro's UPI ID");
   await snap(cust, "pay-visit");
   await pro.getByRole("button", { name: "I've received ₹50" }).click();
-  await pro.getByRole("dialog").getByRole("button", { name: /^Record/ }).click();
+  await pro.getByRole("dialog").getByRole("radio", { name: "Cash" }).click();
+  await snap(pro, "pro-collect-how");
+  await pro.getByRole("dialog").getByRole("button", { name: "Yes, I have the money" }).click();
   await pro.getByRole("button", { name: "Start work" }).waitFor();
+  await snap(pro, "pro-start-work");
   const extra = must(await custApi.rpc("create_booking", { p_address_id: must(await custApi.from("addresses").select("id").limit(1).single()).id, p_category_id: elec.id, p_subcategory_id: other.id, p_description: "Kitchen light flickers", p_priority: "normal", p_date: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), p_slot: "10:00", p_idempotency_key: null, p_accepted_visit_fee: 50 }));
   await pro.goto("/pro/pool");
   await pro.getByText("Pay ₹20 to take your next job").waitFor();
@@ -242,9 +252,11 @@ try {
     assert(await until(async () => (await bookingOf(jobId)).status === "in_progress"), "customer approves the estimate");
     await pro.reload();
   }
-  await pro.getByRole("button", { name: "Mark work complete" }).click();
+  await pro.getByRole("button", { name: "Work is done" }).click();
   await pro.getByRole("button", { name: "Yes, it's done" }).click();
   assert(await until(async () => (await bookingOf(jobId)).status === "work_completed"), "work completed");
+  await pro.getByRole("img", { name: /UPI QR code/ }).waitFor();
+  await snap(pro, "pro-collect-work");
   const pay = must(await admin.from("payments").select("id, amount_payable, amount_paid").eq("booking_id", jobId).single());
 
   // --- Pay online --------------------------------------------------------
@@ -288,7 +300,26 @@ try {
     const cj = await cron.json();
     assert(cron.status === 200 && cj.payments.configured && !cj.payments.error && !cj.whatsapp.error, "scheduled worker reconciles payments");
     assert((await fetch(`${APP}/api/cron/notifications`)).status === 401, "worker needs its secret");
-  } else console.log("  - online payment skipped (fake providers not loaded)");
+  } else {
+    console.log("  - online payment skipped (fake providers not loaded)");
+    const left = Number(pay.amount_payable) - Number(pay.amount_paid);
+    await cust.reload();
+    const href = await cust.getByRole("link", { name: /with a UPI app/ }).getAttribute("href");
+    assert(href.includes("pa=ravi@example&") && href.includes(`am=${left.toFixed(2)}`), "without a gateway the customer pays the Pro's UPI ID the exact balance");
+    await snap(cust, "pay-upi");
+    await pro.getByRole("button", { name: /^I've received/ }).click();
+    await pro.getByRole("dialog").getByRole("radio", { name: "UPI" }).click();
+    assert(await pro.getByRole("button", { name: "Yes, I have the money" }).isDisabled(), "a UPI payment needs its transaction number");
+    await pro.fill("#collect-ref", "512345678901");
+    await pro.getByRole("button", { name: "Yes, I have the money" }).click();
+    assert(await until(async () => Number((await admin.from("payments").select("amount_paid").eq("id", pay.id).single()).data?.amount_paid) === Number(pay.amount_payable)), "the Pro records the balance and the job is fully paid");
+    await pro.getByText("Nothing more to collect").waitFor();
+    await cust.reload();
+    await cust.getByRole("button", { name: "Yes, it's fixed" }).click();
+    assert(await until(async () => (await bookingOf(jobId)).status === "closed"), "customer closes the job");
+    await cust.reload();
+    await snap(cust, "closed");
+  }
 
   // --- Custom job, false arrival, dispute, waiver -------------------------
   await cust.goto("/app/book");

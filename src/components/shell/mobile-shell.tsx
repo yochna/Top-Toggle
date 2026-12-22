@@ -24,6 +24,8 @@ export function MobileShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  // Booking has its own Back and Continue; the tabs would only lead people away.
+  const focused = pathname === "/app/book";
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
@@ -37,7 +39,7 @@ export function MobileShell({
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5">{children}</main>
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur" aria-label="Primary">
+      {!focused && <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur" aria-label="Primary">
         <ul className="mx-auto grid max-w-3xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map((t) => {
             const root = t.href.split("/").length <= 2;
@@ -70,7 +72,7 @@ export function MobileShell({
             );
           })}
         </ul>
-      </nav>
+      </nav>}
     </div>
   );
 }

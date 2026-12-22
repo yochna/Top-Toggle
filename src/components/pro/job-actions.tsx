@@ -88,11 +88,10 @@ export function ReleaseDialog({ bookingId }: { bookingId: string }) {
 const NEXT: Partial<Record<BookingStatus, { to: BookingStatus; label: string; icon: typeof Play; confirm?: string }[]>> = {
   assigned: [
     { to: "on_the_way", label: "Start travelling", icon: Navigation },
-    { to: "arrived", label: "I've arrived", icon: MapPin },
   ],
   on_the_way: [{ to: "arrived", label: "I've arrived", icon: MapPin }],
   arrived: [{ to: "in_progress", label: "Start work", icon: Wrench }],
-  in_progress: [{ to: "work_completed", label: "Mark work complete", icon: CheckCircle2, confirm: "The customer will be asked to confirm, and the amount due is worked out. Finished?" }],
+  in_progress: [{ to: "work_completed", label: "Work is done", icon: CheckCircle2, confirm: "The customer will be asked to confirm, and the amount due is worked out. Finished?" }],
 };
 
 /** One position fix for the arrival record. Resolves to null if the phone can't or won't share it. */

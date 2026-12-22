@@ -4,23 +4,25 @@ import { Camera, ChevronLeft, FileText, Navigation, Phone } from "lucide-react";
 import { requirePro } from "@/lib/auth/context";
 import { addressLines, getHistory, type AddressSnapshot } from "@/lib/booking-detail";
 import { getVisitFee } from "@/lib/visit-fee";
-import { ProVisitCharge } from "@/components/booking/visit-charge";
+import { ArrivalCodeForm } from "@/components/booking/visit-charge";
+import { proVisitText } from "@/lib/visit-text";
 import { getJobContact, getProJob } from "@/lib/pro";
 import { uuidSchema } from "@/lib/validation/common";
 import { fmtWindow, inr, priceLine } from "@/lib/bookings";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { PriorityBadge, StatusBadge, Timeline } from "@/components/booking/status";
+import { PriorityBadge, ProgressBar, Timeline } from "@/components/booking/status";
 import { AddPhotosDialog } from "@/components/booking/booking-actions";
 import { NextStep, proNextStep } from "@/components/booking/next-step";
 import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { MapView, mapsConfigured } from "@/components/map/map-view";
 import { getEstimates, getLedger, getReview } from "@/lib/billing";
 import { EstimateForm, EstimateView } from "@/components/billing/estimate";
-import { PaymentPanel, RecordPaymentDialog } from "@/components/billing/payments";
+import { PaymentPanel } from "@/components/billing/payments";
+import { CollectPayment } from "@/components/billing/collect-payment";
+import { Details, Rows } from "@/components/ui/details";
 import { UpiPay } from "@/components/billing/upi";
 import { getPayee } from "@/lib/dues";
-import { PRO_PAYMENT_METHODS } from "@/lib/validation/billing";
 import { Stars } from "@/components/billing/review";
 import { LocationSharer, ReleaseDialog, StepButtons } from "@/components/pro/job-actions";
 
@@ -48,6 +50,10 @@ export default async function ProJobPage({ params }: { params: { id: string } })
   const visitDue = payee?.kind === "visit" ? payee : null;
   // Work and estimates wait for the visit charge; the database enforces the same.
   const held = needsCode || !!visitDue || (b.status === "arrived" && fee?.status === "disputed");
+  const workDue = payee?.kind === "work" && ["work_completed", "closed"].includes(b.status) ? payee : null;
+  const collect = visitDue ?? workDue;
+  const window = b.priority === "emergency" ? "As soon as possible" : fmtWindow(b.preferred_start, b.preferred_end);
+  const billed = ["work_completed", "closed"].includes(b.status) || (b.status === "cancelled" && !!ledger && ledger.payable > 0);
   const canEstimate = ["arrived", "in_progress"].includes(b.status) && !pending && !held;
   const home = contact?.lat != null && contact?.lng != null ? { lat: contact.lat, lng: contact.lng } : null;
   const directions = home
@@ -64,28 +70,27 @@ export default async function ProJobPage({ params }: { params: { id: string } })
         <div className="min-w-0">
           <h1 className="font-display text-xl font-bold leading-tight">{b.issue ?? b.category}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-            <span>{b.category} · {b.reference}</span>
-            <StatusBadge status={b.status} pro />
+            <span>{b.status === "cancelled" ? "Cancelled" : window}</span>
             <PriorityBadge priority={b.priority} />
           </div>
         </div>
       </header>
 
-      {active && (
-        <NextStep step={proNextStep(b.status, fee, visitDue?.amount)}>
-          {needsCode && fee && <ProVisitCharge bookingId={b.id} fee={fee} />}
-          {visitDue && (
+      <ProgressBar status={b.status} />
+
+      {(active || workDue) && (
+        <NextStep step={proNextStep(b.status === "closed" ? "work_completed" : b.status, fee, visitDue?.amount, workDue?.amount)}>
+          {needsCode && <ArrivalCodeForm bookingId={b.id} />}
+          {collect && (
             <div className="space-y-4 rounded-2xl border bg-card p-4">
-              {visitDue.upi_id && <UpiPay scan upiId={visitDue.upi_id} name={visitDue.name} amount={visitDue.amount} note={`${b.reference} visit`} />}
-              <RecordPaymentDialog bookingId={b.id} due={visitDue.amount} methods={PRO_PAYMENT_METHODS} fixed trigger={<Button size="lg" className="w-full">I&apos;ve received {inr(visitDue.amount)}</Button>} />
+              {collect.upi_id && <UpiPay scan upiId={collect.upi_id} name={collect.name} amount={collect.amount} note={visitDue ? `${b.reference} visit` : b.reference} />}
+              <CollectPayment bookingId={b.id} due={collect.amount} />
             </div>
           )}
-          <div className="space-y-2">
-            {!held && <StepButtons bookingId={b.id} status={b.status} />}
-            {canEstimate && (
-              <EstimateForm bookingId={b.id} revising={estimates.length > 0} trigger={<Button variant="outline" size="lg" className="w-full"><FileText />{estimates.length ? "Send a new estimate" : "Extra work? Send an estimate"}</Button>} />
-            )}
-          </div>
+          {!held && <StepButtons bookingId={b.id} status={b.status} />}
+          {canEstimate && (
+            <EstimateForm bookingId={b.id} revising={estimates.length > 0} trigger={<Button variant="outline" size="lg" className="w-full"><FileText />{estimates.length ? "Send a new estimate" : "Extra work? Send an estimate"}</Button>} />
+          )}
         </NextStep>
       )}
       {b.status === "on_the_way" && <LocationSharer bookingId={b.id} />}
@@ -96,6 +101,7 @@ export default async function ProJobPage({ params }: { params: { id: string } })
             <div className="min-w-0 flex-1">
               <p className="font-medium">{contact.name ?? "Customer"}</p>
               <p className="whitespace-pre-line text-sm text-muted-foreground">{addressLines(contact.address as AddressSnapshot)}</p>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm">{b.description}</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -106,7 +112,6 @@ export default async function ProJobPage({ params }: { params: { id: string } })
         </section>
       )}
 
-      {fee && !needsCode && <ProVisitCharge bookingId={b.id} fee={fee} />}
       {b.status === "assigned" && <div className="flex justify-center"><ReleaseDialog bookingId={b.id} /></div>}
 
       {b.status === "closed" && review && (
@@ -114,59 +119,46 @@ export default async function ProJobPage({ params }: { params: { id: string } })
       )}
       {b.status === "cancelled" && b.cancel_reason && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">Cancelled: {b.cancel_reason}</p>}
 
-      <dl className="divide-y rounded-2xl border bg-card text-sm">
-        <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">When</dt><dd>{b.priority === "emergency" ? "As soon as possible" : fmtWindow(b.preferred_start, b.preferred_end)}</dd></div>
-        {!contact && <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Area</dt><dd>{[b.area, b.city].filter(Boolean).join(", ")}</dd></div>}
-        <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Price</dt><dd>{priceLine(b)}</dd></div>
-        <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Problem</dt><dd className="whitespace-pre-wrap break-words">{b.description}</dd></div>
-      </dl>
-
-      {shownEstimates.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-display font-bold">Estimates</h2>
-          {shownEstimates.map((e) => <EstimateView key={e.id} estimate={e} />)}
-        </section>
-      )}
-
-      {(["work_completed", "closed"].includes(b.status) || (b.status === "cancelled" && !!ledger && ledger.payable > 0)) && (
-        <>
-          {payee?.kind === "work" && payee.upi_id && (
-            <section className="space-y-3 rounded-2xl border bg-card p-4">
-              <h2 className="text-center font-display font-bold">Customer pays {inr(payee.amount)}</h2>
-              <UpiPay scan upiId={payee.upi_id} name={payee.name} amount={payee.amount} note={b.reference} />
-            </section>
-          )}
+      {billed && (
+        <Details title="Bill and receipts" hint={ledger ? `${inr(ledger.paid)} paid of ${inr(ledger.payable)}` : undefined} open={b.status === "cancelled"}>
           <PaymentPanel bookingId={b.id} ledger={ledger} canRecord canRefund={false} closed={b.status === "closed"} pro />
-        </>
+        </Details>
       )}
 
-      <section>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="font-display font-bold">Photos</h2>
-          {active && (
-            <div className="flex gap-2">
-              <AddPhotosDialog bookingId={b.id} kind="before" trigger={<Button size="sm" variant="outline"><Camera />Before</Button>} />
-              <AddPhotosDialog bookingId={b.id} kind="after" trigger={<Button size="sm" variant="outline"><Camera />After</Button>} />
-            </div>
-          )}
-        </div>
-        {b.photos.length ? (
-          <div className="grid grid-cols-3 gap-2">
-            {b.photos.map((p) => p.url ? (
-              <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="relative aspect-square overflow-hidden rounded-xl border bg-muted">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.url} alt={`${p.kind} photo`} className="h-full w-full object-cover" />
-                <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-[10px] text-white">{p.kind === "before" ? "Before" : p.kind === "after" ? "After" : "Customer"}</span>
-              </a>
-            ) : null)}
+      <Details title="Job details and photos" hint={b.reference}>
+        <Rows rows={[
+          ["Job", `${b.category}, ${b.reference}`],
+          ["When", window],
+          ...(contact ? [] : [["Area", [b.area, b.city].filter(Boolean).join(", ")] as [string, string]]),
+          ["Problem", b.description],
+          ["Price", priceLine(b)],
+          ...(fee && fee.status !== "not_due" ? [["You earn", `Visit: ${proVisitText(fee)}`] as [string, string]] : []),
+        ]} />
+        <section>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="font-medium">Photos</h3>
+            {active && (
+              <div className="flex gap-2">
+                <AddPhotosDialog bookingId={b.id} kind="before" trigger={<Button size="sm" variant="outline"><Camera />Before</Button>} />
+                <AddPhotosDialog bookingId={b.id} kind="after" trigger={<Button size="sm" variant="outline"><Camera />After</Button>} />
+              </div>
+            )}
           </div>
-        ) : <p className="text-sm text-muted-foreground">No photos yet. Before and after photos help if there&apos;s a dispute.</p>}
-      </section>
-
-      <section>
-        <h2 className="mb-3 font-display font-bold">Updates</h2>
-        <Timeline items={[...history].reverse()} />
-      </section>
+          {b.photos.length ? (
+            <div className="grid grid-cols-3 gap-2">
+              {b.photos.map((p) => p.url ? (
+                <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="relative aspect-square overflow-hidden rounded-xl border bg-muted">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.url} alt={`${p.kind} photo`} className="h-full w-full object-cover" />
+                  <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-[10px] text-white">{p.kind === "before" ? "Before" : p.kind === "after" ? "After" : "Customer"}</span>
+                </a>
+              ) : null)}
+            </div>
+          ) : <p className="text-sm text-muted-foreground">Before and after photos protect you if there&apos;s a complaint.</p>}
+        </section>
+        {shownEstimates.length > 0 && <section className="space-y-2"><h3 className="font-medium">Estimates</h3>{shownEstimates.map((e) => <EstimateView key={e.id} estimate={e} />)}</section>}
+        <section><h3 className="mb-3 font-medium">Updates</h3><Timeline items={[...history].reverse()} /></section>
+      </Details>
     </div>
   );
 }

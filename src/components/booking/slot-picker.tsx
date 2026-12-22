@@ -13,7 +13,7 @@ export function SlotPicker({ slots, date, slot, onChange }: { slots: SlotRow[]; 
   const days = Array.from(new Set(slots.map((s) => s.day)));
   const open = (d: string) => slots.some((s) => s.day === d && s.available);
   const current = date ?? days.find(open) ?? null;
-  const daySlots = slots.filter((s) => s.day === current && s.slot);
+  const daySlots = slots.filter((s) => s.day === current && s.slot && s.available);
   const closed = slots.find((s) => s.day === current && !s.slot);
   return (
     <div className="space-y-4">
@@ -54,18 +54,16 @@ export function SlotPicker({ slots, date, slot, onChange }: { slots: SlotRow[]; 
                 type="button"
                 role="radio"
                 aria-checked={on}
-                disabled={!s.available}
                 onClick={() => onChange(s.day, s.slot)}
-                className={cn("rounded-xl border px-3 py-3 text-sm font-medium", on ? "border-primary bg-primary text-primary-foreground" : "bg-card", !s.available && "text-muted-foreground line-through opacity-50")}
+                className={cn("rounded-xl border px-3 py-3 text-sm font-medium", on ? "border-primary bg-primary text-primary-foreground" : "bg-card")}
               >
                 {fmtClock(s.slot!)}
-                {s.reason === "full" && <span className="ml-1 text-[11px] font-normal no-underline">Full</span>}
               </button>
             );
           })}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No slots available. Try another day.</p>
+        <p className="text-sm text-muted-foreground">No times left this day. Try another day.</p>
       )}
     </div>
   );

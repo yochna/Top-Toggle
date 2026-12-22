@@ -20,14 +20,10 @@ export function ProgressBar({ status }: { status: BookingStatus }) {
   if (status === "cancelled") return null;
   const at = progressIndex(status);
   return (
-    <ol className="flex items-start gap-1" aria-label="Progress">
-      {PROGRESS.map((p, i) => (
-        <li key={p.label} className="flex flex-1 flex-col gap-1.5" aria-current={i === at ? "step" : undefined}>
-          <span className={cn("h-1.5 rounded-full", i <= at ? "bg-primary" : "bg-muted")} />
-          <span className={cn("text-[11px]", i === at ? "font-semibold text-foreground" : "text-muted-foreground")}>{p.label}</span>
-        </li>
-      ))}
-    </ol>
+    <div>
+      <div className="flex gap-1" aria-hidden>{PROGRESS.map((p, i) => <span key={p.label} className={cn("h-1.5 flex-1 rounded-full", i <= at ? "bg-primary" : "bg-muted")} />)}</div>
+      <p className="mt-1.5 text-sm text-muted-foreground">Step {at + 1} of {PROGRESS.length}: <span className="font-medium text-foreground">{STATUS_LABEL[status]}</span></p>
+    </div>
   );
 }
 

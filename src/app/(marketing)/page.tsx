@@ -124,7 +124,7 @@ export default async function LandingPage() {
             who work in your area get it straight away. You&apos;ll know who&apos;s coming and when.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Tell us what needs repair</Link></Button>
+            <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Book a repair</Link></Button>
             <Button asChild size="xl" variant="outline" className="rounded-xl px-7 text-[15px]"><Link href="/pro/join">Join as a Pro</Link></Button>
           </div>
           <div className="mt-10">
@@ -231,7 +231,7 @@ export default async function LandingPage() {
               ))}
             </ul>
             <div className="mt-8">
-              <Button asChild size="lg" className="rounded-xl"><Link href="/app/book">Tell us what needs repair</Link></Button>
+              <Button asChild size="lg" className="rounded-xl"><Link href="/app/book">Book a repair</Link></Button>
             </div>
           </div>
         </div>
@@ -288,7 +288,7 @@ export default async function LandingPage() {
           <h2 className="max-w-[18ch] font-display text-3xl font-bold leading-tight tracking-[-0.02em] sm:text-4xl">
             Something not working at home?
           </h2>
-          <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Tell us what needs repair</Link></Button>
+          <Button asChild size="xl" className="rounded-xl px-7 text-[15px]"><Link href="/app/book">Book a repair</Link></Button>
         </div>
       </section>
     </main>
