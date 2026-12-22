@@ -1,3 +1,4 @@
+import { logPrivateView } from "@/lib/audit";
 import { requireStaff } from "@/lib/auth/context";
 import { listCustomers } from "@/lib/admin";
 import { fmtDate } from "@/lib/bookings";
@@ -7,9 +8,11 @@ import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Customers" };
 
-export default async function AdminCustomers({ searchParams }: { searchParams: { q?: string } }) {
+export default async function AdminCustomers(props: { searchParams: Promise<{ q?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireStaff("customers.view");
   const q = (searchParams.q ?? "").slice(0, 80);
+  await logPrivateView("customers");
   const rows = await listCustomers(q || undefined);
   return (
     <div className="space-y-5">

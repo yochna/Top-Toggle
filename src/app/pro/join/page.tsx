@@ -28,7 +28,8 @@ function Steps({ current }: { current: number }) {
   );
 }
 
-export default async function JoinPage({ searchParams }: { searchParams: { edit?: string } }) {
+export default async function JoinPage(props: { searchParams: Promise<{ edit?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireUser();
   if (ctx.isStaff) redirect("/admin");
   const [pro, cats, settings] = await Promise.all([getMyPro(), getCatalogue(), proSettings()]);

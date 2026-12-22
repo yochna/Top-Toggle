@@ -22,6 +22,11 @@ export function initials(name: string | null | undefined) {
     .join("");
 }
 
+/** True once a moment has passed. */
+export const isPast = (iso: string | null | undefined, now = Date.now()) => !!iso && new Date(iso).getTime() < now;
+
+export const daysSince = (iso: string, now = Date.now()) => (now - new Date(iso).getTime()) / 86400_000;
+
 /** YYYY-MM-DD for "today" in the business timezone (server clocks run in UTC). */
 export function todayIn(timeZone = "Asia/Kolkata", date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);

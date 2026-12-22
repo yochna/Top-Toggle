@@ -8,7 +8,7 @@ export const metadata = { title: "Team & roles" };
 
 export default async function AdminTeam() {
   const ctx = await requireStaff("staff.manage");
-  const s = createClient();
+  const s = await createClient();
   const [members, roles, links, perms] = await Promise.all([
     s.from("staff_members").select("user_id, is_active, title, created_at").order("created_at"),
     s.from("roles").select("id, key, name, description").order("name"),

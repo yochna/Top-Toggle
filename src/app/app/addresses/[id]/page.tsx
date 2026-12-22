@@ -8,7 +8,9 @@ import { AddressForm } from "@/components/address/address-form";
 
 export const metadata = { title: "Edit address" };
 
-export default async function EditAddressPage({ params, searchParams }: { params: { id: string }; searchParams: { next?: string } }) {
+export default async function EditAddressPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ next?: string }> }) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   await requireCustomer();
   const a = (await listAddresses()).find((x) => x.id === params.id);
   if (!a) notFound();

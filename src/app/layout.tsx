@@ -26,7 +26,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" className={jakarta.variable}>
+    <html lang="en-IN" data-scroll-behavior="smooth" className={jakarta.variable}>
       <body className="min-h-dvh font-sans">
         {children}
         <WhatsAppSupport />

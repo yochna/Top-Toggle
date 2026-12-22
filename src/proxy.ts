@@ -7,7 +7,7 @@ const PROTECTED = ["/app", "/admin", "/pro", "/receipts", "/go"];
  * Authentication gate only. Authorisation (which portal,
  * which permission) is enforced server-side in each layout and by RLS.
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { response, user } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
 

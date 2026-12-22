@@ -6,6 +6,7 @@ import { publicEnv } from "@/lib/env";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { fail, fromZod, type ActionResult } from "@/lib/actions";
 import { safeNext } from "@/lib/validation/common";
+import { PASSWORD_CHANGE_WINDOW, secondsSinceSignIn } from "@/lib/auth/recent";
 import {
   forgotSchema,
   magicLinkSchema,
@@ -19,6 +20,12 @@ import {
 const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
 const MINUTE = 60_000;
 
+/** Every limit must hold: one for this person on this network, one for each alone. */
+async function allowed(...limits: [key: string, limit: number, minutes: number][]) {
+  const results = await Promise.all(limits.map(([key, limit, minutes]) => rateLimit(key, limit, minutes * MINUTE)));
+  return results.every(Boolean);
+}
+
 function callbackUrl(next: string) {
   return `${publicEnv.appUrl()}/auth/callback?next=${encodeURIComponent(safeNext(next))}`;
 }
@@ -27,9 +34,11 @@ export async function signInWithPassword(input: unknown, next?: string): Promise
   const parsed = signInSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
   const { email, password } = parsed.data;
-  if (!(await rateLimit(`login:${clientIp()}:${email}`, 8, 10 * MINUTE))) return fail(TOO_MANY);
+  const ip = await clientIp();
+  // The per-email limit is high so that a stranger can't easily lock someone out.
+  if (!(await allowed([`login:${ip}:${email}`, 8, 10], [`login-ip:${ip}`, 60, 10], [`login-email:${email}`, 50, 60]))) return fail(TOO_MANY);
 
-  const { error } = await createClient().auth.signInWithPassword({ email, password });
+  const { error } = await (await createClient()).auth.signInWithPassword({ email, password });
   if (error) {
     if (/confirm/i.test(error.message)) return fail("Please confirm your email first — check your inbox for the link.");
     return fail("That email and password don't match.");
@@ -41,9 +50,10 @@ export async function sendMagicLink(input: unknown, next?: string): Promise<Acti
   const parsed = magicLinkSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
   const { email } = parsed.data;
-  if (!(await rateLimit(`magic:${clientIp()}:${email}`, 4, 10 * MINUTE))) return fail(TOO_MANY);
+  const ip = await clientIp();
+  if (!(await allowed([`magic:${ip}:${email}`, 4, 10], [`mail-ip:${ip}`, 20, 60], [`mail-to:${email}`, 8, 60]))) return fail(TOO_MANY);
 
-  const { error } = await createClient().auth.signInWithOtp({
+  const { error } = await (await createClient()).auth.signInWithOtp({
     email,
     options: { emailRedirectTo: callbackUrl(next ?? "/go"), shouldCreateUser: true },
   });
@@ -58,9 +68,11 @@ export async function sendPhoneOtp(input: unknown): Promise<ActionResult> {
   const parsed = phoneOtpSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
   const { phone } = parsed.data;
-  if (!(await rateLimit(`otp:${clientIp()}:${phone}`, 3, 10 * MINUTE))) return fail(TOO_MANY);
+  const ip = await clientIp();
+  // Every SMS costs money: cap the network and the number as well.
+  if (!(await allowed([`otp:${ip}:${phone}`, 3, 10], [`otp-ip:${ip}`, 10, 60], [`otp-to:${phone}`, 6, 60]))) return fail(TOO_MANY);
 
-  const { error } = await createClient().auth.signInWithOtp({ phone, options: { shouldCreateUser: true } });
+  const { error } = await (await createClient()).auth.signInWithOtp({ phone, options: { shouldCreateUser: true } });
   if (error) {
     console.error("[auth] phone otp", error.message);
     if (/provider|sms|unsupported|disabled/i.test(error.message)) {
@@ -75,9 +87,9 @@ export async function verifyPhoneOtp(input: unknown, next?: string): Promise<Act
   const parsed = verifyOtpSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
   const { phone, token } = parsed.data;
-  if (!(await rateLimit(`otp-verify:${clientIp()}:${phone}`, 6, 10 * MINUTE))) return fail(TOO_MANY);
+  if (!(await allowed([`otp-verify:${await clientIp()}:${phone}`, 6, 10], [`otp-verify-to:${phone}`, 15, 60]))) return fail(TOO_MANY);
 
-  const { error } = await createClient().auth.verifyOtp({ phone, token, type: "sms" });
+  const { error } = await (await createClient()).auth.verifyOtp({ phone, token, type: "sms" });
   if (error) return fail("That code is incorrect or has expired.");
   redirect(safeNext(next));
 }
@@ -86,9 +98,10 @@ export async function signUp(input: unknown): Promise<ActionResult> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
   const { email, password, fullName } = parsed.data;
-  if (!(await rateLimit(`signup:${clientIp()}`, 5, 60 * MINUTE))) return fail(TOO_MANY);
+  const ip = await clientIp();
+  if (!(await allowed([`signup:${ip}`, 5, 60], [`mail-to:${email}`, 8, 60]))) return fail(TOO_MANY);
 
-  const { data, error } = await createClient().auth.signUp({
+  const { data, error } = await (await createClient()).auth.signUp({
     email,
     password,
     options: { data: { full_name: fullName }, emailRedirectTo: callbackUrl("/go") },
@@ -110,9 +123,10 @@ export async function requestPasswordReset(input: unknown): Promise<ActionResult
   const parsed = forgotSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
   const { email } = parsed.data;
-  if (!(await rateLimit(`reset:${clientIp()}:${email}`, 3, 30 * MINUTE))) return fail(TOO_MANY);
+  const ip = await clientIp();
+  if (!(await allowed([`reset:${ip}:${email}`, 3, 30], [`mail-ip:${ip}`, 20, 60], [`mail-to:${email}`, 8, 60]))) return fail(TOO_MANY);
 
-  const { error } = await createClient().auth.resetPasswordForEmail(email, { redirectTo: callbackUrl("/reset-password") });
+  const { error } = await (await createClient()).auth.resetPasswordForEmail(email, { redirectTo: callbackUrl("/reset-password") });
   if (error) console.error("[auth] reset", error.message);
   return { ok: true, message: "If an account exists for that email, a reset link is on its way." };
 }
@@ -120,23 +134,32 @@ export async function requestPasswordReset(input: unknown): Promise<ActionResult
 export async function updatePassword(input: unknown): Promise<ActionResult> {
   const parsed = resetSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return fail("Your reset link has expired. Request a new one.");
+  const { data: { session } } = await supabase.auth.getSession();
+  // Someone who finds a phone unlocked must not be able to take the account.
+  if (!user || !session || secondsSinceSignIn(session.access_token) > PASSWORD_CHANGE_WINDOW) {
+    return fail("Your reset link has expired. Request a new one from “Forgot password”.");
+  }
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
-  if (error) return fail(error.message);
+  if (error) {
+    console.error("[auth] update password", error.code ?? error.message);
+    return fail(/password/i.test(error.message) ? error.message : "We couldn't change your password. Please try again.");
+  }
+  // Anyone else signed in with the old password is signed out.
+  await supabase.auth.signOut({ scope: "others" });
   redirect("/go");
 }
 
 /** From the "not a staff account" page: sign out, then come back to the console after signing in. */
 export async function switchAccount() {
-  await createClient().auth.signOut();
+  await (await createClient()).auth.signOut();
   redirect("/login?next=/admin");
 }
 
 export async function signOut() {
-  await createClient().auth.signOut();
+  await (await createClient()).auth.signOut();
   redirect("/login");
 }

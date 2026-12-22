@@ -141,7 +141,7 @@ function RecordPaymentDialog({ bookingId, due, disabled, methods }: { bookingId:
           <div className="space-y-1.5"><Label htmlFor="pay-date">Received on</Label><Input id="pay-date" type="date" max={todayIn()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></div>
           <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="pay-notes">Notes (optional)</Label><Input id="pay-notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} /></div>
         </div>
-        <p className="text-xs text-muted-foreground">Balance due: {inr(due)}. Online payments are recorded automatically; don't enter them here.</p>
+        <p className="text-xs text-muted-foreground">Balance due: {inr(due)}. Online payments are recorded automatically; don&apos;t enter them here.</p>
         <DialogFooter>
           <Button loading={pending} disabled={!(Number(amount) > 0) || (needsRef && !reference.trim())}
             onClick={() => run(() => recordPayment({ bookingId, amount, method, reference, paidOn, notes }), { onSuccess: () => { setOpen(false); setReference(""); setNotes(""); } })}>

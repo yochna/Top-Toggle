@@ -19,10 +19,11 @@ type Receipt = {
 };
 
 /** Printable receipt. Visible to payment staff, the job's customer and its Pro (enforced in receipt_details). */
-export default async function ReceiptPage({ params }: { params: { id: string } }) {
+export default async function ReceiptPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   await requireUser();
   if (!uuidSchema.safeParse(params.id).success) notFound();
-  const { data, error } = await createClient().rpc("receipt_details", { p_receipt_id: params.id });
+  const { data, error } = await (await createClient()).rpc("receipt_details", { p_receipt_id: params.id });
   if (error) throw new Error(error.message);
   if (!data) notFound();
   const r = data as Receipt;

@@ -16,7 +16,8 @@ const FILTERS = [
   ["all", "All"],
 ] as const;
 
-export default async function AdminJobs({ searchParams }: { searchParams: { status?: string } }) {
+export default async function AdminJobs(props: { searchParams: Promise<{ status?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireStaff("bookings.view_all");
   const status = FILTERS.some(([k]) => k === searchParams.status) ? searchParams.status! : "active";
   const [rows, c] = await Promise.all([listJobs({ status }), dashboardCounts()]);

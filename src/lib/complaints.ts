@@ -11,7 +11,7 @@ export type ComplaintRow = {
 
 /** Complaints the caller can see (RLS: own, or complaints.view). */
 export async function listComplaints(statuses?: ComplaintStatus[]): Promise<ComplaintRow[]> {
-  let q = createClient()
+  let q = (await createClient())
     .from("complaints")
     .select("id, reference, subject, status, created_at, updated_at, wants_revisit, bookings!complaints_booking_id_fkey(id, reference)")
     .order("updated_at", { ascending: false })
@@ -23,7 +23,7 @@ export async function listComplaints(statuses?: ComplaintStatus[]): Promise<Comp
 }
 
 export async function getComplaint(id: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: c, error } = await supabase
     .from("complaints")
     .select("id, reference, subject, description, status, resolution, resolved_at, wants_revisit, created_at, customer_id, pro_id, booking_id, revisit_booking_id, bookings!complaints_booking_id_fkey(id, reference, address, service_categories(name)), revisit:bookings!complaints_revisit_booking_id_fkey(id, reference, status)")

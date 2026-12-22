@@ -7,8 +7,8 @@ import { publicEnv } from "@/lib/env";
  * User-scoped Supabase client for Server Components, Server Actions and Route
  * Handlers. Every query runs as the signed-in user, so RLS always applies.
  */
-export function createClient() {
-  const cookieStore = cookies();
+export async function createClient() {
+  const cookieStore = await cookies();
   return createServerClient(publicEnv.supabaseUrl(), publicEnv.supabaseAnonKey(), {
     cookies: {
       getAll() {

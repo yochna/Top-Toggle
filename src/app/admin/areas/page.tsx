@@ -8,7 +8,7 @@ export const metadata = { title: "Service areas" };
 
 export default async function AdminAreas() {
   await requireStaff("areas.manage");
-  const { data, error } = await createClient().from("service_areas").select("*").order("city").order("pincode");
+  const { data, error } = await (await createClient()).from("service_areas").select("*").order("city").order("pincode");
   if (error) throw new Error(error.message);
   return (
     <div className="space-y-5">

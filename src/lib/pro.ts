@@ -30,18 +30,36 @@ export type MyPro = {
   skills: string[];
 };
 
+/**
+ * Where a Pro is paid: their own record, or any Pro's for staff who verify Pros
+ * or handle money (null for everyone else). `shared_with` is for staff only.
+ */
+export async function getPayout(proId?: string): Promise<{ upi_id: string | null; shared_with: string[] | null } | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("pro_payout", proId ? { p_pro_id: proId } : {});
+  if (error?.code === "PGRST202") {
+    // Only between deploying this version and applying migration 20261231000900.
+    const { data: { user } } = await supabase.auth.getUser();
+    const { data: old } = await supabase.from("pros").select("bank_upi_id").eq(proId ? "id" : "user_id", proId ?? user?.id ?? "").maybeSingle();
+    return old ? { upi_id: old.bank_upi_id, shared_with: null } : null;
+  }
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 /** The signed-in user's Pro record (RLS: own row only), or null. */
 export async function getMyPro(): Promise<MyPro | null> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
   const { data: p, error } = await supabase
     .from("pros")
-    .select("id, full_name, phone, bio, experience_years, photo_path, base_area, base_pincode, base_lat, base_lng, radius_km, service_pincodes, bank_upi_id, status, status_note, availability, rating_avg, rating_count, jobs_completed, pro_skills(category_id)")
+    .select("id, full_name, phone, bio, experience_years, photo_path, base_area, base_pincode, base_lat, base_lng, radius_km, service_pincodes, status, status_note, availability, rating_avg, rating_count, jobs_completed, pro_skills(category_id)")
     .eq("user_id", user.id)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!p) return null;
+  const payout = await getPayout();
   const photoUrl = p.photo_path ? supabase.storage.from("pro-photos").getPublicUrl(p.photo_path).data.publicUrl : null;
   return {
     id: p.id,
@@ -56,7 +74,7 @@ export async function getMyPro(): Promise<MyPro | null> {
     baseLng: p.base_lng === null ? null : Number(p.base_lng),
     radiusKm: Number(p.radius_km),
     servicePincodes: p.service_pincodes ?? [],
-    bankUpiId: p.bank_upi_id,
+    bankUpiId: payout?.upi_id ?? null,
     status: p.status,
     statusNote: p.status_note,
     availability: p.availability,
@@ -90,7 +108,7 @@ export type OpenJob = {
 
 /** Jobs in the pool that match this Pro's skills, area and schedule (enforced in open_jobs). */
 export async function listOpenJobs(): Promise<OpenJob[]> {
-  const { data, error } = await createClient().rpc("open_jobs");
+  const { data, error } = await (await createClient()).rpc("open_jobs");
   if (error) throw new Error(error.message);
   return (data ?? []).map((r: OpenJob) => ({ ...r, distance_km: r.distance_km === null ? null : Number(r.distance_km), base_amount: Number(r.base_amount) }));
 }
@@ -109,7 +127,7 @@ export type ProJobRow = {
 
 /** The caller's own jobs (pro_jobs() works out who they are). Area only, no contact details. */
 export async function listProJobs(opts: { active?: boolean; limit?: number } = {}): Promise<ProJobRow[]> {
-  const { data, error } = await createClient().rpc("pro_jobs", { p_active: opts.active ?? null, p_limit: opts.limit ?? 100 });
+  const { data, error } = await (await createClient()).rpc("pro_jobs", { p_active: opts.active ?? null, p_limit: opts.limit ?? 100 });
   if (error) throw new Error(error.message);
   return ((data ?? []) as ProJobRecord[]).map((b) => ({
     id: b.id,
@@ -132,7 +150,7 @@ type ProJobRecord = {
 
 /** One of this Pro's jobs, or null. Never carries the street address or phone; see getJobContact. */
 export async function getProJob(id: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.rpc("pro_jobs", { p_booking_id: id });
   if (error) throw new Error(error.message);
   const b = ((data ?? []) as ProJobRecord[])[0];
@@ -144,14 +162,14 @@ export type VisitEarnings = { confirmed: number; on_hold: number; visits: number
 
 /** What this Pro has earned from visit charges. Shows their own share only. */
 export async function getVisitEarnings(limit = 20): Promise<VisitEarnings> {
-  const { data, error } = await createClient().rpc("my_visit_earnings", { p_limit: limit });
+  const { data, error } = await (await createClient()).rpc("my_visit_earnings", { p_limit: limit });
   if (error) throw new Error(error.message);
   return data as VisitEarnings;
 }
 
 export type ProDocument = { id: string; kind: string; state: "pending" | "verified" | "rejected"; review_note: string | null; created_at: string };
 export async function listMyDocuments(proId: string): Promise<ProDocument[]> {
-  const { data, error } = await createClient().from("pro_documents").select("id, kind, state, review_note, created_at").eq("pro_id", proId).order("created_at", { ascending: false });
+  const { data, error } = await (await createClient()).from("pro_documents").select("id, kind, state, review_note, created_at").eq("pro_id", proId).order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as ProDocument[];
 }
@@ -160,7 +178,7 @@ export type JobContact = { name: string | null; phone: string | null; address: R
 
 /** Customer contact for a live job; null once the job is closed or not this Pro's. */
 export async function getJobContact(bookingId: string): Promise<JobContact | null> {
-  const { data, error } = await createClient().rpc("job_contact", { p_booking_id: bookingId });
+  const { data, error } = await (await createClient()).rpc("job_contact", { p_booking_id: bookingId });
   if (error) throw new Error(error.message);
   if (!data) return null;
   const d = data as JobContact;
@@ -168,7 +186,7 @@ export async function getJobContact(bookingId: string): Promise<JobContact | nul
 }
 
 export async function listLeaves(proId: string) {
-  const { data, error } = await createClient()
+  const { data, error } = await (await createClient())
     .from("pro_leaves")
     .select("id, starts_on, ends_on, reason")
     .eq("pro_id", proId)
@@ -179,7 +197,7 @@ export async function listLeaves(proId: string) {
 }
 
 export async function proSettings(): Promise<{ maxRadiusKm: number; defaultRadiusKm: number }> {
-  const { data, error } = await createClient().from("app_settings").select("max_radius_km, default_radius_km").single();
+  const { data, error } = await (await createClient()).from("app_settings").select("max_radius_km, default_radius_km").single();
   if (error) throw new Error(error.message);
   return { maxRadiusKm: Number(data.max_radius_km), defaultRadiusKm: Number(data.default_radius_km) };
 }

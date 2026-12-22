@@ -11,7 +11,7 @@ export type Estimate = {
 
 /** Estimates for a booking, newest first (RLS: anyone who can see the booking). */
 export async function getEstimates(bookingId: string): Promise<Estimate[]> {
-  const { data, error } = await createClient()
+  const { data, error } = await (await createClient())
     .from("booking_estimates")
     .select("id, version, status, description, total_amount, created_at, decided_at, estimate_items(id, kind, description, quantity, unit_price, line_total), estimate_approvals(note, created_at)")
     .eq("booking_id", bookingId)
@@ -36,7 +36,7 @@ export type Ledger = {
 
 /** Online attempts and refunds on a job (customer or payments staff), else null. */
 export async function getOnlinePayments(bookingId: string): Promise<OnlinePayments | null> {
-  const { data, error } = await createClient().rpc("booking_online_payments", { p_booking_id: bookingId });
+  const { data, error } = await (await createClient()).rpc("booking_online_payments", { p_booking_id: bookingId });
   if (error) throw new Error(error.message);
   return (data as OnlinePayments | null) ?? null;
 }
@@ -46,7 +46,7 @@ export async function getOnlinePayments(bookingId: string): Promise<OnlinePaymen
  * Notes are written by staff for staff, so they are included only on request.
  */
 export async function getLedger(bookingId: string, opts: { notes?: boolean } = {}): Promise<Ledger | null> {
-  const { data } = await createClient()
+  const { data } = await (await createClient())
     .from("payments")
     .select("id, amount_payable, amount_paid, amount_refunded, status, payable_overridden, notes, payment_transactions(id, amount, method, status, reference, paid_at, notes, payment_receipts(id, receipt_number)), refunds(id, amount, reason, reference, processed_at)")
     .eq("booking_id", bookingId)
@@ -72,6 +72,6 @@ export async function getLedger(bookingId: string, opts: { notes?: boolean } = {
 }
 
 export async function getReview(bookingId: string) {
-  const { data } = await createClient().from("reviews").select("rating, comment, created_at").eq("booking_id", bookingId).maybeSingle();
+  const { data } = await (await createClient()).from("reviews").select("rating, comment, created_at").eq("booking_id", bookingId).maybeSingle();
   return data;
 }

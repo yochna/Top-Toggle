@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "Pros" };
 const FILTERS = [["pending", "Pending"], ["approved", "Verified"], ["rejected", "Rejected"], ["suspended", "Suspended"], ["deactivated", "Deactivated"], ["draft", "Not submitted"], ["all", "All"]] as const;
 
-export default async function AdminPros({ searchParams }: { searchParams: { status?: string } }) {
+export default async function AdminPros(props: { searchParams: Promise<{ status?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireStaff("pros.view");
   const status = FILTERS.some(([k]) => k === searchParams.status) ? searchParams.status! : "pending";
   const rows = await listPros(status);

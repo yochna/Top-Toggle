@@ -51,6 +51,16 @@ export async function POST(req: Request) {
         await finish(`${event.refund.id}: ${(e as Error).message}`);
         return NextResponse.json({ ok: true, applied: false });
       }
+    } else if (event.type.startsWith("payment.dispute.")) {
+      if (!event.dispute) {
+        await finish("dispute event could not be read");
+        return NextResponse.json({ ok: true, applied: false });
+      }
+      const d = event.dispute;
+      const { error: de } = await db.rpc("tt_gateway_dispute", {
+        p_dispute_id: d.id, p_payment_id: d.paymentId, p_amount_paise: d.amount, p_status: d.status, p_reason: d.reason, p_respond_by: d.respondBy,
+      });
+      if (de) throw new Error(`${d.id}: ${de.message}`); // "unknown payment" included: its capture may still be on the way
     }
     await finish(null);
     return NextResponse.json({ ok: true });

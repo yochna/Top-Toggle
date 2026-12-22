@@ -13,7 +13,7 @@ export default async function AdminServices() {
   const canServices = ctx.can("services.manage");
   const canPricing = ctx.can("pricing.manage");
   if (!canServices && !canPricing) return <p className="text-sm text-muted-foreground">Your role can&apos;t manage services.</p>;
-  const s = createClient();
+  const s = await createClient();
   const [cats, subs, prices] = await Promise.all([
     s.from("service_categories").select("*").order("display_order").order("name"),
     s.from("service_subcategories").select("id, category_id, name, is_other, is_active, display_order").order("is_other").order("display_order").order("name"),

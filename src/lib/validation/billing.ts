@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { uuidSchema } from "./common";
 
-const money = (max = 1_000_000) => z.coerce.number({ invalid_type_error: "Enter an amount" }).min(0).max(max).transform((v) => Math.round(v * 100) / 100);
+const money = (max = 1_000_000) => z.coerce.number({ error: "Enter an amount" }).min(0).max(max).transform((v) => Math.round(v * 100) / 100);
 
 export const ESTIMATE_KINDS = ["labour", "material", "additional"] as const;
 export const ESTIMATE_KIND_LABEL: Record<(typeof ESTIMATE_KINDS)[number], string> = { labour: "Labour", material: "Material", additional: "Other" };

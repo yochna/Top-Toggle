@@ -16,7 +16,8 @@ const VIEWS: { key: string; label: string; statuses?: ComplaintStatus[] }[] = [
   { key: "all", label: "All" },
 ];
 
-export default async function AdminComplaints({ searchParams }: { searchParams: { view?: string } }) {
+export default async function AdminComplaints(props: { searchParams: Promise<{ view?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireStaff("complaints.view");
   const view = VIEWS.find((v) => v.key === searchParams.view) ?? VIEWS[0]!;
   const rows = await listComplaints(view.statuses);

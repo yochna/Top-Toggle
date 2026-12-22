@@ -20,7 +20,7 @@ export async function saveProProfile(input: unknown): Promise<ActionResult<{ id:
   const p = proProfileSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
   const v = p.data;
-  const { data, error } = await createClient().rpc("save_pro_profile", {
+  const { data, error } = await (await createClient()).rpc("save_pro_profile", {
     p_full_name: v.fullName,
     p_phone: v.phone,
     p_bio: v.bio,
@@ -44,7 +44,7 @@ export async function setProPhoto(path: string): Promise<ActionResult> {
   const a = await authorize({ pro: true });
   if (!a.ok) return fail(a.error);
   if (typeof path !== "string" || !path.startsWith(`${a.ctx.userId}/`)) return fail("Invalid file.");
-  const { error } = await createClient().rpc("set_pro_photo", { p_path: path });
+  const { error } = await (await createClient()).rpc("set_pro_photo", { p_path: path });
   if (error) return fromDbError(error, "Could not save the photo.");
   refresh();
   return { ok: true, message: "Photo updated." };
@@ -56,7 +56,7 @@ export async function addProDocument(kind: string, path: string): Promise<Action
   if (!a.ok) return fail(a.error);
   if (!(DOCUMENT_KINDS as readonly string[]).includes(kind)) return fail("Choose the document type.");
   if (typeof path !== "string" || !path.startsWith(`${a.ctx.userId}/`)) return fail("Invalid file.");
-  const { error } = await createClient().rpc("add_pro_document", { p_kind: kind, p_path: path });
+  const { error } = await (await createClient()).rpc("add_pro_document", { p_kind: kind, p_path: path });
   if (error) return fromDbError(error, "Could not save the document.");
   refresh();
   return { ok: true, message: "Document uploaded." };
@@ -66,7 +66,7 @@ export async function addProDocument(kind: string, path: string): Promise<Action
 export async function submitProApplication(): Promise<ActionResult> {
   const a = await authorize({ pro: true });
   if (!a.ok) return fail(a.error);
-  const { error } = await createClient().rpc("submit_pro_application");
+  const { error } = await (await createClient()).rpc("submit_pro_application");
   if (error) return fromDbError(error, "Could not submit your application.");
   refresh();
   revalidatePath("/admin", "layout");
@@ -79,7 +79,7 @@ export async function addLeave(input: unknown): Promise<ActionResult> {
   if (!a.ok || !a.ctx.pro) return fail(a.ok ? "Set up your Pro profile first." : a.error);
   const p = leaveSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
-  const { error } = await createClient().from("pro_leaves").insert({
+  const { error } = await (await createClient()).from("pro_leaves").insert({
     pro_id: a.ctx.pro.id,
     starts_on: p.data.startsOn,
     ends_on: p.data.endsOn,
@@ -94,7 +94,7 @@ export async function deleteLeave(id: string): Promise<ActionResult> {
   const a = await authorize({ pro: true });
   if (!a.ok) return fail(a.error);
   if (!uuidSchema.safeParse(id).success) return fail("Unknown entry.");
-  const { error, count } = await createClient().from("pro_leaves").delete({ count: "exact" }).eq("id", id);
+  const { error, count } = await (await createClient()).from("pro_leaves").delete({ count: "exact" }).eq("id", id);
   if (error) return fromDbError(error, "Could not remove it.");
   if (!count) return fail("That time off can't be removed (it may already be over).");
   refresh();

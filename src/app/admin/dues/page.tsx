@@ -18,7 +18,7 @@ export default async function DuesPage() {
   const ctx = await requireStaff("visit_fees.manage");
   const dues = await getPlatformDues();
   if (!dues) return <PageHeader title="Dues from Pros" description="Waiting for the database update. Run the latest migration, then refresh this page." />;
-  const s = createClient();
+  const s = await createClient();
   const cols = "*, pros(full_name)"; // "kind" arrives with migration 20261231000800
   const [open, past, settings] = await Promise.all([
     s.from("pro_due_payments").select(cols).eq("status", "submitted").order("created_at").limit(300),

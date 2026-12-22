@@ -5,7 +5,7 @@ import { requireCustomer } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { addressLines, getBookingDetail, getHistory, getProCard } from "@/lib/booking-detail";
 import { uuidSchema } from "@/lib/validation/common";
-import { todayIn } from "@/lib/utils";
+import { isPast, todayIn } from "@/lib/utils";
 import { LIVE_STATUSES, fmtWindow, inr, priceLine } from "@/lib/bookings";
 import { Button } from "@/components/ui/button";
 import { bookAgainHref } from "@/lib/book-link";
@@ -33,21 +33,25 @@ import { ReviewForm, Stars } from "@/components/billing/review";
 
 export const metadata = { title: "Job" };
 
-export default async function CustomerJobPage({ params }: { params: { id: string } }) {
+export default async function CustomerJobPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const ctx = await requireCustomer();
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const b = await getBookingDetail(params.id);
   // A Pro can also read jobs they hold; this page is the customer's own view.
   if (!b || b.customerId !== ctx.userId) notFound();
   const help = waMeLink(dispatchWhatsAppNumber(), `Hi Tap & Toggle, I need help with job ${b.reference}.`);
-  const supabase = createClient();
+  const supabase = await createClient();
   const active = !["closed", "cancelled"].includes(b.status);
   const canChange = ["open", "assigned"].includes(b.status);
+  // Nobody came in time: the customer picks a new time or cancels, free.
+  const missed = canChange && isPast(b.preferredEnd);
+  const movable = canChange && (b.priority !== "emergency" || (missed && b.status === "open"));
   const live = LIVE_STATUSES.includes(b.status);
   const [history, pro, slots, estimates, ledger, review, fee, code, payee, online, { data: complaint }] = await Promise.all([
     getHistory(b.id),
     b.proId ? getProCard(b.id) : Promise.resolve(null),
-    canChange && b.priority !== "emergency" ? supabase.rpc("booking_slots", { p_from: todayIn(), p_days: 14 }) : Promise.resolve({ data: [] }),
+    movable ? supabase.rpc("booking_slots", { p_from: todayIn(), p_days: 14 }) : Promise.resolve({ data: [] }),
     getEstimates(b.id),
     getLedger(b.id),
     b.status === "closed" ? getReview(b.id) : Promise.resolve(null),
@@ -82,7 +86,14 @@ export default async function CustomerJobPage({ params }: { params: { id: string
 
       <ProgressBar status={b.status} />
 
-      {b.status === "open" && (
+      {missed && (
+        <section role="status" className="space-y-1 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+          <p className="font-display text-lg font-bold leading-tight">{b.status === "open" ? "Sorry, no Pro was free in time" : "Hasn't your Pro come?"}</p>
+          <p className="text-sm">{b.status === "open" ? "Choose a new time and we'll ask Pros again, or cancel. You pay nothing." : "Your visit time has passed. Call your Pro below, choose a new time, or cancel free. Our team has been told too."}</p>
+        </section>
+      )}
+
+      {b.status === "open" && !missed && (
         <div className="flex items-start gap-3 rounded-2xl border border-dashed bg-card p-4">
           <span className="relative mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center">
             <span className="absolute inset-0 animate-pulse-ring rounded-full bg-primary/30" aria-hidden />
@@ -95,7 +106,7 @@ export default async function CustomerJobPage({ params }: { params: { id: string
         </div>
       )}
 
-      <NextStep step={customerNextStep(b.status, fee, payee?.kind === "visit" ? payee.amount : null)}>
+      <NextStep step={missed ? null : customerNextStep(b.status, fee, payee?.kind === "visit" ? payee.amount : null)}>
         {fee && ["on_the_way", "arrived"].includes(b.status) && ["not_due", "claimed"].includes(fee.status) && <CustomerArrival bookingId={b.id} fee={fee} code={code} />}
         {payee?.kind === "visit" && payee.upi_id && <div className="rounded-2xl border bg-card p-4"><UpiPay upiId={payee.upi_id} name={payee.name} amount={payee.amount} note={`${b.reference} visit`} /></div>}
         {pendingEstimate && b.status === "awaiting_approval" && <><EstimateView estimate={pendingEstimate} /><EstimateDecision estimateId={pendingEstimate.id} /></>}
@@ -123,7 +134,7 @@ export default async function CustomerJobPage({ params }: { params: { id: string
 
       {canChange && (
         <div className="flex flex-wrap gap-2">
-          {b.priority !== "emergency" && <RescheduleDialog bookingId={b.id} slots={(slots.data ?? []) as SlotRow[]} />}
+          {movable && <RescheduleDialog bookingId={b.id} slots={(slots.data ?? []) as SlotRow[]} />}
           <CancelDialog bookingId={b.id} />
         </div>
       )}

@@ -23,7 +23,7 @@ export default function PrivacyPage() {
             <li>Name, mobile number and/or email, and the addresses you save — to identify you and send your job to Pros in that area.</li>
             <li>For Pros: skills, base location, travel radius and the ID documents you upload for verification.</li>
             <li>Service requests, photos you upload, appointment times, estimates, payments and ratings.</li>
-            <li>Your phone's location at the moment a Pro taps &ldquo;I&apos;ve arrived&rdquo; (Pros only), kept as proof of the visit.</li>
+            <li>Your phone&apos;s location at the moment a Pro taps &ldquo;I&apos;ve arrived&rdquo; (Pros only), kept as proof of the visit.</li>
             <li>If you message us on WhatsApp: your number and the messages, deleted after 90 days.</li>
             <li>Sign-in and security logs.</li>
           </ul>
@@ -31,7 +31,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2 className="text-lg font-semibold">Who can see it</h2>
-          <p className="mt-1">Pros browsing open jobs see the service, description, area, pincode and distance — not your name, street address or phone. Those are shown only to the Pro who takes your job, while the job is active. Our operations and support staff see what they need for their role. Customers see a Pro&apos;s name, photo, rating and, during an active job, their phone number.</p>
+          <p className="mt-1">Pros browsing open jobs see the service, description, area, pincode and distance — not your name, street address or phone. Those are shown only to the Pro who takes your job, while the job is active. Our operations and support staff see what they need for their role, and we keep a record when they open a job or customer. Customers see a Pro&apos;s name, photo, rating and, during an active job, their phone number.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Services we use</h2>
@@ -39,7 +39,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2 className="text-lg font-semibold">Photos</h2>
-          <p className="mt-1">Photos are stored privately and shown only through short-lived links to people who can see the booking. Please avoid capturing people or documents.</p>
+          <p className="mt-1">Photos are stored privately and shown only through short-lived links to people who can see the booking. A Pro can open them until the job is closed. Please avoid capturing people or documents.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Your rights</h2>

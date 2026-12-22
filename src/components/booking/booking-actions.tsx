@@ -148,7 +148,7 @@ export function AddPhotosDialog({ bookingId, kind = "issue", trigger }: { bookin
 export function CompletionPrompt({ bookingId }: { bookingId: string }) {
   return (
     <div className="grid grid-cols-2 gap-2">
-        <TransitionButton bookingId={bookingId} to="closed"><CheckCircle2 />Yes, it's fixed</TransitionButton>
+        <TransitionButton bookingId={bookingId} to="closed"><CheckCircle2 />Yes, it&apos;s fixed</TransitionButton>
         <NoteTransitionDialog
           bookingId={bookingId}
           to="in_progress"

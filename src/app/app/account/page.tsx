@@ -16,7 +16,7 @@ export default async function AccountPage() {
   const ctx = await requireCustomer();
   const [emailOn, settings] = await Promise.all([emailEnabled(ctx.userId), getPublicSettings()]);
   const waNumber = whatsappConfig() ? toWhatsAppNumber(dispatchWhatsAppNumber()) : "";
-  const { data: wa } = waNumber ? await createClient().rpc("my_whatsapp_link") : { data: null };
+  const { data: wa } = waNumber ? await (await createClient()).rpc("my_whatsapp_link") : { data: null };
   const links = [
     { href: "/app/addresses", label: "Saved addresses", icon: MapPin },
     { href: "/app/complaints", label: "My complaints", icon: MessageSquareWarning },

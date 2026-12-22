@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { addDays, format, parseISO } from "date-fns";
+import { logPrivateView } from "@/lib/audit";
 import { getContext } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { one } from "@/lib/booking-detail";
@@ -24,14 +25,17 @@ export async function GET(req: NextRequest) {
   if (!ctx.can("reports.view") || !ctx.can(need)) return deny(403, `Missing permission ${need}`);
   const money = ctx.can("payments.view");
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { from, to } = resolveRange(sp);
   const bounds = await Promise.all([
     supabase.rpc("tt_local_ts", { p_date: from, p_time: "00:00" }),
     supabase.rpc("tt_local_ts", { p_date: format(addDays(parseISO(to), 1), "yyyy-MM-dd"), p_time: "00:00" }),
   ]);
   const bErr = bounds.find((b) => b.error)?.error;
-  if (bErr) return deny(500, bErr.message);
+  if (bErr) {
+    console.error("[export]", bErr.message);
+    return deny(500, "Export failed");
+  }
   const [start, end] = bounds.map((b) => b.data as string);
 
   let rows: Cell[][];
@@ -79,9 +83,11 @@ export async function GET(req: NextRequest) {
       rows = [["Paid at", "Job", "Amount", "Method", "Status", "Reference", "Recorded by", "Receipt", "Notes"], ...out];
     }
   } catch (e) {
-    return deny(500, (e as { message?: string }).message ?? "Export failed");
+    console.error("[export]", (e as { message?: string }).message);
+    return deny(500, "Export failed. Try a shorter period.");
   }
 
+  await logPrivateView("export", null, `${type} ${from} to ${to}, ${rows.length - 1} rows`);
   return new NextResponse("\ufeff" + toCsv(rows as (string | number | null | undefined)[][]), {
     headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="taptoggle-${type}-${from}-to-${to}.csv"`, "cache-control": "no-store" },
   });

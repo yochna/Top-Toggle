@@ -10,9 +10,9 @@ import { fail, fromDbError, type ActionResult } from "@/lib/actions";
 export async function markNotificationsRead(ids?: string[]): Promise<ActionResult> {
   const a = await authorize();
   if (!a.ok) return fail(a.error);
-  const p = z.array(z.string().uuid()).max(200).optional().safeParse(ids);
+  const p = z.array(z.guid()).max(200).optional().safeParse(ids);
   if (!p.success) return fail("Invalid request.");
-  let q = createClient()
+  let q = (await createClient())
     .from("notifications")
     .update({ read_at: new Date().toISOString() })
     .eq("user_id", a.ctx.userId)
@@ -28,7 +28,7 @@ export async function setEmailPreference(enabled: unknown): Promise<ActionResult
   const a = await authorize();
   if (!a.ok) return fail(a.error);
   if (typeof enabled !== "boolean") return fail("Invalid request.");
-  const { error } = await createClient()
+  const { error } = await (await createClient())
     .from("notification_preferences")
     .upsert({ user_id: a.ctx.userId, channel: "email", event: "*", enabled, updated_at: new Date().toISOString() }, { onConflict: "user_id,channel,event" });
   if (error) return fromDbError(error);

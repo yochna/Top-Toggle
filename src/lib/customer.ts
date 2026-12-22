@@ -10,7 +10,7 @@ export type AddressRow = {
 };
 
 export async function listAddresses(): Promise<AddressRow[]> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("addresses")
     .select("id, label, contact_name, contact_phone, line1, line2, landmark, area, city, state, pincode, lat, lng, location_source, is_default")
@@ -35,9 +35,9 @@ export type JobRow = {
 };
 
 export async function listMyJobs(opts: { active?: boolean; limit?: number } = {}): Promise<JobRow[]> {
-  const ctxUser = (await createClient().auth.getUser()).data.user;
+  const ctxUser = (await (await createClient()).auth.getUser()).data.user;
   if (!ctxUser) return [];
-  let q = createClient()
+  let q = (await createClient())
     .from("bookings")
     .select("id, reference, status, priority, description, preferred_start, preferred_end, created_at, address, service_categories(name, icon), service_subcategories(name)")
     .eq("customer_id", ctxUser.id)
@@ -56,7 +56,7 @@ export async function listMyJobs(opts: { active?: boolean; limit?: number } = {}
 }
 
 export async function getPublicSettings() {
-  const { data } = await createClient().from("app_settings").select("business_name, support_phone, support_email, emergency_enabled, timezone").maybeSingle();
+  const { data } = await (await createClient()).from("app_settings").select("business_name, support_phone, support_email, emergency_enabled, timezone").maybeSingle();
   return {
     businessName: data?.business_name ?? "Tap & Toggle",
     supportPhone: data?.support_phone ?? null,

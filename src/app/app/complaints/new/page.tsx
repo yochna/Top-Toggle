@@ -8,11 +8,12 @@ import { ComplaintForm } from "@/components/complaints/forms";
 
 export const metadata = { title: "Raise a complaint" };
 
-export default async function NewComplaint({ searchParams }: { searchParams: { job?: string } }) {
+export default async function NewComplaint(props: { searchParams: Promise<{ job?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireCustomer();
   let booking: { id: string; label: string } | null = null;
   if (searchParams.job && uuidSchema.safeParse(searchParams.job).success) {
-    const { data } = await createClient().from("bookings").select("id, reference, service_categories(name)").eq("id", searchParams.job).maybeSingle();
+    const { data } = await (await createClient()).from("bookings").select("id, reference, service_categories(name)").eq("id", searchParams.job).maybeSingle();
     if (data) booking = { id: data.id, label: `${data.reference} · ${one(data.service_categories as unknown as { name: string } | null)?.name ?? ""}` };
   }
   return (

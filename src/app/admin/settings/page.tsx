@@ -11,7 +11,7 @@ export const metadata = { title: "Settings" };
 
 export default async function AdminSettings() {
   await requireStaff("settings.manage");
-  const s = createClient();
+  const s = await createClient();
   const [{ data: st, error }, { data: holidays }] = await Promise.all([
     s.from("app_settings").select("*").single(),
     s.from("holidays").select("holiday_on, name").gte("holiday_on", todayIn()).order("holiday_on"),

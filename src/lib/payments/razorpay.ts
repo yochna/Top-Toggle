@@ -59,7 +59,20 @@ export function parseRefund(v: unknown): GatewayRefund | null {
   return { id: v.id as string, paymentId: v.payment_id as string, amount: v.amount as number, status, requestId: requestId && UUID.test(requestId) ? requestId : null };
 }
 
-export type WebhookEvent = { type: string; payment: GatewayPayment | null; refund: GatewayRefund | null };
+export type GatewayDispute = { id: string; paymentId: string; amount: number; status: "open" | "under_review" | "action_required" | "won" | "lost" | "closed"; reason: string | null; respondBy: string | null };
+const DISPUTE_EVENTS: Record<string, GatewayDispute["status"]> = {
+  "payment.dispute.created": "open", "payment.dispute.under_review": "under_review", "payment.dispute.action_required": "action_required",
+  "payment.dispute.won": "won", "payment.dispute.lost": "lost", "payment.dispute.closed": "closed",
+};
+/** The event name decides the state; the entity's own status can lag behind it. */
+export function parseDispute(type: string, v: unknown): GatewayDispute | null {
+  const status = Object.hasOwn(DISPUTE_EVENTS, type) ? DISPUTE_EVENTS[type] : null;
+  if (!status || !isObj(v) || !str(v.id)?.startsWith("disp_") || !str(v.payment_id) || !Number.isInteger(v.amount)) return null;
+  const by = typeof v.respond_by === "number" && v.respond_by > 0 ? new Date(v.respond_by * 1000).toISOString() : null;
+  return { id: v.id as string, paymentId: v.payment_id as string, amount: v.amount as number, status, reason: str(v.reason_code) ?? str(v.reason_description), respondBy: by };
+}
+
+export type WebhookEvent = { type: string; payment: GatewayPayment | null; refund: GatewayRefund | null; dispute: GatewayDispute | null };
 export function parseWebhook(rawBody: string): WebhookEvent | null {
   let j: unknown;
   try {
@@ -70,7 +83,7 @@ export function parseWebhook(rawBody: string): WebhookEvent | null {
   if (!isObj(j) || !str(j.event)) return null;
   const payload = isObj(j.payload) ? j.payload : {};
   const entity = (k: string) => (isObj(payload[k]) ? (payload[k] as Json).entity : null);
-  return { type: j.event as string, payment: parsePayment(entity("payment")), refund: parseRefund(entity("refund")) };
+  return { type: j.event as string, payment: parsePayment(entity("payment")), refund: parseRefund(entity("refund")), dispute: parseDispute(j.event as string, entity("dispute")) };
 }
 
 /** `definite` means Razorpay answered and refused; otherwise the outcome is unknown and must be checked. */

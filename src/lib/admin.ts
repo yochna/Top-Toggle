@@ -1,3 +1,4 @@
+import { getPayout } from "@/lib/pro";
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { one } from "@/lib/booking-detail";
@@ -11,7 +12,7 @@ function must<R extends { data: unknown; error: { message: string } | null }>(r:
 }
 
 export async function dashboardCounts() {
-  const s = createClient();
+  const s = await createClient();
   const settings = must(await s.from("app_settings").select("unclaimed_alert_minutes").single())!;
   const cutoff = new Date(Date.now() - settings.unclaimed_alert_minutes * 60_000).toISOString();
   const head = { count: "exact" as const, head: true };
@@ -53,7 +54,7 @@ export type AdminJobRow = {
 };
 
 export async function listJobs(f: { status?: string; q?: string; limit?: number } = {}): Promise<AdminJobRow[]> {
-  let q = createClient()
+  let q = (await createClient())
     .from("bookings")
     .select("id, reference, status, priority, pincode, address, preferred_start, preferred_end, created_at, service_categories(name), service_subcategories(name), customer:profiles!bookings_customer_id_fkey(full_name, email, phone), pros!bookings_pro_id_fkey(full_name)")
     .order("created_at", { ascending: false })
@@ -103,7 +104,7 @@ export type AdminProRow = {
 };
 
 export async function listPros(status?: string): Promise<AdminProRow[]> {
-  let q = createClient()
+  let q = (await createClient())
     .from("pros")
     .select("id, full_name, phone, status, availability, base_area, base_pincode, radius_km, rating_avg, jobs_completed, releases_count, submitted_at, created_at, pro_skills(service_categories(name))")
     .order("submitted_at", { ascending: true, nullsFirst: false })
@@ -122,21 +123,23 @@ type AdminProJob = { id: string; reference: string; status: BookingStatus; prior
 export type ProAdmin = {
   id: string; full_name: string; phone: string; email: string | null; bio: string | null; experience_years: number;
   base_area: string | null; base_pincode: string; base_lat: number | null; base_lng: number | null; radius_km: number;
-  service_pincodes: string[]; bank_upi_id: string | null;
+  service_pincodes: string[];
+  /** Null when the viewer may not see payout details. */
+  payout: { upi_id: string | null } | null;
   status: ProStatus; status_note: string | null; submitted_at: string | null;
   rating_avg: number | null; rating_count: number; jobs_completed: number; releases_count: number;
   photoUrl: string | null; skills: string[]; jobs: AdminProJob[];
   /** Other Pros using the same phone or UPI ID. */
-  sameDetails: { id: string; full_name: string; status: ProStatus; phone: string; bank_upi_id: string | null }[];
+  sameDetails: { id: string; full_name: string; status: ProStatus; samePhone: boolean; sameUpi: boolean }[];
   documents: { id: string; kind: string; state: "pending" | "verified" | "rejected"; review_note: string | null; created_at: string; mime_type: string }[];
 };
 
 export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
-  const s = createClient();
+  const s = await createClient();
   const p = must(
     await s
       .from("pros")
-      .select("*, pro_skills(service_categories(name))")
+      .select("id, full_name, phone, email, bio, experience_years, photo_path, base_area, base_pincode, base_lat, base_lng, radius_km, service_pincodes, status, status_note, submitted_at, rating_avg, rating_count, jobs_completed, releases_count, pro_skills(service_categories(name))")
       .eq("id", id)
       .maybeSingle(),
   );
@@ -152,15 +155,18 @@ export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
   ) ?? [];
   // RLS returns no rows unless the caller holds pros.approve.
   const documents = must(await s.from("pro_documents").select("id, kind, state, review_note, created_at, mime_type").eq("pro_id", id).order("created_at", { ascending: false })) ?? [];
-  const twinCols = "id, full_name, status, phone, bank_upi_id";
+  const payout = await getPayout(id);
+  const sharedUpi = payout?.shared_with ?? [];
+  const twinCols = "id, full_name, status, phone";
   const [byPhone, byUpi] = await Promise.all([
     s.from("pros").select(twinCols).neq("id", id).eq("phone", p.phone).limit(10),
-    p.bank_upi_id ? s.from("pros").select(twinCols).neq("id", id).ilike("bank_upi_id", p.bank_upi_id.replace(/[\\%_]/g, "\\$&")).limit(10) : Promise.resolve({ data: [], error: null }),
+    sharedUpi.length ? s.from("pros").select(twinCols).in("id", sharedUpi.slice(0, 10)) : Promise.resolve({ data: [], error: null }),
   ]);
   const twins = new Map([...(must(byPhone) ?? []), ...(must(byUpi) ?? [])].map((t) => [t.id, t]));
   return {
     ...p,
-    sameDetails: [...twins.values()] as ProAdmin["sameDetails"],
+    payout: payout && { upi_id: payout.upi_id },
+    sameDetails: [...twins.values()].map((t) => ({ id: t.id, full_name: t.full_name, status: t.status as ProStatus, samePhone: t.phone === p.phone, sameUpi: sharedUpi.includes(t.id) })),
     documents: documents as ProAdmin["documents"],
     radius_km: Number(p.radius_km),
     photoUrl,
@@ -185,11 +191,11 @@ export type SuggestedPro = {
 };
 
 export async function suggestPros(bookingId: string): Promise<SuggestedPro[]> {
-  return (must(await createClient().rpc("suggest_pros", { p_booking_id: bookingId })) ?? []) as SuggestedPro[];
+  return (must(await (await createClient()).rpc("suggest_pros", { p_booking_id: bookingId })) ?? []) as SuggestedPro[];
 }
 
 export async function getInternalNotes(bookingId: string) {
-  const s = createClient();
+  const s = await createClient();
   const notes = (must(await s.from("booking_internal_notes").select("id, body, created_at, created_by").eq("booking_id", bookingId).order("created_at", { ascending: false })) ?? []) as { id: string; body: string; created_at: string; created_by: string | null }[];
   const ids = Array.from(new Set(notes.map((n) => n.created_by).filter(Boolean))) as string[];
   const people = ids.length ? ((must(await s.from("profiles").select("id, full_name, email").in("id", ids)) ?? []) as { id: string; full_name: string | null; email: string | null }[]) : [];
@@ -198,11 +204,11 @@ export async function getInternalNotes(bookingId: string) {
 }
 
 export async function getCustomerSummary(customerId: string) {
-  return must(await createClient().from("profiles").select("id, full_name, email, phone, created_at").eq("id", customerId).maybeSingle());
+  return must(await (await createClient()).from("profiles").select("id, full_name, email, phone, created_at").eq("id", customerId).maybeSingle());
 }
 
 export async function listCustomers(search?: string) {
-  const s = createClient();
+  const s = await createClient();
   // Customers are users with at least one address or job. Staff and Pro accounts can also be customers.
   let q = s.from("profiles").select("id, full_name, email, phone, created_at, addresses(count), bookings!bookings_customer_id_fkey(count)").order("created_at", { ascending: false }).limit(500);
   if (search) {

@@ -35,7 +35,7 @@ export default async function ProProfilePage() {
           </div>
           {!["suspended", "deactivated"].includes(pro.status) && <Button asChild variant="outline" size="sm"><Link href="/pro/join?edit=1"><Pencil />Edit</Link></Button>}
         </div>
-        <PhotoUpload userId={ctx.userId} url={pro.photoUrl} name={pro.fullName} />
+        <PhotoUpload userId={ctx.userId} url={pro.photoUrl} name={pro.fullName} verified={pro.status === "approved"} />
       </section>
 
       <dl className="divide-y rounded-2xl border bg-card text-sm">

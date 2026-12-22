@@ -15,7 +15,7 @@ function ext(f: File) {
 }
 
 /** Profile photo, shown to customers on jobs you take. Stored in the public pro-photos bucket. */
-export function PhotoUpload({ userId, url, name }: { userId: string; url: string | null; name: string }) {
+export function PhotoUpload({ userId, url, name, verified }: { userId: string; url: string | null; name: string; verified?: boolean }) {
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -25,6 +25,10 @@ export function PhotoUpload({ userId, url, name }: { userId: string; url: string
     if (!f) return;
     if (!PHOTO_TYPES.includes(f.type)) return void toast.error("Use a JPG, PNG or WebP photo.");
     if (f.size > 3 * 1024 * 1024) return void toast.error("That photo is larger than 3 MB.");
+    if (verified && !window.confirm("Our team checks a new photo before customers see it. You'll be off duty until then. Change it?")) {
+      if (input.current) input.current.value = "";
+      return;
+    }
     setBusy(true);
     try {
       const path = `${userId}/${crypto.randomUUID()}.${ext(f)}`;
@@ -51,7 +55,7 @@ export function PhotoUpload({ userId, url, name }: { userId: string; url: string
       <div className="space-y-1">
         <input ref={input} type="file" accept={PHOTO_TYPES.join(",")} className="sr-only" id="photo-file" onChange={(e) => onFile(e.target.files?.[0])} />
         <Button type="button" variant="outline" size="sm" loading={busy} onClick={() => input.current?.click()}><Camera />{url ? "Change photo" : "Add a photo"}</Button>
-        <p className="text-xs text-muted-foreground">A clear face photo. Customers see it when you take their job.</p>
+        <p className="text-xs text-muted-foreground">A clear face photo. Customers see it when you take their job.{verified ? " A new photo needs a quick check by our team." : ""}</p>
       </div>
     </div>
   );

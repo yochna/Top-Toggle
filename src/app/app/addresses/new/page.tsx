@@ -7,7 +7,8 @@ import { safeNext } from "@/lib/validation/common";
 
 export const metadata = { title: "Add address" };
 
-export default async function NewAddressPage({ searchParams }: { searchParams: { next?: string } }) {
+export default async function NewAddressPage(props: { searchParams: Promise<{ next?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireCustomer();
   const next = safeNext(searchParams.next, "/app/addresses");
   // Everything here comes from the signed-in account: a verified phone first,

@@ -11,11 +11,8 @@ import type { SlotRow } from "@/lib/actions/bookings";
 
 export const metadata = { title: "What needs repair?" };
 
-export default async function BookPage({
-  searchParams,
-}: {
-  searchParams: { service?: string; issue?: string; step?: string; address?: string; again?: string };
-}) {
+export default async function BookPage(props: { searchParams: Promise<{ service?: string; issue?: string; step?: string; address?: string; again?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireCustomer();
   const again = uuidSchema.safeParse(searchParams.again);
   const [cats, addresses, settings, visitCharge, slots, past] = await Promise.all([
@@ -23,9 +20,9 @@ export default async function BookPage({
     listAddresses(),
     getPublicSettings(),
     currentVisitCharge(),
-    createClient().rpc("booking_slots", { p_from: todayIn(), p_days: 14 }),
+    (await createClient()).rpc("booking_slots", { p_from: todayIn(), p_days: 14 }),
     again.success
-      ? createClient().from("bookings").select("category_id, subcategory_id, address_id, description").eq("id", again.data).eq("customer_id", ctx.userId).maybeSingle()
+      ? (await createClient()).from("bookings").select("category_id, subcategory_id, address_id, description").eq("id", again.data).eq("customer_id", ctx.userId).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
   if (slots.error) throw new Error(slots.error.message);

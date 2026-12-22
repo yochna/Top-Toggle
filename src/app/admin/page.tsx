@@ -10,7 +10,8 @@ import { fmtWindow } from "@/lib/bookings";
 
 export const metadata = { title: "Dashboard" };
 
-export default async function AdminHome({ searchParams }: { searchParams: { denied?: string } }) {
+export default async function AdminHome(props: { searchParams: Promise<{ denied?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireStaff();
   const canJobs = ctx.can("bookings.view_all");
   const [c, unclaimed] = await Promise.all([dashboardCounts(), canJobs ? listJobs({ status: "unclaimed", limit: 20 }) : Promise.resolve([])]);

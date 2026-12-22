@@ -13,12 +13,13 @@ import type { SlotRow } from "@/lib/actions/bookings";
 
 export const metadata = { title: "Complaint" };
 
-export default async function AdminComplaint({ params }: { params: { id: string } }) {
+export default async function AdminComplaint(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const ctx = await requireStaff("complaints.view");
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const c = await getComplaint(params.id);
   if (!c) notFound();
-  const supabase = createClient();
+  const supabase = await createClient();
   const canManage = ctx.can("complaints.manage");
   const active = ["open", "in_review", "escalated"].includes(c.status);
   const canRevisit = canManage && active && !!c.booking && !c.revisit;

@@ -47,10 +47,11 @@ function Tile({ label, value, hint }: { label: string; value: React.ReactNode; h
 
 const Empty = () => <p className="py-8 text-center text-sm text-muted-foreground">No jobs in this range.</p>;
 
-export default async function ReportsPage({ searchParams }: { searchParams: { range?: string; from?: string; to?: string } }) {
+export default async function ReportsPage(props: { searchParams: Promise<{ range?: string; from?: string; to?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireStaff("reports.view");
   const { from, to, preset } = resolveRange(searchParams);
-  const { data, error } = await createClient().rpc("report_summary", { p_from: from, p_to: to });
+  const { data, error } = await (await createClient()).rpc("report_summary", { p_from: from, p_to: to });
   if (error) throw new Error(error.message);
   const r = data as Summary;
   const t = r.totals;

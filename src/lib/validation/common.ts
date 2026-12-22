@@ -48,10 +48,21 @@ export const optionalEmailSchema = z
   .transform((v) => (v ? v : null))
   .pipe(z.string().email("Enter a valid email address").nullable());
 
-export const uuidSchema = z.string().uuid();
+/** guid(), not uuid(): Postgres accepts any UUID version, and seeded rows use fixed ones. */
+export const uuidSchema = z.guid();
 
-/** Only allow same-origin relative redirects. */
+/**
+ * Only allow same-origin relative redirects. Browsers drop tabs and newlines and
+ * read "\\" as "/", so "/\t/evil.com" would leave the site: resolve it the way
+ * a browser does and check where it lands.
+ */
 export function safeNext(next: string | null | undefined, fallback = "/go"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  return next;
+  if (!next || next.length > 2000 || !next.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(next)) return fallback;
+  try {
+    const url = new URL(next, "http://same.invalid");
+    if (url.origin !== "http://same.invalid" || url.pathname.startsWith("//")) return fallback;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return fallback;
+  }
 }

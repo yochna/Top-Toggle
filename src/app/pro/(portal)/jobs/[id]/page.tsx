@@ -28,7 +28,8 @@ import { LocationSharer, ReleaseDialog, StepButtons } from "@/components/pro/job
 
 export const metadata = { title: "Job" };
 
-export default async function ProJobPage({ params }: { params: { id: string } }) {
+export default async function ProJobPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   // Not limited to verified Pros: one sent back for a check must still finish the jobs they hold.
   await requirePro();
   if (!uuidSchema.safeParse(params.id).success) notFound();

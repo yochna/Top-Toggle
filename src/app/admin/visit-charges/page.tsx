@@ -27,10 +27,11 @@ type Row = {
   bookings: { reference: string; status: string } | { reference: string; status: string }[] | null; pros: { full_name: string } | { full_name: string }[] | null;
 };
 
-export default async function VisitCharges({ searchParams }: { searchParams: { view?: string } }) {
+export default async function VisitCharges(props: { searchParams: Promise<{ view?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireStaff("visit_fees.manage");
   const view = VIEWS.find((v) => v.key === searchParams.view)?.key ?? "attention";
-  const s = createClient();
+  const s = await createClient();
   let q = s.from("visit_fees")
     .select("id, booking_id, amount_paise, platform_paise, pro_paise, status, arrived_at, location_check, distance_m, confirm_method, dispute_reason, resolution_note, bookings(reference, status), pros(full_name)")
     .order("arrived_at", { ascending: false }).limit(300);

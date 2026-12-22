@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Choose a new password" };
 export const dynamic = "force-dynamic";
 
 export default async function ResetPage() {
-  const { data } = await createClient().auth.getUser();
+  const { data } = await (await createClient()).auth.getUser();
   if (!data.user) redirect("/forgot-password");
   return (
     <AuthShell title="Choose a new password">

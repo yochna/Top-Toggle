@@ -20,7 +20,7 @@ export type AppContext = {
 
 /** Signed-in user's identity, staff permissions and Pro record. Cached per request. */
 export const getContext = cache(async (): Promise<AppContext | null> => {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

@@ -51,6 +51,18 @@ test("parses payments, refunds and events, and rejects malformed ones", () => {
   assert.equal(parseWebhook("[]"), null);
 });
 
+test("disputes are read from their own events only", () => {
+  const entity = { id: "disp_Abc12345", payment_id: "pay_1", amount: 5000, status: "open", reason_code: "goods_not_received", respond_by: 1798000000 };
+  const d = (event: string, e: unknown = entity) => parseWebhook(JSON.stringify({ event, payload: { dispute: { entity: e }, payment: { entity: pay } } }))?.dispute;
+  assert.equal(d("payment.dispute.created")?.status, "open");
+  assert.equal(d("payment.dispute.lost")?.status, "lost");
+  assert.equal(d("payment.dispute.created")?.respondBy, new Date(1798000000_000).toISOString());
+  assert.equal(d("payment.captured"), null);
+  assert.equal(d("payment.dispute.created", { ...entity, amount: "5000" }), null);
+  assert.equal(d("payment.dispute.created", { ...entity, id: "pay_1" }), null);
+  assert.equal(d("constructor"), null);
+});
+
 const reply = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
 
 test("client sends server amounts with basic auth, and checks the order it gets back", async () => {

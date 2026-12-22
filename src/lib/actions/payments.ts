@@ -89,7 +89,7 @@ export async function checkOnlinePayment(bookingId: string): Promise<ActionResul
   if (!cfg) return fail(OFF);
   if (!(await rateLimit(`paycheck:${a.ctx.userId}`, 10, 10 * 60_000))) return fail("Wait a few minutes before checking again.");
   // RLS: a row comes back only if the caller can see the job.
-  const { data: b } = await createClient().from("bookings").select("id, customer_id").eq("id", bookingId).maybeSingle();
+  const { data: b } = await (await createClient()).from("bookings").select("id, customer_id").eq("id", bookingId).maybeSingle();
   if (!b || (b.customer_id !== a.ctx.userId && !a.ctx.can("payments.view"))) return fail("Unknown job.");
   const { data: orders, error } = await createAdminClient().from("gateway_orders").select("gateway_order_id").eq("booking_id", b.id).eq("mode", cfg.mode)
     .in("status", ["created", "abandoned"]).not("gateway_order_id", "is", null).order("created_at", { ascending: false }).limit(3);
@@ -129,7 +129,7 @@ export async function refundOnlinePayment(input: unknown): Promise<ActionResult>
   if (!p.success) return fromZod(p.error);
   const cfg = paymentsConfig();
   if (!cfg) return fail("Razorpay is not configured, so the refund can't be sent.");
-  const { data, error } = await createClient().rpc("request_gateway_refund", { p_transaction_id: p.data.transactionId, p_amount: p.data.amount ?? 0, p_reason: p.data.reason, p_visit_fee: p.data.visitFee });
+  const { data, error } = await (await createClient()).rpc("request_gateway_refund", { p_transaction_id: p.data.transactionId, p_amount: p.data.amount ?? 0, p_reason: p.data.reason, p_visit_fee: p.data.visitFee });
   if (error) return fromDbError(error, "Could not start the refund.");
   try {
     return sayRefund(await sendRefund(cfg, data as { id: string; gateway_payment_id: string; amount_paise: number }));

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { isTestUpi } from "@/lib/upi";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { logPrivateView } from "@/lib/audit";
 import { requireStaff } from "@/lib/auth/context";
 import { getProForAdmin } from "@/lib/admin";
 import { uuidSchema } from "@/lib/validation/common";
@@ -14,11 +15,13 @@ import { PRO_STATUS } from "@/lib/pro-status";
 
 export const metadata = { title: "Pro" };
 
-export default async function AdminPro({ params }: { params: { id: string } }) {
+export default async function AdminPro(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const ctx = await requireStaff("pros.view");
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const p = await getProForAdmin(params.id);
   if (!p) notFound();
+  await logPrivateView("pro", p.id);
   const due = ctx.can("visit_fees.manage") ? (await getPlatformDues(p.id))?.[0] : undefined;
   const canManage = ctx.can("pros.approve");
   const status = p.status as keyof typeof PRO_STATUS;
@@ -48,7 +51,7 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
           <h2 className="font-semibold">Same details as another Pro</h2>
           <p className="mt-1">This could be someone who left with money unpaid and signed up again. Compare the photo IDs before you verify them.</p>
           <ul className="mt-2 space-y-1">
-            {p.sameDetails.map((t) => <li key={t.id}><Link href={`/admin/pros/${t.id}`} className="font-medium underline underline-offset-4">{t.full_name}</Link> · {PRO_STATUS[t.status][0]} · same {[t.phone === p.phone && "phone", !!p.bank_upi_id && t.bank_upi_id?.toLowerCase() === p.bank_upi_id.toLowerCase() && "UPI ID"].filter(Boolean).join(" and ")}</li>)}
+            {p.sameDetails.map((t) => <li key={t.id}><Link href={`/admin/pros/${t.id}`} className="font-medium underline underline-offset-4">{t.full_name}</Link> · {PRO_STATUS[t.status][0]} · same {[t.samePhone && "phone", t.sameUpi && "UPI ID"].filter(Boolean).join(" and ")}</li>)}
           </ul>
         </section>
       )}
@@ -71,10 +74,10 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
         <section className="rounded-xl border bg-card p-4">
           <h2 className="mb-3 font-semibold">Payout details</h2>
           <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
-            <dt className="text-muted-foreground">UPI ID</dt><dd>{p.bank_upi_id ?? "—"}</dd>
+            <dt className="text-muted-foreground">UPI ID</dt><dd>{p.payout ? p.payout.upi_id ?? "—" : "Hidden for your role"}</dd>
             {due && <><dt className="text-muted-foreground">Owes you</dt><dd>{inr(due.owed)}{Number(due.checking) > 0 ? ` · ${inr(due.checking)} to check` : ""} · <Link href="/admin/dues" className="underline underline-offset-4">Dues</Link></dd></>}
           </dl>
-          {isTestUpi(p.bank_upi_id) ? <p className="mt-3 text-sm text-amber-800">This is a test UPI ID. Customers can&apos;t pay it.</p> : <p className="mt-3 text-xs text-muted-foreground">Customers see the UPI ID when they pay this Pro.</p>}
+          {isTestUpi(p.payout?.upi_id) ? <p className="mt-3 text-sm text-amber-800">This is a test UPI ID. Customers can&apos;t pay it.</p> : <p className="mt-3 text-xs text-muted-foreground">Customers see the UPI ID when they pay this Pro.</p>}
         </section>
       </div>
 

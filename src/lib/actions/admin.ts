@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { logPrivateView } from "@/lib/audit";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { authorize } from "@/lib/auth/authorize";
@@ -17,7 +18,7 @@ export async function reviewPro(input: unknown): Promise<ActionResult> {
   if (!a.ok) return fail(a.error);
   const p = z.object({ proId: uuidSchema, action: z.enum(["approve", "reject", "suspend", "reinstate", "deactivate", "reactivate"]), note: z.string().trim().max(500).optional() }).safeParse(input);
   if (!p.success) return fromZod(p.error);
-  const { error } = await createClient().rpc("review_pro", { p_pro_id: p.data.proId, p_action: p.data.action, p_note: p.data.note || null });
+  const { error } = await (await createClient()).rpc("review_pro", { p_pro_id: p.data.proId, p_action: p.data.action, p_note: p.data.note || null });
   if (error) return fromDbError(error, "Could not update the Pro.");
   revalidatePath("/admin", "layout");
   const done = {
@@ -36,7 +37,7 @@ export async function reviewProDocument(input: unknown): Promise<ActionResult> {
   if (!a.ok) return fail(a.error);
   const p = z.object({ documentId: uuidSchema, state: z.enum(["verified", "rejected"]), note: z.string().trim().max(500).optional() }).safeParse(input);
   if (!p.success) return fromZod(p.error);
-  const { error } = await createClient().rpc("review_pro_document", { p_document_id: p.data.documentId, p_state: p.data.state, p_note: p.data.note || null });
+  const { error } = await (await createClient()).rpc("review_pro_document", { p_document_id: p.data.documentId, p_state: p.data.state, p_note: p.data.note || null });
   if (error) return fromDbError(error, "Could not update the document.");
   revalidatePath("/admin", "layout");
   return { ok: true, message: p.data.state === "verified" ? "Document verified." : "Document rejected." };
@@ -52,7 +53,7 @@ export async function verifyPro(input: unknown): Promise<ActionResult> {
   if (!a.ok) return fail(a.error);
   const p = z.object({ proId: uuidSchema, documentId: uuidSchema }).safeParse(input);
   if (!p.success) return fromZod(p.error);
-  const s = createClient();
+  const s = await createClient();
   const { data: doc } = await s.from("pro_documents").select("state, kind").eq("id", p.data.documentId).eq("pro_id", p.data.proId).maybeSingle();
   if (!doc || doc.kind !== "id_proof") return fail("Photo ID not found. Refresh the page.");
   if (doc.state === "rejected") return fail("That photo ID was rejected. Ask the Pro for a new one.");
@@ -71,11 +72,12 @@ export async function openProDocument(documentId: string): Promise<ActionResult<
   const a = await authorize({ anyOf: ["pros.approve"] });
   if (!a.ok) return fail(a.error);
   if (!uuidSchema.safeParse(documentId).success) return fail("Unknown document.");
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: doc, error } = await supabase.from("pro_documents").select("storage_path").eq("id", documentId).maybeSingle();
   if (error || !doc) return fail("Document not found.");
   const { data } = await supabase.storage.from("pro-documents").createSignedUrl(doc.storage_path, 60);
   if (!data?.signedUrl) return fail("Could not open the document.");
+  await logPrivateView("pro_document", documentId);
   return { ok: true, data: { url: data.signedUrl } };
 }
 
@@ -97,14 +99,14 @@ export async function saveCategory(input: unknown): Promise<ActionResult<{ id: s
     allow_emergency: v.allowEmergency,
     is_active: v.isActive,
   };
-  const s = createClient();
+  const s = await createClient();
   const r = v.id
     ? await s.from("service_categories").update(row).eq("id", v.id).select("id").single()
     : await s.from("service_categories").insert({ ...row, slug: `${slugify(v.name)}-${Math.random().toString(36).slice(2, 6)}` }).select("id").single();
   if (r.error) return fromDbError(r.error, "Could not save the service.");
   revalidatePath("/admin/services");
   revalidatePath("/", "layout");
-  revalidateTag("catalogue");
+  updateTag("catalogue");
   return { ok: true, data: { id: r.data.id }, message: v.id ? "Service updated." : "Service added." };
 }
 
@@ -114,12 +116,12 @@ export async function saveSubcategory(input: unknown): Promise<ActionResult> {
   const p = subcategorySchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
   const v = p.data;
-  const s = createClient();
+  const s = await createClient();
   const row = { category_id: v.categoryId, name: v.name, is_other: v.isOther, is_active: v.isActive };
   const { error } = v.id ? await s.from("service_subcategories").update(row).eq("id", v.id) : await s.from("service_subcategories").insert(row);
   if (error) return fromDbError(error, "Could not save the issue type.");
   revalidatePath("/admin/services");
-  revalidateTag("catalogue");
+  updateTag("catalogue");
   return { ok: true, message: v.id ? "Issue type updated." : "Issue type added." };
 }
 
@@ -130,7 +132,7 @@ export async function savePricing(input: unknown): Promise<ActionResult> {
   const p = pricingSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
   const v = p.data;
-  const s = createClient();
+  const s = await createClient();
   let off = s.from("service_pricing").update({ is_active: false }).eq("category_id", v.categoryId).eq("is_active", true);
   off = v.subcategoryId ? off.eq("subcategory_id", v.subcategoryId) : off.is("subcategory_id", null);
   const { error: e1 } = await off;
@@ -141,7 +143,7 @@ export async function savePricing(input: unknown): Promise<ActionResult> {
   if (error) return fromDbError(error, "Could not save the price.");
   revalidatePath("/admin/services");
   revalidatePath("/", "layout");
-  revalidateTag("catalogue");
+  updateTag("catalogue");
   return { ok: true, message: "Price saved. New jobs use it; existing jobs keep their price." };
 }
 
@@ -149,10 +151,10 @@ export async function removeIssuePrice(categoryId: string, subcategoryId: string
   const a = await authorize({ anyOf: ["pricing.manage"] });
   if (!a.ok) return fail(a.error);
   if (!uuidSchema.safeParse(categoryId).success || !uuidSchema.safeParse(subcategoryId).success) return fail("Unknown price.");
-  const { error } = await createClient().from("service_pricing").update({ is_active: false }).eq("category_id", categoryId).eq("subcategory_id", subcategoryId).eq("is_active", true);
+  const { error } = await (await createClient()).from("service_pricing").update({ is_active: false }).eq("category_id", categoryId).eq("subcategory_id", subcategoryId).eq("is_active", true);
   if (error) return fromDbError(error);
   revalidatePath("/admin/services");
-  revalidateTag("catalogue");
+  updateTag("catalogue");
   return { ok: true, message: "Issue price removed. The service price applies." };
 }
 
@@ -162,10 +164,10 @@ export async function saveArea(input: unknown): Promise<ActionResult> {
   const p = areaSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
   const v = p.data;
-  const { error } = await createClient().from("service_areas").upsert({ pincode: v.pincode, area_name: v.areaName, city: v.city, state: v.state, is_active: v.isActive });
+  const { error } = await (await createClient()).from("service_areas").upsert({ pincode: v.pincode, area_name: v.areaName, city: v.city, state: v.state, is_active: v.isActive });
   if (error) return fromDbError(error, "Could not save the area.");
   revalidatePath("/admin/areas");
-  revalidateTag("service-areas");
+  updateTag("service-areas");
   return { ok: true, message: `Pincode ${v.pincode} saved.` };
 }
 
@@ -178,7 +180,7 @@ export async function saveSettings(input: unknown): Promise<ActionResult> {
   const p = settingsSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
   const v = p.data;
-  const { error, count } = await createClient().from("app_settings").update({
+  const { error, count } = await (await createClient()).from("app_settings").update({
     business_name: v.businessName, support_phone: v.supportPhone, support_email: v.supportEmail, business_upi_id: v.businessUpiId,
     working_days: v.workingDays, work_start: v.workStart, work_end: v.workEnd, slot_minutes: v.slotMinutes,
     max_bookings_per_slot: v.maxBookingsPerSlot, booking_horizon_days: v.bookingHorizonDays,
@@ -198,7 +200,7 @@ export async function addHoliday(input: unknown): Promise<ActionResult> {
   if (!a.ok) return fail(a.error);
   const p = holidaySchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
-  const { error } = await createClient().from("holidays").upsert({ holiday_on: p.data.holidayOn, name: p.data.name });
+  const { error } = await (await createClient()).from("holidays").upsert({ holiday_on: p.data.holidayOn, name: p.data.name });
   if (error) return fromDbError(error, "Could not save the holiday.");
   revalidatePath("/admin/settings");
   return { ok: true, message: "Holiday saved. No slots are offered that day." };
@@ -208,7 +210,7 @@ export async function removeHoliday(day: string): Promise<ActionResult> {
   const a = await authorize({ anyOf: ["settings.manage"] });
   if (!a.ok) return fail(a.error);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return fail("Unknown date.");
-  const { error } = await createClient().from("holidays").delete().eq("holiday_on", day);
+  const { error } = await (await createClient()).from("holidays").delete().eq("holiday_on", day);
   if (error) return fromDbError(error);
   revalidatePath("/admin/settings");
   return { ok: true, message: "Holiday removed." };
@@ -220,7 +222,7 @@ export async function setStaffRole(input: unknown): Promise<ActionResult> {
   const p = z.object({ userId: uuidSchema, roleId: uuidSchema, on: z.boolean() }).safeParse(input);
   if (!p.success) return fromZod(p.error);
   if (p.data.userId === a.ctx.userId) return fail("You can't change your own roles.");
-  const s = createClient();
+  const s = await createClient();
   const { error } = p.data.on
     ? await s.from("staff_roles").insert({ user_id: p.data.userId, role_id: p.data.roleId })
     : await s.from("staff_roles").delete().eq("user_id", p.data.userId).eq("role_id", p.data.roleId);
@@ -235,7 +237,7 @@ export async function setStaffActive(input: unknown): Promise<ActionResult> {
   const p = z.object({ userId: uuidSchema, active: z.boolean() }).safeParse(input);
   if (!p.success) return fromZod(p.error);
   if (p.data.userId === a.ctx.userId) return fail("You can't deactivate yourself.");
-  const { error, count } = await createClient().from("staff_members").update({ is_active: p.data.active }, { count: "exact" }).eq("user_id", p.data.userId);
+  const { error, count } = await (await createClient()).from("staff_members").update({ is_active: p.data.active }, { count: "exact" }).eq("user_id", p.data.userId);
   if (error) return fromDbError(error, "Could not update the team member.");
   if (!count) return fail("Team member not found.");
   revalidatePath("/admin/team");

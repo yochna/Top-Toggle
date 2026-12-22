@@ -5,13 +5,13 @@ export type NotificationRow = { id: string; title: string; body: string; link: s
 
 /** Unread in-app notifications for the signed-in user (RLS: own rows only). */
 export async function unreadCount(): Promise<number> {
-  const { count } = await createClient().from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+  const { count } = await (await createClient()).from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
   return count ?? 0;
 }
 
 /** Notifications, optionally only those whose link starts with a portal prefix. */
 export async function getNotifications(limit = 100, linkPrefix?: string): Promise<NotificationRow[]> {
-  let q = createClient().from("notifications").select("id, title, body, link, read_at, created_at").order("created_at", { ascending: false }).limit(limit);
+  let q = (await createClient()).from("notifications").select("id, title, body, link, read_at, created_at").order("created_at", { ascending: false }).limit(limit);
   if (linkPrefix) q = q.like("link", `${linkPrefix}%`);
   const { data, error } = await q;
   if (error) throw new Error(error.message);
@@ -20,6 +20,6 @@ export async function getNotifications(limit = 100, linkPrefix?: string): Promis
 
 /** Whether the signed-in user receives notification emails (default on). */
 export async function emailEnabled(userId: string): Promise<boolean> {
-  const { data } = await createClient().from("notification_preferences").select("enabled").eq("user_id", userId).eq("channel", "email").eq("event", "*").maybeSingle();
+  const { data } = await (await createClient()).from("notification_preferences").select("enabled").eq("user_id", userId).eq("channel", "email").eq("event", "*").maybeSingle();
   return data?.enabled ?? true;
 }

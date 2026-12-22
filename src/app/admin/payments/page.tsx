@@ -20,11 +20,12 @@ const VIEWS = [
   { key: "all", label: "All", statuses: null },
 ] as const;
 
-export default async function PaymentsPage({ searchParams }: { searchParams: { view?: string } }) {
+export default async function PaymentsPage(props: { searchParams: Promise<{ view?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireStaff("payments.view");
   const mode = paymentsConfig()?.mode ?? null;
   const view = VIEWS.find((v) => v.key === searchParams.view) ?? VIEWS[0];
-  const supabase = createClient();
+  const supabase = await createClient();
   let q = supabase
     .from("payments")
     .select("id, booking_id, amount_payable, amount_paid, amount_refunded, status, updated_at, bookings(reference, address, service_categories(name), pros!bookings_pro_id_fkey(full_name))")
@@ -33,12 +34,13 @@ export default async function PaymentsPage({ searchParams }: { searchParams: { v
   if (view.statuses) q = q.in("status", view.statuses as unknown as string[]);
   const { data: monthStart, error: e0 } = await supabase.rpc("tt_local_ts", { p_date: `${todayIn().slice(0, 8)}01`, p_time: "00:00" });
   if (e0) throw new Error(e0.message);
-  const [{ data, error }, due, collected, problems, surplus] = await Promise.all([
+  const [{ data, error }, due, collected, problems, surplus, disputes] = await Promise.all([
     q,
     supabase.from("payments").select("amount_payable, amount_paid").in("status", ["pending", "partially_paid"]),
     supabase.from("payment_transactions").select("amount, recorded_by_pro").eq("status", "succeeded").gte("paid_at", monthStart as string),
     supabase.from("gateway_events").select("event_id, event_type, error, received_at").not("error", "is", null).order("received_at", { ascending: false }).limit(10),
     supabase.from("gateway_payments").select("gateway_payment_id, surplus_paise, gateway_orders(booking_id)").gt("surplus_paise", 0).order("created_at", { ascending: false }).limit(10),
+    supabase.from("gateway_disputes").select("gateway_dispute_id, gateway_payment_id, amount_paise, status, reason, respond_by, gateway_payments(gateway_orders(booking_id))").order("created_at", { ascending: false }).limit(20),
   ]);
   for (const r of [{ error }, due, collected, problems, surplus]) if (r.error) throw new Error(r.error.message);
   const outstanding = (due.data ?? []).reduce((s, p) => s + Number(p.amount_payable) - Number(p.amount_paid), 0);
@@ -65,6 +67,17 @@ export default async function PaymentsPage({ searchParams }: { searchParams: { v
         <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <h2 className="font-semibold">Gateway messages that weren&apos;t applied</h2>
           <ul className="mt-2 space-y-1">{(problems.data ?? []).map((e) => <li key={e.event_id}>{fmtDate(e.received_at)} · {e.event_type} · {e.error}</li>)}</ul>
+        </section>
+      )}
+      {(disputes.data ?? []).length > 0 && (
+        <section className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+          <h2 className="font-semibold">Payment disputes</h2>
+          <p className="mt-1">A customer&apos;s bank asked for money back. Answer in the Razorpay dashboard. If a dispute is lost, record the refund on the job yourself.</p>
+          <ul className="mt-2 space-y-1">{(disputes.data ?? []).map((d) => {
+            const order = one(d.gateway_payments as unknown as { gateway_orders: unknown } | { gateway_orders: unknown }[] | null)?.gateway_orders;
+            const booking = one(order as { booking_id: string } | { booking_id: string }[] | null)?.booking_id;
+            return <li key={d.gateway_dispute_id}>{booking ? <Link className="underline" href={`/admin/jobs/${booking}`}>{inr(d.amount_paise / 100)}</Link> : inr(d.amount_paise / 100)} · {d.status.replace("_", " ")}{d.respond_by && !["won", "lost", "closed"].includes(d.status) ? ` · answer by ${fmtDate(d.respond_by)}` : ""} <span className="opacity-70">{d.gateway_payment_id}</span></li>;
+          })}</ul>
         </section>
       )}
       {(surplus.data ?? []).length > 0 && (

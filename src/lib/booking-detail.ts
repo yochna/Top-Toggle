@@ -59,7 +59,7 @@ export const one = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArr
 
 /** Photos on a booking the caller can see, with one-hour signed URLs. */
 export async function signedPhotos(bookingId: string): Promise<BookingDetail["photos"]> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: files } = await supabase.from("booking_attachments").select("id, kind, storage_path").eq("booking_id", bookingId).order("created_at");
   if (!files?.length) return [];
   const { data: signed } = await supabase.storage.from("booking-media").createSignedUrls(files.map((f) => f.storage_path), 3600);
@@ -69,7 +69,7 @@ export async function signedPhotos(bookingId: string): Promise<BookingDetail["ph
 
 /** Loads a booking the caller can see (RLS-enforced), with signed photo URLs. */
 export async function getBookingDetail(id: string): Promise<BookingDetail | null> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: b, error } = await supabase
     .from("bookings")
     .select(
@@ -110,7 +110,7 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
 
 /** The Pro's public card for the customer / staff (phone only while the job is live). */
 export async function getProCard(bookingId: string): Promise<ProCard | null> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.rpc("booking_pro_card", { p_booking_id: bookingId });
   if (error) throw new Error(error.message);
   if (!data) return null;
@@ -122,7 +122,7 @@ export async function getProCard(bookingId: string): Promise<ProCard | null> {
 export type HistoryRow = { id: number; to_status: BookingStatus; event: string; note: string | null; created_at: string };
 
 export async function getHistory(bookingId: string): Promise<HistoryRow[]> {
-  const { data, error } = await createClient()
+  const { data, error } = await (await createClient())
     .from("booking_status_history")
     .select("id, to_status, event, note, created_at")
     .eq("booking_id", bookingId)

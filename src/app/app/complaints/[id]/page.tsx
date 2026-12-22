@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { daysSince } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { requireCustomer } from "@/lib/auth/context";
@@ -9,12 +10,13 @@ import { CustomerComplaintReply } from "@/components/complaints/forms";
 
 export const metadata = { title: "Complaint" };
 
-export default async function CustomerComplaint({ params }: { params: { id: string } }) {
+export default async function CustomerComplaint(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   await requireCustomer();
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const c = await getComplaint(params.id);
   if (!c) notFound();
-  const canReopen = !!c.resolved_at && Date.now() - new Date(c.resolved_at).getTime() < 14 * 86400_000;
+  const canReopen = !!c.resolved_at && daysSince(c.resolved_at) < 14;
   return (
     <div className="space-y-5 pb-6">
       <Link href="/app/complaints" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="h-4 w-4" />Complaints</Link>

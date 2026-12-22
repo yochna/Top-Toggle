@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { logPrivateView } from "@/lib/audit";
 import { requireStaff } from "@/lib/auth/context";
 import { createAdminClient, hasServiceRole } from "@/lib/supabase/admin";
 import { one } from "@/lib/booking-detail";
@@ -16,7 +17,8 @@ type Contact = { wa_id: string; user_id: string | null; human_since: string | nu
 type Message = { id: number; direction: "in" | "out"; sender: string; body: string; status: string; error: string | null; created_at: string };
 const BY: Record<string, string> = { customer: "Customer", assistant: "Assistant (AI)", system: "Assistant", staff: "Team" };
 
-export default async function WhatsAppInbox({ searchParams }: { searchParams: { c?: string } }) {
+export default async function WhatsAppInbox(props: { searchParams: Promise<{ c?: string }> }) {
+  const searchParams = await props.searchParams;
   // Checked before the service client reads anything: these tables are closed to browsers.
   await requireStaff("support.chat");
   const on = whatsappConfig() !== null;
@@ -29,6 +31,7 @@ export default async function WhatsAppInbox({ searchParams }: { searchParams: { 
   const current = contacts.find((c) => c.wa_id === searchParams.c) ?? null;
   let messages: Message[] = [];
   if (db && current) {
+    await logPrivateView("whatsapp", current.user_id);
     const r = await db.from("whatsapp_messages").select("id, direction, sender, body, status, error, created_at").eq("wa_id", current.wa_id).order("id", { ascending: false }).limit(100);
     if (r.error) throw new Error(r.error.message);
     messages = (r.data ?? []) as Message[];

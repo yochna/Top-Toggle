@@ -6,22 +6,27 @@
  *
  * Reads NEXT_PUBLIC_SUPABASE_URL (or SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY
  * from the environment (.env.local via the npm script). If the email has no
- * account yet, Supabase sends an invite email and they set a password from the
- * link. Uses the service-role key: run it from a trusted machine only.
+ * account yet, one is created without a password; the owner sets it through
+ * "Forgot password" on the site, which proves they own the inbox. Uses the
+ * service-role key: run it from a trusted machine only.
+ *
+ * Anyone can sign up with an email before its owner does, so an account that
+ * already exists is only promoted with --existing, after you check it is yours.
  *
  * Staff accounts cannot also be Pros (the database refuses), so use a
  * separate email for any Pro account.
  */
 import { createClient } from "@supabase/supabase-js";
 
-const [email, fullName] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const allowExisting = argv.includes("--existing");
+const [email, fullName] = argv.filter((a) => a !== "--existing");
 const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!email || !url || !key) {
-  console.error('Usage: npm run bootstrap:admin -- <email> ["Full Name"]  (needs SUPABASE_SERVICE_ROLE_KEY and the Supabase URL)');
+  console.error('Usage: npm run bootstrap:admin -- <email> ["Full Name"] [--existing]  (needs SUPABASE_SERVICE_ROLE_KEY and the Supabase URL)');
   process.exit(1);
 }
-const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
 const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
 const { data: existing, error: lookupErr } = await admin.from("profiles").select("id").eq("email", email.toLowerCase()).maybeSingle();
@@ -29,13 +34,17 @@ if (lookupErr) throw lookupErr;
 
 let userId = existing?.id;
 if (!userId) {
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-    data: fullName ? { full_name: fullName } : undefined,
-    redirectTo: `${appUrl}/auth/callback?next=/reset-password`,
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: fullName ? { full_name: fullName } : undefined,
   });
   if (error) throw error;
   userId = data.user.id;
-  console.log(`Invite sent to ${email}.`);
+  console.log(`Account created for ${email}. Open the site, choose "Forgot password" and set one.`);
+} else if (!allowExisting) {
+  console.error(`${email} already has an account. If you made it yourself, run this again with --existing, then set a new password through "Forgot password" (that signs out anyone else).`);
+  process.exit(1);
 }
 
 const { data: pro } = await admin.from("pros").select("id").eq("user_id", userId).maybeSingle();

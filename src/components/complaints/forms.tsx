@@ -36,7 +36,7 @@ export function ComplaintForm({ booking }: { booking: { id: string; label: strin
       {booking && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={wantsRevisit} onChange={(e) => setWantsRevisit(e.target.checked)} />
-          I'd like a Pro to come back and fix it
+          I&apos;d like a Pro to come back and fix it
         </label>
       )}
       <Button type="submit" size="lg" className="w-full" loading={pending} disabled={subject.trim().length < 3 || description.trim().length < 5}>Submit complaint</Button>

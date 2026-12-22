@@ -13,9 +13,10 @@ const SAFE = /^[a-z0-9_.]{1,64}$/;
 
 type SP = { action?: string; entity?: string; from?: string; to?: string; page?: string };
 
-export default async function AuditPage({ searchParams: sp }: { searchParams: SP }) {
+export default async function AuditPage(props: { searchParams: Promise<SP> }) {
+  const sp = await props.searchParams;
   await requireStaff("audit.view");
-  const supabase = createClient();
+  const supabase = await createClient();
   const page = Math.max(1, Math.min(1000, Number.parseInt(sp.page ?? "1", 10) || 1));
 
   let q = supabase.from("audit_logs").select("id, actor_id, action, entity, entity_id, details, created_at", { count: "exact" })

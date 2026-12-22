@@ -1,36 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/validation/common";
 
 /**
- * Completes email sign-in links. Supports both the default PKCE `code` flow and
- * `token_hash` links (if the Supabase email templates are customised).
+ * Completes email sign-in links with the PKCE `code` flow only. The code works
+ * just in the browser that asked for it (it needs the verifier cookie), so a
+ * link someone else made can't sign this browser in to their account. Links
+ * that carry a ready-made session or token_hash are refused for that reason.
  */
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
-  const next = safeNext(url.searchParams.get("next"));
   const code = url.searchParams.get("code");
-  const tokenHash = url.searchParams.get("token_hash");
-  const type = url.searchParams.get("type") as EmailOtpType | null;
-  const supabase = createClient();
-
-  // Admin-generated links (invites) carry tokens in the URL fragment, which
-  // the server never sees. Browsers keep the fragment across a redirect, so
-  // hand over to the client-side completion page.
-  if (!code && !(tokenHash && type)) {
-    return NextResponse.redirect(new URL(`/auth/complete?next=${encodeURIComponent(next)}`, url.origin));
-  }
-
-  let ok = false;
-  if (code) {
-    ok = !(await supabase.auth.exchangeCodeForSession(code)).error;
-  } else if (tokenHash && type) {
-    ok = !(await supabase.auth.verifyOtp({ token_hash: tokenHash, type })).error;
-  }
-
-  if (!ok) {
-    return NextResponse.redirect(new URL("/login?error=link", url.origin));
-  }
-  return NextResponse.redirect(new URL(next, url.origin));
+  const ok = code ? !(await (await createClient()).auth.exchangeCodeForSession(code)).error : false;
+  const res = NextResponse.redirect(new URL(ok ? safeNext(url.searchParams.get("next")) : "/login?error=link", url.origin));
+  res.headers.set("Cache-Control", "no-store");
+  return res;
 }

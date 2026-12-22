@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { logPrivateView } from "@/lib/audit";
 import { requireStaff } from "@/lib/auth/context";
 import { addressLines, getBookingDetail, getHistory, getProCard } from "@/lib/booking-detail";
 import { getCustomerSummary, getInternalNotes, suggestPros } from "@/lib/admin";
@@ -26,11 +27,13 @@ function Card({ title, children, className }: { title: string; children: React.R
   );
 }
 
-export default async function AdminJob({ params }: { params: { id: string } }) {
+export default async function AdminJob(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const ctx = await requireStaff("bookings.view_all");
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const b = await getBookingDetail(params.id);
   if (!b) notFound();
+  await logPrivateView("job", b.id);
   const active = !["closed", "cancelled"].includes(b.status);
   const canAssign = ctx.can("bookings.assign") && ["open", "assigned"].includes(b.status);
   const [history, pro, customer, notes, suggestions, estimates, ledger, review, fee, online] = await Promise.all([
