@@ -87,7 +87,7 @@ SELECT id AS dp2 FROM jsonb_to_recordset(public.my_platform_dues()->'payments') 
 SELECT set_config('request.jwt.claim.sub', :adm, false);
 SELECT public.review_due_payment(:'dp2', true);
 SELECT public.t_assert((SELECT (x->>'owed')::numeric = 0 AND (x->>'received')::numeric = 20 FROM jsonb_array_elements(public.platform_dues(:'p')) x), 'staff see it settled');
-SELECT public.t_expect(format('SELECT public.record_due_cash(%L, 20)', :'p'), 'P0001', 'cash above what is owed');
+SELECT public.t_expect(format('SELECT public.record_due_cash(%L, 200.01)', :'p'), 'P0001', 'cash above what is owed plus one advance');
 
 -- Cash to the office clears a due; refunding the visit gives the share back.
 SELECT public.t_visit(:'b2', :cus, :prou, NULL);
@@ -102,6 +102,47 @@ SELECT public.t_assert((public.my_platform_dues()->>'to_pay')::numeric = 0 AND N
 RESET ROLE;
 UPDATE public.payment_transactions SET recorded_by_pro = false WHERE payment_id = (SELECT id FROM public.payments WHERE booking_id = :'b3');
 SELECT public.t_assert((SELECT share FROM public.tt_pro_due(:'p')) = 2000, 'office-collected visit is not a due');
+UPDATE public.app_settings SET business_upi_id = NULL;
+
+-- Paying ahead: one payment covers ten visits, and what is unused goes back.
+UPDATE public.app_settings SET business_upi_id = 'tapandtoggle@okbank' WHERE id;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :cus, false);
+SELECT public.create_booking(:'a', :'cat', NULL, 'Ants number five', 'normal', :'d'::date + 1, '08:00', NULL, 50)->>'id' AS b4 \gset
+SELECT public.create_booking(:'a', :'cat', NULL, 'Ants number six', 'normal', :'d'::date + 1, '10:00', NULL, 50)->>'id' AS b5 \gset
+SELECT public.t_expect('SELECT public.pay_platform_ahead(''700000000009'')', '42501', 'customer pays ahead');
+SELECT public.t_visit(:'b4', :cus, :pru2, NULL);
+SELECT public.t_assert((public.my_platform_dues()->>'to_pay')::numeric = 20 AND (public.my_platform_dues()->>'advance')::numeric = 200, 'pay 20 or 200');
+SELECT public.t_expect('SELECT public.tt_submit_due(''700000000001'', true)', '42501', 'internal function');
+SELECT public.t_assert((public.pay_platform_ahead('700000000001')->>'unlocked')::boolean, 'paying ahead unlocks');
+SELECT public.t_assert((public.my_platform_dues()->>'balance')::numeric = 0 AND (public.my_platform_dues()->>'checking')::numeric = 200, 'unchecked money is not a balance');
+SELECT public.t_visit(:'b5', :cus, :pru2, NULL);
+SELECT public.t_assert((public.my_platform_dues()->>'to_pay')::numeric = 0 AND NOT (public.my_platform_dues()->>'blocked')::boolean, 'the next visit is covered');
+SELECT public.t_expect(format('SELECT public.refund_due_balance(%L)', :'p2'), '42501', 'pro refunds themselves');
+SELECT id AS dp3 FROM jsonb_to_recordset(public.my_platform_dues()->'payments') AS x(id uuid) \gset
+SELECT set_config('request.jwt.claim.sub', :adm, false);
+SELECT public.t_expect(format('SELECT public.refund_due_balance(%L)', :'p2'), 'P0001', 'refund before the money is confirmed');
+SELECT public.review_due_payment(:'dp3', false);
+SELECT set_config('request.jwt.claim.sub', :pru2, false);
+SELECT public.t_assert((public.my_platform_dues()->>'to_pay')::numeric = 40 AND (public.my_platform_dues()->>'blocked')::boolean, 'a fake advance leaves every visit owed');
+SELECT set_config('request.jwt.claim.sub', :adm, false);
+SELECT public.review_due_payment(:'dp3', true);
+SELECT public.t_assert((SELECT (x->>'balance')::numeric = 160 FROM jsonb_array_elements(public.platform_dues(:'p2')) x), 'staff see 160 unused');
+SELECT set_config('request.jwt.claim.sub', :pru2, false);
+SELECT public.t_assert((public.my_platform_dues()->>'balance')::numeric = 160 AND (public.my_platform_dues()->>'covers')::numeric = 8, 'Pro sees 160 left, for 8 visits');
+SELECT public.pay_platform_ahead('700000000002');
+SELECT public.t_expect('SELECT public.pay_platform_ahead(''700000000003'')', 'P0001', 'piling up advances');
+SELECT id AS dp4 FROM jsonb_to_recordset(public.my_platform_dues()->'payments') AS x(id uuid, status text) WHERE status = 'submitted' \gset
+SELECT set_config('request.jwt.claim.sub', :adm, false);
+SELECT public.review_due_payment(:'dp4', false);
+SELECT public.t_expect(format('SELECT public.refund_due_balance(%L, ''12'')', :'p2'), 'P0001', 'refund with a bad reference');
+SELECT public.t_assert(public.refund_due_balance(:'p2', '700000000004') = 160, 'unused money returned');
+SELECT public.t_expect(format('SELECT public.refund_due_balance(%L)', :'p2'), 'P0001', 'refunding twice');
+SELECT id AS rf FROM public.pro_due_payments WHERE kind = 'refund' \gset
+SELECT public.t_expect(format('SELECT public.review_due_payment(%L, false)', :'rf'), 'P0001', 'undoing a refund');
+SELECT set_config('request.jwt.claim.sub', :pru2, false);
+SELECT public.t_assert((public.my_platform_dues()->>'balance')::numeric = 0 AND (public.my_platform_dues()->>'to_pay')::numeric = 0, 'nothing left, nothing owed');
+RESET ROLE;
 UPDATE public.app_settings SET business_upi_id = NULL;
 DROP FUNCTION public.t_visit(uuid, uuid, uuid, text);
 \echo '  dues: ok'

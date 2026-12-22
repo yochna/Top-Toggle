@@ -10,3 +10,6 @@ export function upiLink(p: { upiId: string; name: string; amount: number; note: 
   ];
   return `upi://pay?${q.map(([k, v]) => `${k}=${v}`).join("&")}`;
 }
+
+/** Razorpay's dummy IDs (success@razorpay, failure@razorpay). No UPI app can pay them. */
+export const isTestUpi = (upiId: string | null | undefined) => /@razorpay$/i.test(upiId?.trim() ?? "");

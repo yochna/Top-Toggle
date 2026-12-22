@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isTestUpi } from "@/lib/upi";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { requireStaff } from "@/lib/auth/context";
@@ -73,7 +74,7 @@ export default async function AdminPro({ params }: { params: { id: string } }) {
             <dt className="text-muted-foreground">UPI ID</dt><dd>{p.bank_upi_id ?? "—"}</dd>
             {due && <><dt className="text-muted-foreground">Owes you</dt><dd>{inr(due.owed)}{Number(due.checking) > 0 ? ` · ${inr(due.checking)} to check` : ""} · <Link href="/admin/dues" className="underline underline-offset-4">Dues</Link></dd></>}
           </dl>
-          <p className="mt-3 text-xs text-muted-foreground">Customers see the UPI ID when they pay this Pro.</p>
+          {isTestUpi(p.bank_upi_id) ? <p className="mt-3 text-sm text-amber-800">This is a test UPI ID. Customers can&apos;t pay it.</p> : <p className="mt-3 text-xs text-muted-foreground">Customers see the UPI ID when they pay this Pro.</p>}
         </section>
       </div>
 

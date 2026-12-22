@@ -27,7 +27,7 @@ export function UpiPay({ upiId, name, amount, note, scan }: { upiId: string; nam
     <div className="space-y-3">
       <UpiQr link={link} label={`UPI QR code to pay ${inr(amount)} to ${name}`} className={scan ? undefined : "hidden sm:block"} />
       {!scan && <Button asChild size="lg" className="w-full sm:hidden"><a href={link}><Smartphone />Pay {inr(amount)} with a UPI app</a></Button>}
-      <p className="flex items-center justify-center gap-2 text-sm"><span className="min-w-0 break-all">{name} · <span className="font-medium">{upiId}</span></span>{!scan && <CopyText text={upiId} label="Copy UPI ID" />}</p>
+      <p className="flex items-center justify-center gap-2 text-sm"><span className="min-w-0 text-center">{name} <span className="inline-block break-all font-medium">{upiId}</span></span>{!scan && <CopyText text={upiId} label="Copy UPI ID" />}</p>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { ChevronLeft } from "lucide-react";
 import { requirePro } from "@/lib/auth/context";
 import { getVisitEarnings } from "@/lib/pro";
 import { getMyDues } from "@/lib/dues";
-import { DuesCard } from "@/components/pro/dues-card";
+import { DuesCard, PaidAhead } from "@/components/pro/dues-card";
 import { fmtDateTime, inr } from "@/lib/bookings";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/misc";
@@ -24,6 +24,7 @@ export default async function EarningsPage() {
       <Link href="/pro" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="h-4 w-4" />Home</Link>
       <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">Visit earnings</h1>
       <DuesCard dues={dues} />
+      <PaidAhead dues={dues} />
       <dl className="grid grid-cols-3 divide-x rounded-2xl border bg-card text-center">
         <div className="p-3"><dt className="text-xs text-muted-foreground">Confirmed</dt><dd className="font-display text-xl font-bold tabular-nums">{inr(e.confirmed)}</dd></div>
         <div className="p-3"><dt className="text-xs text-muted-foreground">On hold</dt><dd className="font-display text-xl font-bold tabular-nums">{inr(e.on_hold)}</dd></div>
@@ -47,12 +48,12 @@ export default async function EarningsPage() {
       )}
       {dues.payments.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-lg font-bold">Paid to us</h2>
+          <h2 className="text-lg font-bold">Payments with us</h2>
           <ul className="divide-y rounded-2xl border bg-card text-sm">
             {dues.payments.map((p) => (
               <li key={p.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="flex-1"><span className="font-medium">{p.method === "upi" ? `UPI ${p.reference}` : "Cash"}</span><span className="block text-xs text-muted-foreground">{fmtDateTime(p.created_at)}</span></span>
-                <Badge tone={DUE[p.status][1]}>{DUE[p.status][0]}</Badge><span className="w-14 text-right font-medium tabular-nums">{inr(p.amount)}</span>
+                {p.kind === "refund" ? <Badge tone="neutral">Returned to you</Badge> : <Badge tone={DUE[p.status][1]}>{DUE[p.status][0]}</Badge>}<span className="w-14 text-right font-medium tabular-nums">{inr(p.amount)}</span>
               </li>
             ))}
           </ul>

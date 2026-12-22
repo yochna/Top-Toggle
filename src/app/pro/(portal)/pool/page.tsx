@@ -1,6 +1,11 @@
+import Link from "next/link";
 import { Camera, Clock, MapPin, Power, Siren, Sparkles } from "lucide-react";
 import { requirePro } from "@/lib/auth/context";
-import { listOpenJobs } from "@/lib/pro";
+import { getMyPro, listLeaves, listOpenJobs } from "@/lib/pro";
+import { getCatalogue } from "@/lib/catalogue";
+import { todayIn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Rows } from "@/components/ui/details";
 import { getMyDues } from "@/lib/dues";
 import { DuesCard } from "@/components/pro/dues-card";
 import { fmtKm, fmtWindow, inr, priceLine } from "@/lib/bookings";
@@ -19,6 +24,30 @@ function ago(iso: string) {
   if (m < 60) return `${m} min ago`;
   const h = Math.round(m / 60);
   return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+}
+
+/** An empty list is often a profile that doesn't match, so show what it matches. */
+async function NoJobs({ proId }: { proId: string }) {
+  const [pro, cats, leaves] = await Promise.all([getMyPro(), getCatalogue(), listLeaves(proId)]);
+  if (!pro) return null;
+  const today = todayIn();
+  const off = leaves.some((l) => l.starts_on <= today && l.ends_on >= today);
+  const pins = [pro.basePincode, ...pro.servicePincodes.filter((p) => p !== pro.basePincode)].join(", ");
+  return (
+    <>
+      <EmptyState icon={<Sparkles />} title="No open jobs right now" description="You'll get an alert as soon as a customer near you posts one." />
+      <section className="space-y-4 rounded-2xl border bg-card p-4" aria-labelledby="match-title">
+        <h2 id="match-title" className="font-medium">Jobs you&apos;ll see here</h2>
+        <Rows rows={[
+          ["Work", cats.filter((c) => pro.skills.includes(c.id)).map((c) => c.name).join(", ") || "None chosen yet"],
+          ["Pincodes", pins],
+          ...(pro.baseLat !== null ? [["Distance", `Within ${pro.radiusKm} km of your base`] as [string, string]] : []),
+          ...(off ? [["Time off", "You're off today, so today's jobs are hidden"] as [string, string]] : []),
+        ]} />
+        <Button asChild variant="outline" className="w-full"><Link href={off ? "/pro/profile" : "/pro/join?edit=1"}>{off ? "Change time off" : "Add a pincode or type of work"}</Link></Button>
+      </section>
+    </>
+  );
 }
 
 export default async function PoolPage() {
@@ -44,7 +73,7 @@ export default async function PoolPage() {
       </div>
       <DuesCard dues={dues} />
       {jobs.length === 0 ? (
-        <EmptyState icon={<Sparkles />} title="No open jobs right now" description="You'll get an alert as soon as a customer near you posts one." />
+        <NoJobs proId={ctx.pro.id} />
       ) : (
         <ul className="space-y-3">
           {jobs.map((j) => (
