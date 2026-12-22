@@ -100,7 +100,10 @@ SELECT public.t_assert((public.my_platform_dues()->>'to_pay')::numeric = 0 AND N
 
 -- Money the office took itself is not owed by the Pro.
 RESET ROLE;
+SELECT public.t_expect('UPDATE public.payment_transactions SET amount = 1', '42501', 'even the table owner edits a payment');
+SET session_replication_role = replica; -- fixture only: pretend the office had recorded it
 UPDATE public.payment_transactions SET recorded_by_pro = false WHERE payment_id = (SELECT id FROM public.payments WHERE booking_id = :'b3');
+RESET session_replication_role;
 SELECT public.t_assert((SELECT share FROM public.tt_pro_due(:'p')) = 2000, 'office-collected visit is not a due');
 UPDATE public.app_settings SET business_upi_id = NULL;
 

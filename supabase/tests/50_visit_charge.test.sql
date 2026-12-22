@@ -100,6 +100,10 @@ SELECT public.t_assert((SELECT count(*) FROM public.visit_fees WHERE booking_id 
 -- Unanswered for 24 h with a location match: confirmed by the sweeper; the
 -- customer can still dispute, which reverses the ledger.
 UPDATE public.visit_fees SET arrived_at = now() - interval '25 hours' WHERE booking_id = :'b3' AND status = 'claimed';
+SET ROLE service_role; SELECT public.tt_sweep_jobs(); RESET ROLE;
+SELECT public.t_assert((SELECT status = 'claimed' AND review_alerted_at IS NOT NULL FROM public.visit_fees WHERE booking_id = :'b3' AND status <> 'waived'), 'location days before the visit goes to staff, not to the bill');
+UPDATE public.visit_fees SET review_alerted_at = NULL WHERE booking_id = :'b3' AND status = 'claimed';
+UPDATE public.bookings SET preferred_start = now() - interval '25 hours', preferred_end = now() - interval '23 hours' WHERE id = :'b3';
 SET ROLE service_role; SELECT public.tt_sweep_jobs(); SELECT public.tt_sweep_jobs(); RESET ROLE;
 SELECT public.t_assert((SELECT confirm_method FROM public.visit_fees WHERE booking_id = :'b3' AND status = 'confirmed') = 'location', 'sweeper confirms by location');
 SET ROLE authenticated;

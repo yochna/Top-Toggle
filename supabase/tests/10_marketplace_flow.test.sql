@@ -87,8 +87,11 @@ RESET ROLE;
 -- The other two go through the same path; shortened here.
 UPDATE public.pros SET status = 'approved', approved_by = :adm, approved_at = now() WHERE id IN (:'p2', :'p3');
 SET ROLE authenticated;
-SELECT public.t_assert((SELECT bank_upi_id FROM public.pros WHERE id = :'p2') = 'pro2@upi', 'pro2 payout is UPI');
+SELECT public.t_assert(public.pro_payout(:'p2')->>'upi_id' = 'pro2@upi', 'pro2 payout is UPI');
+SELECT public.t_expect('SELECT bank_upi_id FROM public.pros', '42501', 'payout column read directly');
+RESET ROLE;
 SELECT public.t_assert((SELECT count(*) FROM public.pros WHERE bank_account_holder IS NOT NULL OR bank_account_number IS NOT NULL OR bank_ifsc IS NOT NULL) = 0, 'no bank payout details stored');
+SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :pro1, false); SELECT public.set_my_availability('available');
 SELECT set_config('request.jwt.claim.sub', :pro2, false); SELECT public.set_my_availability('available');
 SELECT set_config('request.jwt.claim.sub', :pro3, false); SELECT public.set_my_availability('available');

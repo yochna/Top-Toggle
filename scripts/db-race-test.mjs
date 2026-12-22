@@ -64,4 +64,32 @@ const o = JSON.parse(orders.find((r) => r.ok).out);
 sql(`SELECT tt_gateway_attach_order('${o.id}', 'order_race_${job.slice(0, 8)}')`);
 const pays = await Promise.all(Array.from({ length: N }, () => attempt(`SET ROLE service_role; SELECT tt_gateway_capture('order_race_${job.slice(0, 8)}', 'pay_race_${job.slice(0, 8)}', ${o.amount_paise}, 'INR', 'upi', 'test', 'webhook')`)));
 check(pays.every((r) => r.ok) && sql(`SELECT count(*) || '/' || sum(t.amount) FROM payment_transactions t JOIN payments p ON p.id = t.payment_id WHERE p.booking_id = '${job}'`) === `2/${(50 + o.amount_paise / 100).toFixed(2)}`, "repeated payment callbacks record one payment");
+
+// Two different jobs, one Pro at their limit; assign against claim; cancel against claim; sweeper against claims.
+const [p1, p2] = pros;
+const idOf = (u) => sql(`SELECT id FROM pros WHERE user_id = '${u}'`);
+sql(`UPDATE app_settings SET max_active_jobs_per_pro = 1, business_upi_id = NULL;`);
+const adm = "10000000-0000-0000-0000-000000000001";
+const mk = (day, t) => last(sql(`${as(cus)} ${book(day, t, null, `Race job ${day} ${t}`)}`));
+const [j1, j2, j3, j4] = [mk(10, "08:00"), mk(10, "12:00"), mk(11, "08:00"), mk(11, "12:00")];
+const both = await Promise.all([j1, j2, j1, j2].map((j) => attempt(`${as(p1)} SELECT claim_booking('${j}')`)));
+check(sql(`SELECT count(*) FROM bookings WHERE pro_id = '${idOf(p1)}' AND status = 'assigned'`) === "1", `a Pro can't pass their job limit by claiming twice at once (${both.filter((r) => r.ok).length} ok)`);
+sql("UPDATE app_settings SET max_active_jobs_per_pro = 10");
+const mixed = await Promise.all([...pros.slice(2, 8).map((p) => attempt(`${as(p)} SELECT claim_booking('${j3}')`)), attempt(`${as(adm)} SELECT assign_booking('${j3}', '${idOf(p2)}', 'Race')`), attempt("SET ROLE service_role; SELECT tt_sweep_jobs()")]);
+check(sql(`SELECT count(*) FROM bookings WHERE id = '${j3}' AND status = 'assigned' AND pro_id IS NOT NULL`) === "1" && mixed.every((r) => !/deadlock/.test(r.err)), "claims, staff assignment and the sweeper leave one owner");
+const cancelled = await Promise.all([attempt(`${as(cus)} SELECT transition_booking('${j4}', 'cancelled', 'Changed my mind')`), ...pros.slice(2, 8).map((p) => attempt(`${as(p)} SELECT claim_booking('${j4}')`))]);
+const end = sql(`SELECT status || '/' || (pro_id IS NOT NULL) FROM bookings WHERE id = '${j4}'`);
+check(["cancelled/false", "cancelled/true", "assigned/true"].includes(end) && (!cancelled[0].ok || end.startsWith("cancelled")), `cancel against claim ends in one state (${end})`);
+
+// Refunds: the paid amount can't go out twice.
+const refunds = await Promise.all(Array.from({ length: 6 }, () => attempt(`${as(adm)} SELECT record_refund('${job}', 50, 'Race refund')`)));
+check(Number(sql(`SELECT amount_refunded FROM payments WHERE booking_id = '${job}'`)) <= 50 && refunds.every((r) => !/deadlock/.test(r.err)), `cash refund is bounded (${refunds.filter((r) => r.ok).length} ok)`);
+
+// Two people double-tapping "Raise complaint", and two email workers.
+const complaints = await Promise.all(Array.from({ length: 6 }, () => attempt(`${as(cus)} SELECT raise_complaint('${job}', 'Pests are back', 'They came back overnight')`)));
+check(complaints.filter((r) => r.ok).length === 1, "one complaint from many taps");
+sql(`SELECT tt_notify('${cus}', 'race.mail', 'Mail ' || i, 'x', '/', 'x', NULL, 'race' || i) FROM generate_series(1, 20) i`);
+const mail = await Promise.all(Array.from({ length: 6 }, () => attempt("SET ROLE service_role; SELECT delivery_id FROM tt_claim_email_batch(50)")));
+const ids = mail.flatMap((r) => r.out.split("\n").filter(Boolean));
+check(ids.length > 0 && new Set(ids).size === ids.length, `parallel email workers never take the same email (${ids.length})`);
 if (failed) process.exit(1);
