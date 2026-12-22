@@ -310,7 +310,7 @@ try {
     await pro.getByRole("button", { name: /^I've received/ }).click();
     await pro.getByRole("dialog").getByRole("radio", { name: "UPI" }).click();
     assert(await pro.getByRole("button", { name: "Yes, I have the money" }).isDisabled(), "a UPI payment needs its transaction number");
-    await pro.fill("#collect-ref", "512345678901");
+    await pro.fill("#collect-ref", String(Date.now()).slice(-12).padStart(12, "5"));
     await pro.getByRole("button", { name: "Yes, I have the money" }).click();
     assert(await until(async () => Number((await admin.from("payments").select("amount_paid").eq("id", pay.id).single()).data?.amount_paid) === Number(pay.amount_payable)), "the Pro records the balance and the job is fully paid");
     await pro.getByText("Nothing more to collect").waitFor();
