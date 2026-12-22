@@ -16,6 +16,7 @@ import { PhotoPicker } from "./photo-picker";
 import { SlotPicker, type SlotRow } from "./slot-picker";
 import { uploadBookingPhotos } from "./upload";
 
+import type { RepeatBooking } from "@/lib/book-link";
 import type { CatalogueCategory } from "@/lib/catalogue";
 
 export type WizardCategory = CatalogueCategory;
@@ -53,6 +54,7 @@ export function BookingWizard({
   emergency,
   resumeStep,
   resumeAddressId,
+  repeat,
 }: {
   categories: WizardCategory[];
   addresses: WizardAddress[];
@@ -64,23 +66,25 @@ export function BookingWizard({
   emergency: { enabled: boolean; phone: string | null };
   resumeStep?: string;
   resumeAddressId?: string;
+  /** An earlier job to book again: its answers are filled in. */
+  repeat?: RepeatBooking;
 }) {
   const router = useRouter();
-  const pre = categories.find((c) => c.id === initialCategory);
+  const pre = categories.find((c) => c.id === (repeat?.categoryId ?? initialCategory));
   const firstServed = addresses.find((a) => a.isDefault && a.served) ?? addresses.find((a) => a.served);
 
-  const [step, setStep] = useState<Step>(resumeStep && ALL_STEPS.includes(resumeStep as Step) ? (resumeStep as Step) : pre ? "issue" : "service");
+  const [step, setStep] = useState<Step>(resumeStep && ALL_STEPS.includes(resumeStep as Step) ? (resumeStep as Step) : repeat ? repeat.step : pre ? "issue" : "service");
   const [catId, setCatId] = useState<string | null>(pre?.id ?? null);
-  const [subId, setSubId] = useState<string | null>(pre?.subs.find((s) => s.id === initialIssue)?.id ?? null);
+  const [subId, setSubId] = useState<string | null>(pre?.subs.find((s) => s.id === (repeat ? repeat.issueId : initialIssue))?.id ?? null);
   const [custom, setCustom] = useState(false);
   const [key, setKey] = useState("");
   const [desc, setDesc] = useState("");
-  const [customIssue, setCustomIssue] = useState("");
+  const [customIssue, setCustomIssue] = useState(repeat?.customIssue ?? "");
   const [photos, setPhotos] = useState<File[]>([]);
   const [priority, setPriority] = useState<Priority>("normal");
   const [date, setDate] = useState<string | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
-  const [addressId, setAddressId] = useState<string>(resumeAddressId ?? firstServed?.id ?? "");
+  const [addressId, setAddressId] = useState<string>(resumeAddressId ?? repeat?.addressId ?? firstServed?.id ?? "");
   const [choosing, setChoosing] = useState(false);
   const [pending, start] = useTransition();
   const [stage, setStage] = useState<string | null>(null);
@@ -88,7 +92,8 @@ export function BookingWizard({
 
   // Restore what the customer typed if they left to add an address. A link that
   // names a service is a fresh choice, so an older draft must not override it.
-  const fresh = !!initialCategory && !resumeStep;
+  const [again] = useState(!!repeat);
+  const fresh = (!!initialCategory || !!repeat) && !resumeStep;
   useEffect(() => {
     let savedKey = "";
     try {
@@ -339,7 +344,15 @@ export function BookingWizard({
 
       {step === "when" && (
         <section className="space-y-4 animate-rise">
-          <h1 className="font-display text-2xl font-bold">When should the Pro come?</h1>
+          <div>
+            <h1 className="font-display text-2xl font-bold">When should the Pro come?</h1>
+            {again && cat && address && (
+              <p className="mt-2 flex items-start justify-between gap-4 rounded-2xl bg-secondary px-4 py-3 text-sm">
+                <span className="min-w-0"><span className="block font-semibold">{sub?.isOther ? customIssue : sub?.name}</span><span className="block text-muted-foreground">{address.summary}</span></span>
+                <button type="button" onClick={() => setStep("issue")} className="shrink-0 font-medium text-brand-deep underline underline-offset-4">Change</button>
+              </p>
+            )}
+          </div>
           {canEmergency && (
             <button type="button" role="checkbox" aria-checked={priority === "emergency"} onClick={() => setPriority(priority === "emergency" ? "normal" : "emergency")}
               className={cn("flex w-full items-center gap-3 rounded-2xl border p-4 text-left", priority === "emergency" ? "border-red-400 bg-red-50" : "bg-card")}>

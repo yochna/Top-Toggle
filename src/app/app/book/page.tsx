@@ -1,5 +1,6 @@
 import { requireCustomer } from "@/lib/auth/context";
-import { resolveBookLink } from "@/lib/book-link";
+import { resolveBookLink, resolveRepeat } from "@/lib/book-link";
+import { uuidSchema } from "@/lib/validation/common";
 import { getCatalogue } from "@/lib/catalogue";
 import { currentVisitCharge } from "@/lib/visit-fee";
 import { addressSummary, getPublicSettings, listAddresses } from "@/lib/customer";
@@ -13,18 +14,25 @@ export const metadata = { title: "What needs repair?" };
 export default async function BookPage({
   searchParams,
 }: {
-  searchParams: { service?: string; issue?: string; step?: string; address?: string };
+  searchParams: { service?: string; issue?: string; step?: string; address?: string; again?: string };
 }) {
-  await requireCustomer();
-  const [cats, addresses, settings, visitCharge, slots] = await Promise.all([
+  const ctx = await requireCustomer();
+  const again = uuidSchema.safeParse(searchParams.again);
+  const [cats, addresses, settings, visitCharge, slots, past] = await Promise.all([
     getCatalogue(),
     listAddresses(),
     getPublicSettings(),
     currentVisitCharge(),
     createClient().rpc("booking_slots", { p_from: todayIn(), p_days: 14 }),
+    again.success
+      ? createClient().from("bookings").select("category_id, subcategory_id, address_id, description").eq("id", again.data).eq("customer_id", ctx.userId).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
   if (slots.error) throw new Error(slots.error.message);
   const link = resolveBookLink(cats, searchParams.service, searchParams.issue);
+  const repeat = past.data
+    ? resolveRepeat(cats, addresses, { categoryId: past.data.category_id, issueId: past.data.subcategory_id, addressId: past.data.address_id, description: past.data.description })
+    : null;
   return (
     <BookingWizard
       categories={cats}
@@ -33,6 +41,7 @@ export default async function BookPage({
       initialCategory={link.categoryId ?? undefined}
       initialIssue={link.issueId ?? undefined}
       visitCharge={visitCharge}
+      repeat={repeat ?? undefined}
       resumeStep={searchParams.step}
       resumeAddressId={searchParams.address}
       emergency={{ enabled: settings.emergencyEnabled, phone: settings.supportPhone }}

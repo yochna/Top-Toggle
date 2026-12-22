@@ -53,7 +53,7 @@ must(await admin.from("service_areas").insert({ pincode, area_name: `E2E ${run}`
 const elec = must(await admin.from("service_categories").select("id").eq("slug", "electrician").single());
 const issue = must(await admin.from("service_subcategories").select("id, name").eq("category_id", elec.id).eq("is_active", true).eq("is_other", false).order("display_order").limit(1).single());
 const other = must(await admin.from("service_subcategories").select("id").eq("category_id", elec.id).eq("is_active", true).eq("is_other", false).neq("id", issue.id).limit(1).single());
-const bookingOf = async (id) => must(await admin.from("bookings").select("status, pro_id, visit_fee, reference, description, subcategory_id").eq("id", id).single());
+const bookingOf = async (id) => must(await admin.from("bookings").select("status, pro_id, visit_fee, reference, description, subcategory_id, address_id").eq("id", id).single());
 const feeOf = async (id) => must(await admin.from("visit_fees").select("*").eq("booking_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle());
 
 const browser = await chromium.launch();
@@ -446,6 +446,32 @@ try {
     await say("hello?");
     assert(fake().sent.length === stopped, "nothing is sent after STOP");
   } else console.log("  - WhatsApp skipped (fake providers or settings missing)");
+
+  // --- Same repair again ---------------------------------------------------
+  if ((await bookingOf(jobId)).status !== "closed") {
+    await cust.goto(`/app/jobs/${jobId}`);
+    await cust.getByRole("button", { name: "Yes, it's fixed" }).click();
+    assert(await until(async () => (await bookingOf(jobId)).status === "closed"), "customer closes the finished job");
+  }
+  await cust.goto("/app/jobs");
+  await cust.locator(`a[href="/app/book?again=${jobId}"]`).waitFor();
+  assert(true, "a finished job in the list can be booked again");
+  await snap(cust, "jobs-list");
+  await cust.goto(`/app/jobs/${jobId}`);
+  await snap(cust, "book-again-button");
+  await cust.getByRole("link", { name: "Book again" }).click();
+  await cust.getByRole("heading", { name: "When should the Pro come?" }).waitFor();
+  assert((await cust.locator("main").innerText()).includes(issue.name) && await cust.getByText("Sai Residency").count() > 0, "Book again keeps the problem and address and only asks for a time");
+  await cust.waitForTimeout(500);
+  await snap(cust, "book-again-when");
+  await cust.locator('button[role=radio]:not([disabled]):has-text(":")').first().click();
+  await next();
+  await cust.getByRole("button", { name: "Send request" }).click();
+  await cust.waitForURL((u) => /\/app\/jobs\/[0-9a-f-]{36}/.test(u.pathname) && !u.pathname.endsWith(jobId));
+  const repeatId = new URL(cust.url()).pathname.split("/").pop();
+  const [first, repeat] = await Promise.all([bookingOf(jobId), bookingOf(repeatId)]);
+  assert(repeat.status === "open" && repeat.subcategory_id === first.subcategory_id && first.address_id && repeat.address_id === first.address_id && first.status === "closed", "a new job is posted and the old one is untouched");
+  must(await custApi.rpc("transition_booking", { p_booking_id: repeatId, p_to: "cancelled", p_note: "Not needed" }));
 
   assert(errors.length === 0, `no page errors${errors.length ? ": " + errors.join(" | ") : ""}`);
   console.log("Marketplace e2e: ok");

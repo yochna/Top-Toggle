@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, RotateCcw } from "lucide-react";
 import { requireCustomer } from "@/lib/auth/context";
+import { bookAgainHref } from "@/lib/book-link";
 import { listMyJobs } from "@/lib/customer";
 import { JobCard } from "@/components/booking/job-card";
 import { EmptyState } from "@/components/ui/misc";
@@ -25,7 +26,12 @@ export default async function MyJobsPage() {
           {past.length > 0 && (
             <section>
               <h2 className="mb-3 text-sm font-medium text-muted-foreground">Past</h2>
-              <ul className="space-y-2.5">{past.map((j) => <li key={j.id}><JobCard href={`/app/jobs/${j.id}`} job={j} /></li>)}</ul>
+              <ul className="space-y-2.5">{past.map((j) => (
+                <li key={j.id} className="space-y-1">
+                  <JobCard href={`/app/jobs/${j.id}`} job={j} />
+                  <Link href={bookAgainHref(j.id)} aria-label={`Book again: ${j.subcategory ?? j.category.name}, ${j.reference}`} className="ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-brand-deep hover:bg-secondary"><RotateCcw className="h-4 w-4" aria-hidden />Book again</Link>
+                </li>
+              ))}</ul>
             </section>
           )}
         </>

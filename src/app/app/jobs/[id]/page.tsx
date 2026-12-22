@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Search } from "lucide-react";
+import { ChevronLeft, RotateCcw, Search } from "lucide-react";
 import { requireCustomer } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { addressLines, getBookingDetail, getHistory, getProCard } from "@/lib/booking-detail";
 import { uuidSchema } from "@/lib/validation/common";
 import { todayIn } from "@/lib/utils";
 import { LIVE_STATUSES, fmtWindow, inr, priceLine } from "@/lib/bookings";
+import { Button } from "@/components/ui/button";
+import { bookAgainHref } from "@/lib/book-link";
 import { Icon } from "@/components/icons";
 import { PriorityBadge, ProgressBar, Timeline } from "@/components/booking/status";
 import { AddPhotosDialog, CancelDialog, CompletionPrompt, RescheduleDialog } from "@/components/booking/booking-actions";
@@ -113,6 +115,8 @@ export default async function CustomerJobPage({ params }: { params: { id: string
         <div className="flex items-center gap-2 rounded-2xl border bg-card px-4 py-3 text-sm"><span>Your rating</span><Stars rating={review.rating} />{review.comment && <span className="truncate text-muted-foreground">&ldquo;{review.comment}&rdquo;</span>}</div>
       ) : <ReviewForm bookingId={b.id} />)}
       {b.status === "cancelled" && b.cancelReason && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">Cancelled: {b.cancelReason}</p>}
+
+      {!active && <Button asChild size="lg" variant={due > 0 ? "outline" : "default"} className="w-full"><Link href={bookAgainHref(b.id)}><RotateCcw />Book again</Link></Button>}
 
       {pro && <ProCardView pro={pro} live={live} />}
       {b.status === "on_the_way" && <LiveTracker bookingId={b.id} home={home} />}
