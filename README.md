@@ -8,7 +8,7 @@ complaints and reports.
 | App | Path | For |
 |---|---|---|
 | Customer | `/app` | Anyone signed in who isn't staff. Mobile-first. |
-| Pro | `/pro`, `/pro/join` | Self-service signup; live once the profile is saved. Mobile-first. |
+| Pro | `/pro`, `/pro/join` | Self-service signup; can take jobs once staff have checked their photo ID. Mobile-first. |
 | Staff console | `/admin` | Staff with roles: super admin, operations, support, finance. Desktop-first. |
 
 Stack: Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres
@@ -24,7 +24,7 @@ fallback, and no paid WhatsApp API is required.
 
 ## Local setup
 
-Needs Node 20+, Docker and the Supabase CLI (`npx supabase`).
+Needs Node 20.9+, Docker and the Supabase CLI (`npx supabase`).
 
 ```bash
 npm install
@@ -58,8 +58,9 @@ with the service-role key, from a trusted machine:
 npm run bootstrap:admin -- owner@your-domain.in "Owner Name"
 ```
 
-If the email has no account, Supabase sends an invite to set a password. If
-it has one, it is promoted. An account with a Pro profile is refused: use a
+If the email has no account, one is created and the owner sets a password with
+**Forgot password** on the sign-in page. If it already has one, the script stops:
+check that the account is really theirs, then run it again with `--existing`. An account with a Pro profile is refused: use a
 separate email for staff. Further staff: they sign up, then a super admin
 grants roles in **Team & roles** (`/admin/team`).
 
@@ -81,9 +82,10 @@ Nothing is bookable until staff set it up. In the console:
    how long a job may stay unclaimed before staff are alerted, Pro travel
    radius limits, holidays.
 4. **Pros** (`/admin/pros`): Pros sign up at `/pro/join` with their skills,
-   base pincode or map location, travel radius and a UPI ID for payouts. No photo
-   ID or approval wait: they go live as soon as they save. Only Pros on duty see
-   the pool; staff can suspend an account if needed.
+   base pincode or map location, travel radius and a UPI ID for payouts, then upload a
+   photo ID. Staff check it here and approve the Pro; until then they can't see
+   or take jobs. A new name, skill or profile photo needs another check. Staff
+   can suspend an account at any time, which returns its unstarted jobs to the pool.
 
 ## Scheduled work
 
@@ -103,7 +105,8 @@ Nothing is bookable until staff set it up. In the console:
 npm test
 ```
 
-Unit tests in `tests/unit`.
+Unit tests in `tests/unit`. `npm run typecheck` and `npm run lint` check types and
+code rules.
 
 ```bash
 PGHOST=/path/to/socket PGPORT=5432 PGUSER=postgres npm run test:db
@@ -123,7 +126,9 @@ Drives the whole flow in Chromium against the running app and local Supabase:
 Pro applies and is verified by staff, customer books from the rate card, Pro
 claims it, arrives (code), sends an estimate and finishes, customer pays online
 and is part-refunded, a false arrival is disputed, and the WhatsApp assistant
-answers. Razorpay, Meta and the AI provider are replaced by the stand-in in
+answers. `scripts/e2e/hardening.mjs` then covers sign-in links, staff roles,
+address privacy, suspension, missed visits, complaints, disputes and email retry.
+Razorpay, Meta, the AI provider and Resend are replaced by the stand-in in
 `scripts/e2e/fake-providers.cjs` (its header shows how to start the app with
 it); without it those parts are skipped. Seeds its
 own users and a throwaway pincode; refuses to run against a non-local Supabase.

@@ -3,7 +3,7 @@
 Production = one Supabase project + one Vercel project. Work top to bottom;
 each step says how to check it.
 
-Checked already: `npm run build` succeeds (all 50 routes), and the
+Checked already: `npm run build` succeeds , and the
 service-role key, `CRON_SECRET` and `RESEND_API_KEY` do not appear in the
 browser bundle (`.next/static`).
 
@@ -42,6 +42,18 @@ modify or drop v1 tables.
   - Nothing is deleted. There are no down-migrations: to undo, restore the backup.
   - Deploy the matching app version straight after. The old app can't create
     bookings against the new schema, because it doesn't send the accepted charge.
+  - `20261231000900_mk_audit_hardening.sql`: **deploy the new app first, then
+    apply it straight after.** The new app works on the old schema; the old app
+    can't read a Pro's payout details on the new one. It adds one table
+    and one column, replaces functions and policies, and deletes no rows. WhatsApp
+    chats that were linked without a code have to connect again. Staff accounts
+    can no longer have an active Pro profile; if this returns anyone, deactivate
+    that Pro profile:
+
+    ```sql
+    SELECT p.id FROM public.pros p JOIN public.staff_members s ON s.user_id = p.user_id WHERE p.status <> 'deactivated';
+    ```
+
   - If you have a local `20261230000000_visit_fee_razorpay_whatsapp_primitives.sql`
     from another tool, don't apply it. It isn't in this repository and overlaps
     these migrations.
@@ -68,7 +80,12 @@ modify or drop v1 tables.
 - [ ] Authentication → Providers → Email → **Confirm email**: currently off
   on the live project (owner's choice), so sign-up logs people in at once
   without proving they own the address. Turning it on adds that check and
-  needs SMTP (below); the app handles both settings.
+  needs SMTP (below); the app handles both settings. **Turn it on before
+  opening to the public:** until then anyone can sign up with someone else's address.
+- [ ] Authentication → Email Templates: keep the default `{{ .ConfirmationURL }}`
+  links. The app refuses `token_hash` links.
+- [ ] Authentication → Attack Protection: turn on leaked-password protection if
+  your plan has it. CAPTCHA needs a widget the app doesn't have yet, so leave it off.
 - [ ] Authentication → SMTP: set a custom SMTP sender. Supabase's built-in
   sender is rate-limited heavily and meant for testing; sign-up and
   password-reset emails will stall without it.
@@ -123,6 +140,8 @@ modify or drop v1 tables.
   node --env-file=.env.production.local scripts/bootstrap-admin.mjs owner@your-domain.in "Owner Name"
   ```
 
+  For an account that already exists, check it belongs to that person, then add `--existing`.
+
 - [ ] Sign in at `/admin`. Then, in order: Service areas → Services & pricing
   → Settings (business name and support contact appear on receipts) →
   holidays.
@@ -165,6 +184,7 @@ Do this on a preview deployment with a separate Supabase project first.
 - [ ] Create **test** API keys and a webhook in the Razorpay dashboard. URL
   `https://YOUR_DOMAIN/api/webhooks/razorpay`; events and variables are listed
   in `.env.example`. Use a separate random webhook secret.
+- [ ] Also subscribe to the `payment.dispute.*` events. They appear in Admin → Payments.
 - [ ] Finish a job, pay with a test method, and check: receipt on the job, one
   row under Payments, no "messages that weren't applied".
 - [ ] Repeat with a failed payment, with the browser closed right after paying
