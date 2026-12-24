@@ -1,11 +1,13 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { BookingPriority, BookingStatus } from "@/lib/bookings";
+import type { BookingPriority, BookingStatus, Progress, StageKey, VisitPaymentStatus } from "@/lib/bookings";
 
 export type AddressSnapshot = {
   label?: string;
   contact_name?: string;
   contact_phone?: string;
+  flat_no?: string | null;
+  building?: string | null;
   line1?: string;
   line2?: string | null;
   landmark?: string | null;
@@ -25,6 +27,8 @@ export type ProCard = {
   jobs_completed: number;
   experience_years: number | null;
   phone: string | null;
+  /** Societies that have approved this Pro. */
+  societies?: string | null;
 };
 
 export type BookingDetail = {
@@ -52,6 +56,14 @@ export type BookingDetail = {
   cancelReason: string | null;
   createdAt: string;
   completedAt: string | null;
+  closedAt: string | null;
+  societyId: string | null;
+  visitFee: number;
+  progress: Progress;
+  reviewStartedAt: string | null;
+  approvedAt: string | null;
+  rejectedAt: string | null;
+  visitPaidAt: string | null;
   photos: { id: string; kind: string; url: string | null }[];
 };
 
@@ -73,7 +85,7 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
   const { data: b, error } = await supabase
     .from("bookings")
     .select(
-      "id, reference, status, priority, source, description, customer_id, address, pincode, lat, lng, preferred_start, preferred_end, pro_id, claimed_at, assigned_by, pricing_type, base_amount, revisit_of, cancel_reason, created_at, completed_at, service_categories(id, name, icon), service_subcategories(name)",
+      "id, reference, status, priority, source, description, customer_id, address, pincode, lat, lng, preferred_start, preferred_end, pro_id, claimed_at, assigned_by, pricing_type, base_amount, revisit_of, cancel_reason, created_at, completed_at, closed_at, society_id, flow, visit_fee, visit_payment_status, review_started_at, approved_at, rejected_at, visit_paid_at, service_categories(id, name, icon), service_subcategories(name)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -104,6 +116,14 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
     cancelReason: b.cancel_reason,
     createdAt: b.created_at,
     completedAt: b.completed_at,
+    closedAt: b.closed_at,
+    societyId: b.society_id,
+    visitFee: Number(b.visit_fee ?? 0),
+    progress: { status: b.status, flow: b.flow, visit_payment_status: b.visit_payment_status, review_started_at: b.review_started_at, rejected_at: b.rejected_at },
+    reviewStartedAt: b.review_started_at,
+    approvedAt: b.approved_at,
+    rejectedAt: b.rejected_at,
+    visitPaidAt: b.visit_paid_at,
     photos: await signedPhotos(id),
   };
 }
@@ -117,6 +137,43 @@ export async function getProCard(bookingId: string): Promise<ProCard | null> {
   const card = data as ProCard;
   card.photo_url = card.photo_path ? supabase.storage.from("pro-photos").getPublicUrl(card.photo_path).data.publicUrl : null;
   return card;
+}
+
+export type VisitPayment = {
+  status: VisitPaymentStatus; amount: number; urgent: boolean; paid_at: string | null;
+  last?: { id: string; reference: string; status: "submitted" | "verified" | "rejected"; note: string | null; submitted_at: string; proof_path: string | null } | null;
+  /** Given to the customer only while there is something to pay. */
+  upi_id?: string | null; payee?: string | null;
+};
+/** Where the visit charge stands; null on older bookings and free revisits. */
+export async function getVisitPayment(bookingId: string): Promise<VisitPayment | null> {
+  const { data, error } = await (await createClient()).rpc("booking_visit_payment", { p_booking_id: bookingId });
+  if (error) throw new Error(error.message);
+  return data ? { ...(data as VisitPayment), amount: Number((data as VisitPayment).amount) } : null;
+}
+
+export type CancellationRequest = { id: string; reason: string; status: "pending" | "approved" | "declined"; requested_at: string; decided_at: string | null; decision_note: string | null; refund_visit: boolean | null };
+export async function getCancellationRequest(bookingId: string): Promise<CancellationRequest | null> {
+  const { data, error } = await (await createClient()).from("cancellation_requests").select("id, reason, status, requested_at, decided_at, decision_note, refund_visit")
+    .eq("booking_id", bookingId).order("requested_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as CancellationRequest | null;
+}
+
+/** The code the customer gives once the work is done. Null for everyone else. */
+export async function getCompletionCode(bookingId: string): Promise<{ code: string | null; expires_at: string; sent_at: string } | null> {
+  const { data, error } = await (await createClient()).rpc("my_completion_code", { p_booking_id: bookingId });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** When each step happened, newest event winning, for the tracker. */
+export function stageTimes(b: { createdAt: string; reviewStartedAt?: string | null; approvedAt?: string | null; visitPaidAt?: string | null; closedAt?: string | null }, history: HistoryRow[]): Partial<Record<StageKey, string>> {
+  const last = (s: BookingStatus) => history.findLast((h) => h.to_status === s && ["status_change", "arrived", "arrival_confirmed", "completed", "closed_by_office", "reopened", "estimate_approved"].includes(h.event))?.created_at;
+  return {
+    submitted: b.createdAt, reviewing: b.reviewStartedAt ?? undefined, approved: b.approvedAt ?? undefined, payment: b.visitPaidAt ? undefined : b.approvedAt ?? undefined, paid: b.visitPaidAt ?? undefined,
+    travel: last("on_the_way"), arrived: last("arrived"), inspection: history.findLast((h) => h.event === "estimate_submitted")?.created_at, working: last("in_progress"), verify: last("work_completed"), done: b.closedAt ?? undefined,
+  };
 }
 
 export type HistoryRow = { id: number; to_status: BookingStatus; event: string; note: string | null; created_at: string };

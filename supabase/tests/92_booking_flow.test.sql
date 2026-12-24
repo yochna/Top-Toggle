@@ -361,6 +361,11 @@ SELECT public.t_assert(NOT (public.my_societies()->>'cleared')::boolean AND publ
 SELECT public.t_as(:adm); SELECT public.review_pro(:'p1', 'approve');
 SELECT public.t_refuse(format('SELECT public.assign_booking(%L, %L)', :'b4', :'p1'), 'not approved by', 'our approval does not replace the society''s');
 
+SELECT public.t_as(:cus);
+SELECT public.t_assert((public.my_bookings('all', 2)->>'total')::int = 6 AND jsonb_array_length(public.my_bookings('all', 2, 0)->'rows') = 2 AND (public.my_bookings('completed')->'rows'->0->>'rating')::int = 3
+  AND (public.my_bookings('cancelled')->>'total')::int = 4 AND public.my_bookings()::text !~ 'platform|pro_paise', 'own history, page by page: ' || public.my_bookings('all', 1)::text);
+SELECT public.t_as(:cu2); SELECT public.t_assert((public.my_bookings()->>'total')::int = 0, 'nobody else''s history');
+
 -- Daily numbers go past 99 without breaking.
 RESET ROLE;
 UPDATE public.ref_counters SET value = 99 WHERE scope = 'booking_day' AND period = to_char(now() AT TIME ZONE 'Asia/Kolkata', 'YYYYMMDD') RETURNING value;

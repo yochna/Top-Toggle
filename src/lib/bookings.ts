@@ -15,39 +15,39 @@ export type BookingPriority = "normal" | "urgent" | "emergency";
 
 /** Customer-facing labels. Mirrors public.tt_status_label. */
 export const STATUS_LABEL: Record<BookingStatus, string> = {
-  open: "Finding a Pro",
-  assigned: "Pro assigned",
+  open: "Request submitted",
+  assigned: "Approved",
   on_the_way: "Pro on the way",
   arrived: "Pro arrived",
   in_progress: "Work in progress",
-  awaiting_approval: "Estimate to approve",
-  work_completed: "Work completed",
-  closed: "Closed",
+  awaiting_approval: "Estimate awaiting approval",
+  work_completed: "Work done, waiting for your code",
+  closed: "Completed",
   cancelled: "Cancelled",
 };
 
 /** Pro-facing labels. */
 export const PRO_STATUS_LABEL: Record<BookingStatus, string> = {
   open: "Open",
-  assigned: "Claimed",
+  assigned: "Given to you",
   on_the_way: "On the way",
   arrived: "Arrived",
   in_progress: "Working",
   awaiting_approval: "Waiting for approval",
-  work_completed: "Completed",
-  closed: "Closed",
+  work_completed: "Enter completion code",
+  closed: "Completed",
   cancelled: "Cancelled",
 };
 
 export const STATUS_TONE: Record<BookingStatus, "neutral" | "green" | "blue" | "amber" | "red" | "violet"> = {
-  open: "amber",
-  assigned: "blue",
+  open: "blue",
+  assigned: "green",
   on_the_way: "violet",
   arrived: "violet",
   in_progress: "violet",
   awaiting_approval: "amber",
-  work_completed: "green",
-  closed: "neutral",
+  work_completed: "amber",
+  closed: "green",
   cancelled: "red",
 };
 
@@ -55,20 +55,72 @@ export const ACTIVE_STATUSES: BookingStatus[] = ["open", "assigned", "on_the_way
 /** A Pro is attached and the job is not finished. */
 export const LIVE_STATUSES: BookingStatus[] = ["assigned", "on_the_way", "arrived", "in_progress", "awaiting_approval", "work_completed"];
 
-/** Customer-facing progress steps. */
-export const PROGRESS: { key: BookingStatus[]; label: string }[] = [
-  { key: ["open"], label: "Request sent" },
-  { key: ["assigned"], label: "Pro accepted" },
-  { key: ["on_the_way", "arrived"], label: "On the way" },
-  { key: ["in_progress", "awaiting_approval"], label: "Working" },
-  { key: ["work_completed", "closed"], label: "Done" },
-];
+export type VisitPaymentStatus = "not_due" | "due" | "checking" | "paid" | "waived" | "refund_due" | "refunded";
+export const VISIT_PAYMENT_LABEL: Record<VisitPaymentStatus, string> = {
+  not_due: "Not due yet", due: "Waiting for payment", checking: "Checking payment", paid: "Paid", waived: "Removed", refund_due: "Refund on its way", refunded: "Refunded",
+};
+/** What decides where a booking is. All of it comes from the database. */
+export type Progress = {
+  status: BookingStatus;
+  flow?: number;
+  visit_payment_status?: VisitPaymentStatus | null;
+  review_started_at?: string | null;
+  rejected_at?: string | null;
+};
 
-export function progressIndex(s: BookingStatus) {
-  return PROGRESS.findIndex((p) => p.key.includes(s));
+export const STAGES = [
+  { key: "submitted", label: "Request submitted" },
+  { key: "reviewing", label: "Admin reviewing" },
+  { key: "approved", label: "Admin approved" },
+  { key: "payment", label: "Visit charge payment pending" },
+  { key: "paid", label: "Payment confirmed" },
+  { key: "travel", label: "Pro on the way" },
+  { key: "arrived", label: "Pro arrived" },
+  { key: "inspection", label: "Inspection and estimate" },
+  { key: "working", label: "Work in progress" },
+  { key: "verify", label: "Work completed, awaiting verification" },
+  { key: "done", label: "Completed" },
+] as const;
+export type StageKey = (typeof STAGES)[number]["key"];
+export type Stage = (typeof STAGES)[number];
+
+/** Older bookings and free revisits have no visit charge to pay first. */
+const prepaid = (p: Progress) => p.flow !== 1 && p.visit_payment_status !== "not_due" && p.visit_payment_status !== "waived";
+
+/** The steps this booking goes through. Payment steps are left out only when nothing has to be paid. */
+export function stagesFor(p: Progress, visitFee: number): Stage[] {
+  const pay = p.flow !== 1 && visitFee > 0 && p.visit_payment_status !== "waived";
+  return STAGES.filter((s) => pay || (s.key !== "payment" && s.key !== "paid"));
 }
 
-export const PRIORITY_LABEL: Record<BookingPriority, string> = { normal: "Normal", urgent: "Urgent", emergency: "Emergency" };
+export function currentStage(p: Progress): StageKey {
+  switch (p.status) {
+    case "open": return p.review_started_at ? "reviewing" : "submitted";
+    case "assigned": return !prepaid(p) ? "approved" : p.visit_payment_status === "paid" ? "paid" : "payment";
+    case "on_the_way": return "travel";
+    // Arriving is confirmed by code in one go, so what's happening now is the inspection.
+    case "arrived": case "awaiting_approval": return "inspection";
+    case "in_progress": return "working";
+    case "work_completed": return "verify";
+    default: return "done";
+  }
+}
+
+export type Tone = "neutral" | "green" | "blue" | "amber" | "red" | "violet";
+/** The badge for a booking. Amber always means someone has to act. */
+export function bookingBadge(p: Progress, pro?: boolean): { label: string; tone: Tone } {
+  if (p.status === "cancelled" && p.rejected_at) return { label: "Not accepted", tone: "red" };
+  if (p.status === "open" && p.review_started_at) return { label: "Admin reviewing", tone: "blue" };
+  if (p.status === "assigned" && p.flow !== 1) {
+    if (p.visit_payment_status === "due") return pro ? { label: "Waiting for payment", tone: "neutral" } : { label: "Pay visit charge", tone: "amber" };
+    if (p.visit_payment_status === "checking") return pro ? { label: "Waiting for payment", tone: "neutral" } : { label: "Checking payment", tone: "blue" };
+    if (p.visit_payment_status === "paid") return pro ? { label: "Ready to go", tone: "amber" } : { label: "Payment confirmed", tone: "green" };
+    if (pro) return { label: "Ready to go", tone: "amber" };
+  }
+  return { label: (pro ? PRO_STATUS_LABEL : STATUS_LABEL)[p.status], tone: STATUS_TONE[p.status] };
+}
+
+export const PRIORITY_LABEL: Record<BookingPriority, string> = { normal: "Standard", urgent: "Urgent", emergency: "Urgent" };
 
 const TZ = "Asia/Kolkata";
 
@@ -123,6 +175,7 @@ export function priceLine(p: PriceSnapshot) {
 }
 
 export const MAX_PHOTOS = 5;
+export const MIN_DESCRIPTION = 10;
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
 

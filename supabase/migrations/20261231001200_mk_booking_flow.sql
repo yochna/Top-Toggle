@@ -1383,11 +1383,52 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
--- 12. Who can call what
+-- 12. What the screens read
+-- ---------------------------------------------------------------------------
+-- One page of the caller's own bookings, with the bill and their rating.
+CREATE FUNCTION public.my_bookings(p_filter text DEFAULT 'all', p_limit integer DEFAULT 10, p_offset integer DEFAULT 0) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  WITH mine AS (SELECT * FROM public.bookings b WHERE b.customer_id = auth.uid() AND CASE p_filter WHEN 'active' THEN b.status NOT IN ('closed', 'cancelled')
+      WHEN 'completed' THEN b.status = 'closed' WHEN 'cancelled' THEN b.status = 'cancelled' ELSE true END),
+  page AS (SELECT * FROM mine ORDER BY created_at DESC, id LIMIT greatest(1, least(p_limit, 50)) OFFSET greatest(p_offset, 0))
+  SELECT jsonb_build_object('total', (SELECT count(*) FROM mine), 'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'id', b.id, 'reference', b.reference, 'status', b.status, 'priority', b.priority, 'flow', b.flow, 'category', jsonb_build_object('name', c.name, 'icon', c.icon), 'subcategory', sc.name,
+      'preferred_start', b.preferred_start, 'preferred_end', b.preferred_end, 'created_at', b.created_at, 'closed_at', b.closed_at,
+      'address', concat_ws(', ', b.address->>'line1', b.address->>'area'), 'area', concat_ws(', ', b.address->>'area', b.address->>'city'), 'pro', p.full_name,
+      'visit_payment_status', b.visit_payment_status, 'review_started_at', b.review_started_at, 'rejected_at', b.rejected_at, 'visit_fee', b.visit_fee,
+      'payable', m.amount_payable, 'paid', m.amount_paid, 'refunded', m.amount_refunded, 'rating', r.rating, 'comment', r.comment) ORDER BY b.created_at DESC, b.id), '[]'::jsonb)
+    FROM page b JOIN public.service_categories c ON c.id = b.category_id LEFT JOIN public.service_subcategories sc ON sc.id = b.subcategory_id
+    LEFT JOIN public.pros p ON p.id = b.pro_id LEFT JOIN public.payments m ON m.booking_id = b.id LEFT JOIN public.reviews r ON r.booking_id = b.id));
+$$;
+
+DROP FUNCTION public.pro_jobs(uuid, boolean, integer);
+CREATE FUNCTION public.pro_jobs(p_booking_id uuid DEFAULT NULL, p_active boolean DEFAULT NULL, p_limit integer DEFAULT 100)
+RETURNS TABLE(id uuid, reference text, status public.booking_status, priority public.booking_priority, source public.booking_source, description text, category_id uuid, category text, category_icon text, issue text, area text, city text, pincode text, preferred_start timestamptz, preferred_end timestamptz, pro_id uuid, claimed_at timestamptz, assigned_by_staff boolean, pricing_type public.pricing_type, base_amount numeric, revisit_of uuid, cancel_reason text, created_at timestamptz, completed_at timestamptz, flow smallint, visit_payment_status text, visit_paid_at timestamptz, approved_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT b.id, b.reference, b.status, b.priority, b.source, b.description, c.id, c.name, c.icon, sc.name,
+    b.address->>'area', b.address->>'city', b.pincode, b.preferred_start, b.preferred_end,
+    b.pro_id, b.claimed_at, b.assigned_by IS NOT NULL, b.pricing_type, b.base_amount,
+    b.revisit_of, b.cancel_reason, b.created_at, b.completed_at, b.flow, b.visit_payment_status::text, b.visit_paid_at, b.approved_at
+  FROM public.bookings b
+  JOIN public.pros p ON p.id = b.pro_id AND p.user_id = auth.uid()
+  JOIN public.service_categories c ON c.id = b.category_id
+  LEFT JOIN public.service_subcategories sc ON sc.id = b.subcategory_id
+  WHERE (p_booking_id IS NULL OR b.id = p_booking_id)
+    AND (p_active IS NULL OR p_active = (b.status NOT IN ('closed', 'cancelled')))
+  ORDER BY CASE WHEN p_active IS NOT FALSE THEN b.preferred_start END ASC, b.preferred_start DESC
+  LIMIT greatest(1, least(coalesce(p_limit, 100), 200));
+$$;
+
+-- The customer sees which society approved the Pro at their door.
+SELECT public.tt_patch('public.booking_pro_card', '''experience_years'', p.experience_years,',
+  '''experience_years'', p.experience_years, ''societies'', (SELECT string_agg(s.name, '', '' ORDER BY (s.id = b.society_id) DESC, s.name) FROM public.society_pros m JOIN public.society s ON s.id = m.society_id WHERE m.pro_id = p.id AND m.status = ''approved''),');
+
+-- ---------------------------------------------------------------------------
+-- 13. Who can call what
 -- ---------------------------------------------------------------------------
 SELECT public.tt_seal();
 SELECT public.tt_expose('can_upload_draft', 'booking_slots', 'slot_capacity', 'save_address', 'create_booking', 'start_booking_review', 'assign_booking', 'reject_booking', 'suggest_pros',
   'booking_visit_payment', 'submit_visit_payment', 'review_visit_payment', 'waive_visit_charge', 'keep_visit_charge', 'request_cancellation', 'decide_cancellation',
-  'office_confirm_arrival', 'my_completion_code', 'resend_completion_code', 'confirm_completion', 'handle_review', 'pro_payables', 'record_pro_payout', 'my_payouts');
+  'office_confirm_arrival', 'my_completion_code', 'resend_completion_code', 'confirm_completion', 'handle_review', 'pro_payables', 'record_pro_payout', 'my_payouts', 'my_bookings', 'pro_jobs');
 REVOKE ALL ON FUNCTION public.visit_charge(boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.visit_charge(boolean) TO anon, authenticated, service_role;
