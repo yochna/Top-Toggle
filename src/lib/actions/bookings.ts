@@ -131,7 +131,7 @@ const TRANSITION_DONE: Record<string, string> = {
   on_the_way: "Marked on the way.",
   arrived: "Marked arrived.",
   in_progress: "Work started.",
-  work_completed: "Marked complete. The customer will confirm.",
+  work_completed: "Marked done. Now ask the customer for their completion code.",
   closed: "Job closed. Thanks for confirming.",
   cancelled: "Job cancelled.",
 };

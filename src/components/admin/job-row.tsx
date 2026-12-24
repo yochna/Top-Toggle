@@ -17,8 +17,8 @@ export function JobRow({ j, late }: { j: AdminJobRow; late?: boolean }) {
           {j.pro && <span className="block text-sm">{j.pro}</span>}
         </span>
         {j.status === "open"
-          ? <span className="shrink-0 text-right"><span className={cn("block text-sm font-semibold tabular-nums", late && "text-red-700")}>{waited(j.unclaimed_minutes ?? 0)}</span><span className="block text-xs text-muted-foreground">waiting</span></span>
-          : <StatusBadge status={j.status} />}
+          ? <span className="shrink-0 text-right"><span className={cn("block text-sm font-semibold tabular-nums", late && "text-red-700")}>{waited(j.unclaimed_minutes ?? 0)}</span><span className="block text-xs text-muted-foreground">{j.progress.review_started_at ? "reviewing" : "waiting"}</span></span>
+          : <StatusBadge job={j.progress} />}
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       </Link>
   );

@@ -112,6 +112,9 @@ END $$;
 -- Names and places only. The rest of these tables is read through functions.
 GRANT SELECT (id, name, area, city, pincode, is_active) ON public.society TO authenticated;
 CREATE POLICY p_society_read ON public.society FOR SELECT TO authenticated USING (is_active OR public.is_staff());
+-- Staff filter jobs by society. Who decided, reasons and notes stay behind the functions below.
+GRANT SELECT (pro_id, society_id, status) ON public.society_pros TO authenticated;
+CREATE POLICY p_society_pros_staff ON public.society_pros FOR SELECT TO authenticated USING (public.has_permission('pros.view'));
 GRANT SELECT ON public.verification_items TO authenticated;
 CREATE POLICY p_verification_items_read ON public.verification_items FOR SELECT TO authenticated USING (public.has_permission('pros.view') OR public.has_permission('societies.manage'));
 

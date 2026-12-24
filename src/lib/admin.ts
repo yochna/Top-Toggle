@@ -2,7 +2,8 @@ import { getPayout } from "@/lib/pro";
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { one } from "@/lib/booking-detail";
-import type { BookingPriority, BookingStatus } from "@/lib/bookings";
+import { LOW_RATING, type BookingPriority, type BookingStatus, type Progress } from "@/lib/bookings";
+import type { InsightData } from "@/lib/insights";
 import type { ProStatus } from "@/lib/pro";
 
 /** Throws on query errors so an RLS/permission failure is never shown as "empty". */
@@ -14,25 +15,34 @@ function must<R extends { data: unknown; error: { message: string } | null }>(r:
 export async function dashboardCounts() {
   const s = await createClient();
   const head = { count: "exact" as const, head: true };
-  const [settings, pending, open, live, emergency, complaints] = await Promise.all([
+  // Rows a role may not see count as zero: RLS leaves them out.
+  const [settings, open, urgent, complaints, payments, cancels, refunds, low, feedback, missed] = await Promise.all([
     s.from("app_settings").select("unclaimed_alert_minutes").single(),
-    s.from("pros").select("id", head).eq("status", "pending"),
     s.from("bookings").select("created_at").eq("status", "open").limit(1000),
-    s.from("bookings").select("id", head).in("status", ["assigned", "on_the_way", "arrived", "in_progress", "awaiting_approval", "work_completed"]),
     s.from("bookings").select("id", head).eq("priority", "emergency").not("status", "in", "(closed,cancelled)"),
     s.from("complaints").select("id", head).in("status", ["open", "in_review", "escalated"]),
+    s.from("visit_payments").select("id", head).eq("status", "submitted"),
+    s.from("cancellation_requests").select("id", head).eq("status", "pending"),
+    s.from("bookings").select("id", head).eq("visit_payment_status", "refund_due"),
+    s.from("reviews").select("id", head).lte("rating", LOW_RATING).is("handled_at", null),
+    s.from("site_feedback").select("id", head).neq("status", "resolved"),
+    s.from("bookings").select("id", head).eq("status", "assigned").lt("preferred_end", new Date().toISOString()),
   ]);
-  for (const r of [settings, pending, open, live, emergency, complaints]) if (r.error) throw new Error(r.error.message);
-  const unclaimedMinutes = settings.data!.unclaimed_alert_minutes as number;
-  const cutoff = Date.now() - unclaimedMinutes * 60_000;
+  for (const r of [settings, open, urgent, complaints, payments, cancels, refunds, low, feedback, missed]) if (r.error) throw new Error(r.error.message);
+  const alertMinutes = settings.data!.unclaimed_alert_minutes as number;
+  const cutoff = Date.now() - alertMinutes * 60_000;
   return {
-    pendingPros: pending.count ?? 0,
-    openJobs: open.data!.length,
-    unclaimed: open.data!.filter((b) => new Date(b.created_at).getTime() < cutoff).length,
-    liveJobs: live.count ?? 0,
-    emergencies: emergency.count ?? 0,
-    openComplaints: complaints.count ?? 0,
-    unclaimedMinutes,
+    waiting: open.data!.length,
+    late: open.data!.filter((b) => new Date(b.created_at).getTime() < cutoff).length,
+    urgent: urgent.count ?? 0,
+    complaints: complaints.count ?? 0,
+    payments: payments.count ?? 0,
+    cancels: cancels.count ?? 0,
+    refunds: refunds.count ?? 0,
+    lowRatings: low.count ?? 0,
+    feedback: feedback.count ?? 0,
+    missed: missed.count ?? 0,
+    alertMinutes,
   };
 }
 
@@ -40,6 +50,7 @@ export type AdminJobRow = {
   id: string;
   reference: string;
   status: BookingStatus;
+  progress: Progress;
   priority: BookingPriority;
   category: string;
   issue: string | null;
@@ -53,26 +64,66 @@ export type AdminJobRow = {
   unclaimed_minutes: number | null;
 };
 
-export async function listJobs(f: { status?: string; q?: string; limit?: number } = {}): Promise<AdminJobRow[]> {
-  let q = (await createClient())
+export const JOB_GROUPS = {
+  pending: ["open"],
+  approved: ["assigned"],
+  active: ["on_the_way", "arrived", "in_progress", "awaiting_approval", "work_completed"],
+  completed: ["closed"],
+  cancelled: ["cancelled"],
+} satisfies Record<string, BookingStatus[]>;
+export type JobGroup = keyof typeof JOB_GROUPS;
+export type JobFilter = {
+  /** Local days, inclusive. A job belongs to a day it was requested, visited or finished on. */
+  from?: string; to?: string;
+  group?: JobGroup; category?: string; society?: string; pro?: string; payment?: string; q?: string; page?: number; size?: number;
+  urgentOpen?: boolean; wantsCancel?: boolean;
+};
+
+/** Start of a local day. India has one time zone and no clock changes. */
+const dayStart = (d: string, plus = 0) => new Date(new Date(`${d}T00:00:00+05:30`).getTime() + plus * 86_400_000).toISOString();
+
+export async function listJobs(f: JobFilter = {}): Promise<{ rows: AdminJobRow[]; total: number }> {
+  const s = await createClient();
+  const size = f.size ?? 50;
+  const at = ((f.page ?? 1) - 1) * size;
+  let q = s
     .from("bookings")
-    .select("id, reference, status, priority, pincode, address, preferred_start, preferred_end, created_at, service_categories(name), service_subcategories(name), customer:profiles!bookings_customer_id_fkey(full_name, email, phone), pros!bookings_pro_id_fkey(full_name)")
+    .select("id, reference, status, flow, visit_payment_status, review_started_at, rejected_at, priority, pincode, address, preferred_start, preferred_end, created_at, service_categories(name), service_subcategories(name), customer:profiles!bookings_customer_id_fkey(full_name, email, phone), pros!bookings_pro_id_fkey(full_name)", { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(f.limit ?? 300);
-  if (f.status === "active") q = q.not("status", "in", "(closed,cancelled)");
-  else if (f.status === "unclaimed") q = q.eq("status", "open");
-  else if (f.status && f.status !== "all") q = q.eq("status", f.status);
-  if (f.q) q = q.or(`reference.ilike.%${f.q.replace(/[%,()]/g, "")}%,pincode.eq.${f.q.replace(/\D/g, "").slice(0, 6) || "0"}`);
-  const rows = must(await q) ?? [];
+    .range(at, at + size - 1);
+  if (f.from && f.to) {
+    const a = dayStart(f.from), b = dayStart(f.to, 1);
+    q = q.or(["created_at", "preferred_start", "closed_at", "cancelled_at"].map((c) => `and(${c}.gte.${a},${c}.lt.${b})`).join(","));
+  }
+  if (f.group) q = q.in("status", JOB_GROUPS[f.group]);
+  if (f.urgentOpen) q = q.eq("priority", "emergency").not("status", "in", "(closed,cancelled)");
+  if (f.wantsCancel) {
+    const asked = must(await s.from("cancellation_requests").select("booking_id").eq("status", "pending").limit(300)) ?? [];
+    if (!asked.length) return { rows: [], total: 0 };
+    q = q.in("id", asked.map((r) => r.booking_id));
+  }
+  if (f.category) q = q.eq("category_id", f.category);
+  if (f.pro) q = q.eq("pro_id", f.pro);
+  if (f.payment) q = q.eq("visit_payment_status", f.payment);
+  if (f.society) {
+    // The customer's society, or one that approved the Pro who took the job.
+    const pros = (must(await s.from("society_pros").select("pro_id").eq("society_id", f.society).limit(500)) ?? []).map((p) => p.pro_id);
+    q = q.or(`society_id.eq.${f.society}${pros.length ? `,pro_id.in.(${pros.join(",")})` : ""}`);
+  }
+  const text = f.q?.replace(/[^\p{L}\p{N} -]/gu, "").trim();
+  if (text) q = q.or(`reference.ilike.%${text}%,pincode.eq.${text.replace(/\D/g, "").slice(0, 6) || "0"}`);
+  const { data, error, count } = await q;
+  if (error && error.code !== "PGRST103") throw new Error(error.message); // PGRST103: a page past the end
   const now = Date.now();
-  return rows.map((b) => {
+  const rows = (data ?? []).map((b) => {
     const c = one(b.customer as unknown as { full_name: string | null; email: string | null; phone: string | null } | { full_name: string | null; email: string | null; phone: string | null }[] | null);
     const addr = (b.address ?? {}) as { area?: string };
     return {
       id: b.id,
       reference: b.reference,
-      status: b.status,
-      priority: b.priority,
+      status: b.status as BookingStatus,
+      progress: { status: b.status, flow: b.flow, visit_payment_status: b.visit_payment_status, review_started_at: b.review_started_at, rejected_at: b.rejected_at } as Progress,
+      priority: b.priority as BookingPriority,
       category: one(b.service_categories as unknown as { name: string } | { name: string }[] | null)?.name ?? "",
       issue: one(b.service_subcategories as unknown as { name: string } | { name: string }[] | null)?.name ?? null,
       area: addr.area ?? "",
@@ -85,6 +136,58 @@ export async function listJobs(f: { status?: string; q?: string; limit?: number 
       unclaimed_minutes: b.status === "open" ? Math.round((now - new Date(b.created_at).getTime()) / 60_000) : null,
     };
   });
+  return { rows, total: count ?? 0 };
+}
+
+/** Choices for the job filters. */
+export async function jobFilterOptions() {
+  const s = await createClient();
+  const [c, o, p] = await Promise.all([
+    s.from("service_categories").select("id, name").order("name"),
+    s.from("society").select("id, name").order("name"),
+    s.from("pros").select("id, name:full_name").in("status", ["approved", "suspended", "deactivated"]).order("full_name").limit(500),
+  ]);
+  type Option = { id: string; name: string };
+  return { categories: (must(c) ?? []) as Option[], societies: (must(o) ?? []) as Option[], pros: (must(p) ?? []) as Option[] };
+}
+
+export type VisitPaymentRow = {
+  id: string; booking_id: string; amount: number; reference: string; status: "submitted" | "verified" | "rejected"; submitted_at: string; decided_at: string | null; note: string | null; proof_url: string | null;
+  booking: { reference: string; preferred_start: string; priority: BookingPriority } | null;
+};
+/** Visit charges customers say they paid. With a booking, all of its tries; without, the ones still to check. */
+export async function listVisitPayments(bookingId?: string): Promise<VisitPaymentRow[]> {
+  const s = await createClient();
+  const q = s.from("visit_payments").select("id, booking_id, amount_paise, reference, status, submitted_at, decided_at, note, proof_path, bookings(reference, preferred_start, priority)");
+  const rows = must(await (bookingId ? q.eq("booking_id", bookingId).order("submitted_at", { ascending: false }) : q.eq("status", "submitted").order("submitted_at").limit(200))) ?? [];
+  const paths = rows.map((r) => r.proof_path).filter(Boolean) as string[];
+  const { data: signed } = paths.length ? await s.storage.from("payment-proofs").createSignedUrls(paths, 600) : { data: [] };
+  return rows.map((r) => ({
+    id: r.id, booking_id: r.booking_id, amount: r.amount_paise / 100, reference: r.reference, status: r.status, submitted_at: r.submitted_at, decided_at: r.decided_at, note: r.note,
+    proof_url: (signed ?? []).find((x) => x.path === r.proof_path)?.signedUrl ?? null,
+    booking: one(r.bookings as unknown as VisitPaymentRow["booking"]),
+  }));
+}
+
+export type CancellationRow = { id: string; booking_id: string; reason: string; status: "pending" | "approved" | "rejected"; decision_note: string | null; requested_at: string; decided_at: string | null; refund_visit: boolean | null };
+export async function listCancellations(bookingId: string): Promise<CancellationRow[]> {
+  return (must(await (await createClient()).from("cancellation_requests").select("id, booking_id, reason, status, decision_note, requested_at, decided_at, refund_visit").eq("booking_id", bookingId).order("requested_at", { ascending: false })) ?? []) as CancellationRow[];
+}
+/** Wrong and right code entries. The codes themselves are never stored. */
+export async function listCodeAttempts(bookingId: string): Promise<{ id: string; kind: "arrival" | "completion"; ok: boolean; created_at: string }[]> {
+  return must(await (await createClient()).from("booking_code_attempts").select("id, kind, ok, created_at").eq("booking_id", bookingId).order("created_at", { ascending: false }).limit(20)) ?? [];
+}
+
+export type Payable = { id: string; name: string; phone: string; upi_id: string | null; earned: number; paid: number; owed: number; last_paid_at: string | null };
+export async function listPayables(): Promise<Payable[]> {
+  return (must(await (await createClient()).rpc("pro_payables")) ?? []) as Payable[];
+}
+export type Capacity = { slot: string; booked: number; waiting: number; urgent: number; pros_free: number; pros_total: number; max_bookings: number };
+export async function slotCapacity(date: string): Promise<Capacity[]> {
+  return (must(await (await createClient()).rpc("slot_capacity", { p_date: date })) ?? []) as Capacity[];
+}
+export async function getInsights(from: string, to: string): Promise<InsightData> {
+  return must(await (await createClient()).rpc("admin_insights", { p_from: from, p_to: to })) as InsightData;
 }
 
 export type AdminProRow = {
@@ -119,7 +222,7 @@ export async function listPros(status?: string): Promise<AdminProRow[]> {
   }));
 }
 
-type AdminProJob = { id: string; reference: string; status: BookingStatus; priority: BookingPriority; preferred_start: string; preferred_end: string; category: { name: string; icon: string }; subcategory: string | null; area?: string };
+type AdminProJob = { id: string; reference: string; status: BookingStatus; priority: BookingPriority; preferred_start: string; preferred_end: string; category: { name: string; icon: string }; subcategory: string | null; area?: string; progress: Progress };
 export type ProAdmin = {
   id: string; full_name: string; phone: string; email: string | null; bio: string | null; experience_years: number;
   base_area: string | null; base_pincode: string; base_lat: number | null; base_lng: number | null; radius_km: number;
@@ -148,7 +251,7 @@ export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
   const jobs = must(
     await s
       .from("bookings")
-      .select("id, reference, status, priority, preferred_start, preferred_end, address, service_categories(name, icon), service_subcategories(name)")
+      .select("id, reference, status, flow, visit_payment_status, review_started_at, rejected_at, priority, preferred_start, preferred_end, address, service_categories(name, icon), service_subcategories(name)")
       .eq("pro_id", id)
       .order("created_at", { ascending: false })
       .limit(20),
@@ -175,6 +278,7 @@ export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
       id: b.id,
       reference: b.reference,
       status: b.status as BookingStatus,
+      progress: { status: b.status, flow: b.flow, visit_payment_status: b.visit_payment_status, review_started_at: b.review_started_at, rejected_at: b.rejected_at } as Progress,
       priority: b.priority as BookingPriority,
       preferred_start: b.preferred_start,
       preferred_end: b.preferred_end,
@@ -188,6 +292,8 @@ export async function getProForAdmin(id: string): Promise<ProAdmin | null> {
 export type SuggestedPro = {
   pro_id: string; full_name: string; phone: string; has_skill: boolean; in_area: boolean; distance_km: number | null;
   on_duty: boolean; on_leave: boolean; busy: boolean; active_jobs: number; rating_avg: number | null; excluded: boolean;
+  /** Approved by a society, which every job needs. */
+  cleared: boolean; societies: string | null;
 };
 
 export async function suggestPros(bookingId: string): Promise<SuggestedPro[]> {

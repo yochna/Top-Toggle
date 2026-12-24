@@ -23,10 +23,8 @@ export default async function AdminSettings() {
       <SettingsForm initial={{
         businessName: st.business_name, supportPhone: st.support_phone ?? "", supportEmail: st.support_email ?? "", businessUpiId: st.business_upi_id === undefined ? undefined : st.business_upi_id ?? "",
         workingDays: st.working_days, workStart: st.work_start, workEnd: st.work_end, slotMinutes: st.slot_minutes,
-        maxBookingsPerSlot: st.max_bookings_per_slot, bookingHorizonDays: st.booking_horizon_days, cancelCutoffHours: st.cancel_cutoff_hours,
-        rescheduleCutoffHours: st.reschedule_cutoff_hours, emergencyEnabled: st.emergency_enabled, unclaimedAlertMinutes: st.unclaimed_alert_minutes,
-        revisitOfferMinutes: st.revisit_offer_minutes, defaultRadiusKm: Number(st.default_radius_km), maxRadiusKm: Number(st.max_radius_km),
-        maxActiveJobsPerPro: st.max_active_jobs_per_pro,
+        maxBookingsPerSlot: st.max_bookings_per_slot, bookingHorizonDays: st.booking_horizon_days, emergencyEnabled: st.emergency_enabled, unclaimedAlertMinutes: st.unclaimed_alert_minutes,
+        travelBufferMinutes: st.travel_buffer_minutes, slotLeadMinutes: st.slot_lead_minutes, defaultRadiusKm: Number(st.default_radius_km), maxRadiusKm: Number(st.max_radius_km),
       }} />
 
       <section className="space-y-3 rounded-xl border bg-card p-5">

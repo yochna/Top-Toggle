@@ -10,6 +10,9 @@ export const PRESETS = [
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+/** "2026-12-24", -1 -> "2026-12-23" */
+export const shiftDay = (day: string, by: number) => format(addDays(parseISO(day), by), "yyyy-MM-dd");
+
 /** Resolves ?range= / ?from=&to= into an inclusive local date range (max 366 days). */
 export function resolveRange(sp: { range?: string; from?: string; to?: string }, tz = "Asia/Kolkata") {
   const today = todayIn(tz);

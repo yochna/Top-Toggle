@@ -48,7 +48,7 @@ export default async function DuesPage() {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <PageHeader title="Dues from Pros" description="Your share of visit charges that Pros collected in cash or by UPI. A Pro with an unpaid due can't take new jobs." />
+      <PageHeader title="Dues from Pros" description="From older jobs, where the Pro collected the visit charge. New bookings are paid to you, so these only go down." />
       {!settings.data?.business_upi_id && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Dues are off until your business UPI ID is saved. {ctx.can("settings.manage") ? <Link href="/admin/settings" className="font-medium underline underline-offset-4">Add it in Settings</Link> : "Ask an administrator to add it in Settings."}

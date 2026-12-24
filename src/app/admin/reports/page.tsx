@@ -13,7 +13,7 @@ type Summary = {
   range: { from: string; to: string };
   totals: {
     created: number; completed: number; cancelled: number; emergency: number; open_now: number; unclaimed_now: number;
-    claimed_by_pros: number; assigned_by_staff: number; median_minutes_to_claim: number | null; avg_hours_to_complete: number | null;
+    claimed_by_pros: number; assigned_by_staff: number; median_minutes_to_claim: number | null; median_minutes_to_approve: number | null; avg_hours_to_complete: number | null;
     avg_rating: number | null; ratings: number; complaints_opened: number; complaints_resolved: number; pros_approved: number; pros_pending: number;
   };
   per_day: { day: string; created: number; completed: number; collected: number | null }[];
@@ -74,13 +74,13 @@ export default async function ReportsPage(props: { searchParams: Promise<{ range
       </form>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile label="Jobs posted" value={t.created} hint={`${t.emergency} emergency · ${t.open_now} open now`} />
-        <Tile label="Taken by Pros from the pool" value={t.claimed_by_pros} hint={`${t.assigned_by_staff} assigned by staff · ${t.unclaimed_now} waiting now`} />
-        <Tile label="Median time to claim" value={t.median_minutes_to_claim === null ? "—" : `${num(t.median_minutes_to_claim)} min`} />
+        <Tile label="Jobs posted" value={t.created} hint={`${t.emergency} urgent, ${t.open_now} open now`} />
+        <Tile label="Approved" value={t.assigned_by_staff + t.claimed_by_pros} hint={`${t.unclaimed_now} waiting too long now`} />
+        <Tile label="Usual wait for approval" value={t.median_minutes_to_approve === null ? "—" : `${num(t.median_minutes_to_approve)} min`} />
         <Tile label="Completed" value={t.completed} hint={`${t.cancelled} cancelled · avg ${num(t.avg_hours_to_complete)} h from posting`} />
         <Tile label="Avg. rating" value={t.avg_rating === null ? "—" : `${num(t.avg_rating)} / 5`} hint={`${t.ratings} reviews`} />
         <Tile label="Complaints" value={t.complaints_opened} hint={`${t.complaints_resolved} resolved`} />
-        <Tile label="Live Pros" value={t.pros_approved} hint={`${t.pros_pending} legacy applications`} />
+        <Tile label="Live Pros" value={t.pros_approved} hint={`${t.pros_pending} being checked`} />
         {r.money && <Tile label="Collected" value={inr(r.money.collected)} hint={`${inr(r.money.collected_by_pros)} recorded by Pros · ${inr(r.money.outstanding)} outstanding now`} />}
       </div>
 
@@ -116,7 +116,7 @@ export default async function ReportsPage(props: { searchParams: Promise<{ range
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b text-left text-xs text-muted-foreground">
-              <tr><th className="py-2 pr-4 font-medium">Pro</th><th className="py-2 pr-4 text-right font-medium">Claimed</th><th className="py-2 pr-4 text-right font-medium">Released</th><th className="py-2 pr-4 text-right font-medium">Completed</th><th className="py-2 pr-4 text-right font-medium">Avg. hours</th><th className="py-2 pr-4 text-right font-medium">Rating</th><th className="py-2 text-right font-medium">Complaints</th></tr>
+              <tr><th className="py-2 pr-4 font-medium">Pro</th><th className="py-2 pr-4 text-right font-medium">Jobs</th><th className="py-2 pr-4 text-right font-medium">Given back</th><th className="py-2 pr-4 text-right font-medium">Completed</th><th className="py-2 pr-4 text-right font-medium">Avg. hours</th><th className="py-2 pr-4 text-right font-medium">Rating</th><th className="py-2 text-right font-medium">Complaints</th></tr>
             </thead>
             <tbody className="divide-y">
               {r.pros.map((x) => (

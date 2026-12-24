@@ -15,8 +15,8 @@ import { cn } from "@/lib/utils";
 
 export type SettingsValues = {
   businessName: string; supportPhone: string; supportEmail: string; /** Undefined until its database column exists. */ businessUpiId?: string; workingDays: number[]; workStart: string; workEnd: string;
-  slotMinutes: number; maxBookingsPerSlot: number; bookingHorizonDays: number; cancelCutoffHours: number; rescheduleCutoffHours: number;
-  emergencyEnabled: boolean; unclaimedAlertMinutes: number; revisitOfferMinutes: number; defaultRadiusKm: number; maxRadiusKm: number; maxActiveJobsPerPro: number;
+  slotMinutes: number; maxBookingsPerSlot: number; bookingHorizonDays: number; travelBufferMinutes: number; slotLeadMinutes: number;
+  emergencyEnabled: boolean; unclaimedAlertMinutes: number; defaultRadiusKm: number; maxRadiusKm: number;
 };
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -61,12 +61,12 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
           <Label htmlFor="s-upi">Business UPI ID</Label>
           <Input id="s-upi" placeholder="name@bank" autoComplete="off" value={v.businessUpiId} onChange={(e) => set("businessUpiId", e.target.value)} aria-invalid={!!errors.businessUpiId} />
           <FieldError message={errors.businessUpiId} />
-          <p className="text-xs text-muted-foreground">Pros pay your share of each visit here. Once it&apos;s saved, a Pro must pay for their last visit before taking a new job.</p>
+          <p className="text-xs text-muted-foreground">Customers pay the visit charge to this UPI ID. Without it they can&apos;t pay, so the Pro can&apos;t set off.</p>
         </div>}
       </section>
 
       <section className="space-y-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Booking windows</h2>
+        <h2 className="font-semibold">Booking times</h2>
         <div>
           <Label>Working days</Label>
           <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Working days">
@@ -85,21 +85,19 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
           <div className="space-y-1.5"><Label htmlFor="s-slot">Window length</Label><NativeSelect id="s-slot" value={v.slotMinutes} onChange={(e) => set("slotMinutes", Number(e.target.value))}>{SLOT_OPTIONS.map((m) => <option key={m} value={m}>{m} min</option>)}</NativeSelect></div>
           {num("maxBookingsPerSlot", "Jobs per window", "Across all Pros")}
           {num("bookingHorizonDays", "Book up to (days ahead)")}
-          {num("cancelCutoffHours", "Cancel online until (hours before)")}
-          {num("rescheduleCutoffHours", "Reschedule until (hours before)")}
+          {num("travelBufferMinutes", "Travel gap (min)", "Kept free between two visits by one Pro")}
+          {num("slotLeadMinutes", "Notice needed (min)", "A slot closes this long before it starts")}
         </div>
         <div className="flex items-center justify-between gap-3 border-t pt-4">
-          <div><Label htmlFor="s-emg">Emergency requests</Label><p className="text-xs text-muted-foreground">For services that allow it. Sent to Pros at once and flagged to staff.</p></div>
+          <div><Label htmlFor="s-emg">Urgent requests</Label><p className="text-xs text-muted-foreground">For services that allow it. Your team is alerted at once. The urgent visit charge applies.</p></div>
           <Switch id="s-emg" checked={v.emergencyEnabled} onCheckedChange={(b) => set("emergencyEnabled", b)} />
         </div>
       </section>
 
       <section className="space-y-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Pros and matching</h2>
+        <h2 className="font-semibold">Approval and Pros</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          {num("unclaimedAlertMinutes", "Alert staff if unclaimed after (min)")}
-          {num("revisitOfferMinutes", "Revisit offered to original Pro for (min)")}
-          {num("maxActiveJobsPerPro", "Max active jobs per Pro")}
+          {num("unclaimedAlertMinutes", "Alert staff if not approved after (min)")}
           {num("defaultRadiusKm", "Default travel radius (km)")}
           {num("maxRadiusKm", "Maximum travel radius (km)")}
         </div>

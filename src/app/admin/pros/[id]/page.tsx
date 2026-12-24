@@ -12,6 +12,7 @@ import { JobCard } from "@/components/booking/job-card";
 import { ProDecision, ProDocuments, VerifyProCard } from "@/components/admin/pros";
 import { getPlatformDues } from "@/lib/dues";
 import { PRO_STATUS } from "@/lib/pro-status";
+import { getProSocieties, MEMBERSHIP } from "@/lib/societies";
 
 export const metadata = { title: "Pro" };
 
@@ -23,6 +24,7 @@ export default async function AdminPro(props: { params: Promise<{ id: string }> 
   if (!p) notFound();
   await logPrivateView("pro", p.id);
   const due = ctx.can("visit_fees.manage") ? (await getPlatformDues(p.id))?.[0] : undefined;
+  const societies = await getProSocieties(p.id);
   const canManage = ctx.can("pros.approve");
   const status = p.status as keyof typeof PRO_STATUS;
 
@@ -57,6 +59,12 @@ export default async function AdminPro(props: { params: Promise<{ id: string }> 
       )}
 
       {canManage && p.status === "pending" && <VerifyProCard proId={p.id} name={p.full_name} documents={p.documents} />}
+
+      <section className="rounded-2xl border bg-card p-5">
+        <h2 className="font-display text-lg font-bold">Society approval</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">{societies.cleared ? "Can be given jobs." : "Can't be given jobs until a society approves them."}</p>
+        {societies.memberships.length > 0 && <ul className="mt-3 divide-y text-sm">{societies.memberships.map((m) => <li key={m.id} className="flex flex-wrap items-center gap-2 py-2.5"><Link href={`/society/pros/${m.id}`} className="font-medium hover:underline">{m.name}</Link><Badge tone={MEMBERSHIP[m.status][1]}>{MEMBERSHIP[m.status][0]}</Badge>{m.left.length > 0 && m.status === "pending" && <span className="text-muted-foreground">Still to check: {m.left.join(", ")}</span>}{m.reason && <span className="text-muted-foreground">{m.reason}</span>}</li>)}</ul>}
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border bg-card p-4">

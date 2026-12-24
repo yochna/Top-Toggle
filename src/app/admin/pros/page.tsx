@@ -15,7 +15,7 @@ export default async function AdminPros(props: { searchParams: Promise<{ status?
   const rows = await listPros(status);
   return (
     <div className="space-y-5">
-      <PageHeader title="Pros" description="Check each new Pro's photo ID and details before they can take jobs. Suspend or deactivate an account at any time." />
+      <PageHeader title="Pros" description="Societies check and approve Pros. You can check a photo ID here too, or suspend an account at any time." />
       <nav className="flex flex-wrap gap-1.5" aria-label="Filter">
         {FILTERS.map(([k, label]) => (
           <Link key={k} href={`/admin/pros?status=${k}`} aria-current={status === k ? "page" : undefined}

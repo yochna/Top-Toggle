@@ -6,12 +6,14 @@ import { fmtDateTime, inr } from "@/lib/bookings";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
+import { CheckPayment } from "@/components/admin/booking-review";
+import { listVisitPayments } from "@/lib/admin";
 import { VisitFeeDecision } from "@/components/admin/visit-fees";
 
 export const metadata = { title: "Visit charges" };
 
 const VIEWS = [
-  { key: "attention", label: "Needs a decision" },
+  { key: "attention", label: "Disputed" },
   { key: "claimed", label: "Waiting for customer" },
   { key: "confirmed", label: "Confirmed" },
   { key: "closed", label: "Removed / refunded" },
@@ -38,14 +40,28 @@ export default async function VisitCharges(props: { searchParams: Promise<{ view
   if (view === "attention") q = q.or("status.eq.disputed,and(status.eq.claimed,review_alerted_at.not.is.null)");
   else if (view === "closed") q = q.in("status", ["waived", "refunded"]);
   else if (view !== "all") q = q.eq("status", view);
-  const [{ data, error }, totals] = await Promise.all([q, s.rpc("visit_fee_totals")]);
+  const [{ data, error }, totals, toCheck] = await Promise.all([q, s.rpc("visit_fee_totals"), listVisitPayments()]);
   if (error ?? totals.error) throw new Error((error ?? totals.error)?.message);
   const rows = (data ?? []) as unknown as Row[];
   const t = totals.data as { platform: number; pros: number };
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Visit charges" description="A charge counts once arrival is proven: the customer's code, their confirmation, or a location match after 24 hours. Settle the rest here." />
+      <PageHeader title="Visit charges" description="Customers pay by UPI after you approve their request. Find each payment in your bank or UPI app before you confirm it." />
+      <section className="space-y-3">
+        <h2 className="font-display text-lg font-bold">Payments to check</h2>
+        {toCheck.length === 0 ? <p className="rounded-2xl border border-dashed bg-card px-5 py-8 text-center text-sm text-muted-foreground">Nothing to check.</p> : (
+          <ul className="divide-y rounded-2xl border bg-card">
+            {toCheck.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-4 px-5 py-4 text-sm">
+                <div className="min-w-[14rem] flex-1"><p><span className="text-base font-semibold tabular-nums">{inr(p.amount)}</span> <span className="text-muted-foreground">UPI</span> <span className="select-all font-medium tabular-nums">{p.reference}</span></p><p className="mt-0.5 text-muted-foreground"><Link href={`/admin/jobs/${p.booking_id}`} className="font-medium text-foreground hover:underline">{p.booking?.reference}</Link>{p.booking?.priority === "emergency" ? ", urgent" : ""}, sent {fmtDateTime(p.submitted_at)}{p.proof_url && <>. <a href={p.proof_url} target="_blank" rel="noreferrer" className="font-medium text-brand-deep underline underline-offset-4">Screenshot</a></>}</p></div>
+                <CheckPayment payment={p} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <div><h2 className="font-display text-lg font-bold">Visits made</h2><p className="text-sm text-muted-foreground">Each charge counts once the Pro&apos;s arrival is confirmed.</p></div>
       <div className="grid max-w-md grid-cols-2 gap-3">
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Platform share</div><div className="mt-1 text-2xl font-semibold tabular-nums">{inr(t.platform)}</div></div>
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Pros&apos; share</div><div className="mt-1 text-2xl font-semibold tabular-nums">{inr(t.pros)}</div></div>
@@ -64,7 +80,7 @@ export default async function VisitCharges(props: { searchParams: Promise<{ view
               <li key={r.id} className="flex flex-wrap items-start gap-4 rounded-xl border bg-card p-4">
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="flex flex-wrap items-center gap-2"><Link href={`/admin/jobs/${r.booking_id}`} className="font-medium hover:underline">{b?.reference}</Link><Badge tone={STATUS[r.status][1]}>{STATUS[r.status][0]}</Badge><span className="text-muted-foreground">{one(r.pros)?.full_name}</span></p>
-                  <p className="mt-1 text-muted-foreground">Arrived {fmtDateTime(r.arrived_at)} · {LOCATION[r.location_check]}{r.distance_m !== null ? ` (${r.distance_m < 1000 ? `${r.distance_m} m` : `${(r.distance_m / 1000).toFixed(1)} km`})` : ""}{r.confirm_method ? ` · confirmed by ${METHOD[r.confirm_method] ?? r.confirm_method}` : ""}</p>
+                  <p className="mt-1 text-muted-foreground">Arrived {fmtDateTime(r.arrived_at)}. {LOCATION[r.location_check]}{r.distance_m !== null ? ` (${r.distance_m < 1000 ? `${r.distance_m} m` : `${(r.distance_m / 1000).toFixed(1)} km`})` : ""}{r.confirm_method ? `. Confirmed by ${METHOD[r.confirm_method] ?? r.confirm_method}` : ""}</p>
                   {r.dispute_reason && <p className="mt-2">Customer: &ldquo;{r.dispute_reason}&rdquo;</p>}
                   {r.resolution_note && <p className="mt-1 text-muted-foreground">Decision: {r.resolution_note}</p>}
                 </div>

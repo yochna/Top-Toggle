@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/input";
 import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -19,7 +18,7 @@ import type { AdminJobRow } from "@/lib/admin";
 
 const created = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-export function JobsTable({ rows, alertMinutes }: { rows: AdminJobRow[]; alertMinutes: number }) {
+export function JobsTable({ rows }: { rows: AdminJobRow[] }) {
   const router = useRouter();
   const columns: ColumnDef<AdminJobRow, unknown>[] = [
     {
@@ -28,7 +27,7 @@ export function JobsTable({ rows, alertMinutes }: { rows: AdminJobRow[]; alertMi
       cell: ({ row: { original: b } }) => (
         <Link href={`/admin/jobs/${b.id}`} className="block hover:underline" onClick={(e) => e.stopPropagation()}>
           <div className="font-medium">{b.issue ?? b.category}</div>
-          <div className="text-xs text-muted-foreground">{b.reference} · {b.category} · {created.format(new Date(b.created_at))}</div>
+          <div className="text-xs text-muted-foreground">{b.reference}, asked {created.format(new Date(b.created_at))}</div>
         </Link>
       ),
     },
@@ -39,9 +38,8 @@ export function JobsTable({ rows, alertMinutes }: { rows: AdminJobRow[]; alertMi
       header: "Status",
       cell: ({ row: { original: b } }) => (
         <div className="flex flex-wrap items-center gap-1">
-          <StatusBadge status={b.status} />
+          <StatusBadge job={b.progress} />
           <PriorityBadge priority={b.priority} />
-          {b.unclaimed_minutes !== null && b.unclaimed_minutes >= alertMinutes && <Badge tone="red">{b.unclaimed_minutes} min</Badge>}
         </div>
       ),
     },
@@ -52,8 +50,8 @@ export function JobsTable({ rows, alertMinutes }: { rows: AdminJobRow[]; alertMi
     <DataTable
       columns={columns}
       data={rows}
-      searchPlaceholder="Search reference, area, customer, Pro…"
-      phoneRow={(b) => <JobRow j={b} late={(b.unclaimed_minutes ?? 0) >= alertMinutes} />}
+      searchPlaceholder="Search this list"
+      phoneRow={(b) => <JobRow j={b} />}
       onRowClick={(b) => router.push(`/admin/jobs/${b.id}`)}
       empty={<span className="inline-flex items-center gap-2"><ClipboardList className="h-4 w-4" />No jobs here.</span>}
       pageSize={50}

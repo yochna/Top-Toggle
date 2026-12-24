@@ -65,7 +65,7 @@ async function openDocument(id: string) {
 /** Which actions fit each status. review_pro() enforces the same table. */
 const ACTIONS = {
   reject: { label: "Reject", desc: "They can fix what you describe and submit again.", note: true, variant: "destructive" as const },
-  suspend: { label: "Suspend", desc: "They're taken off duty. Jobs they've claimed but not started go back to the pool.", note: true, variant: "destructive" as const },
+  suspend: { label: "Suspend", desc: "They're taken off duty. Jobs they haven't started come back to your team.", note: true, variant: "destructive" as const },
   reinstate: { label: "Reinstate", desc: "They can go back on duty.", note: false, variant: "default" as const },
   deactivate: { label: "Deactivate", desc: "Closes the account to new work. Their history is kept. Coming back needs a new check.", note: true, variant: "destructive" as const },
   reactivate: { label: "Reactivate", desc: "Moves them to Pending so they can be checked again.", note: false, variant: "default" as const },
@@ -97,7 +97,7 @@ export function VerifyProCard({ proId, name, documents }: { proId: string; name:
     <section className="space-y-4 rounded-xl border border-primary/40 bg-secondary p-4">
       <div>
         <h2 className="font-semibold">Verify {name}</h2>
-        <p className="mt-1 text-sm text-secondary-foreground">Once verified, they can go on duty and take jobs.</p>
+        <p className="mt-1 text-sm text-secondary-foreground">This accepts their identity. They still need a society to approve them before they can get jobs.</p>
       </div>
       <ol className="space-y-3 text-sm">
         <li className="flex flex-wrap items-center gap-3"><span>1. Look at the photo ID.</span><Button size="sm" variant="outline" onClick={() => openDocument(id.id)}>Open photo ID</Button></li>

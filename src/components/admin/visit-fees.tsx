@@ -27,7 +27,7 @@ export function VisitFeeDecision({ feeId, status, canReopen }: { feeId: string; 
         <DialogContent>
           <DialogHeader><DialogTitle>{action && ACTIONS[action].label}</DialogTitle><DialogDescription>{action && ACTIONS[action].desc}</DialogDescription></DialogHeader>
           <Textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason. The customer and the Pro both see this." aria-label="Reason" />
-          {action === "waive" && canReopen && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={reopen} onChange={(e) => setReopen(e.target.checked)} />Nobody came: take the job off this Pro and offer it to others</label>}
+          {action === "waive" && canReopen && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={reopen} onChange={(e) => setReopen(e.target.checked)} />Nobody came: take the job off this Pro so our team can choose another</label>}
           <DialogFooter><Button loading={pending} disabled={note.trim().length < 3} onClick={() => action && run(() => resolveVisitFee({ feeId, action, note, reopen }), { onSuccess: () => setAction(null) })}>{action && ACTIONS[action].label}</Button></DialogFooter>
         </DialogContent>
       </Dialog>

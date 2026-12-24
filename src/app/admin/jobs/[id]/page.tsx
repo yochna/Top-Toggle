@@ -4,7 +4,7 @@ import { ChevronLeft, MapPin, Phone } from "lucide-react";
 import { logPrivateView } from "@/lib/audit";
 import { requireStaff } from "@/lib/auth/context";
 import { addressLines, getBookingDetail, getHistory, getProCard } from "@/lib/booking-detail";
-import { getCustomerSummary, getInternalNotes, suggestPros } from "@/lib/admin";
+import { getCustomerSummary, getInternalNotes, listCancellations, listCodeAttempts, listVisitPayments, suggestPros } from "@/lib/admin";
 import { uuidSchema } from "@/lib/validation/common";
 import { fmtDateTime, fmtWindow, inr, priceLine, timeAgo } from "@/lib/bookings";
 import { getVisitFee } from "@/lib/visit-fee";
@@ -17,6 +17,9 @@ import { PaymentPanel } from "@/components/billing/payments";
 import { Stars } from "@/components/billing/review";
 import { AssignPanel } from "@/components/admin/assign";
 import { NoteForm, StaffCancel } from "@/components/admin/jobs";
+import { CancellationDecision, MarkReviewing, OfficeArrival, RejectRequest, SettleCharge, VisitPayments } from "@/components/admin/booking-review";
+import { PhotoGrid } from "@/components/booking/photo-grid";
+import { VISIT_PAYMENT_LABEL } from "@/lib/bookings";
 
 export const metadata = { title: "Job" };
 
@@ -35,9 +38,11 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
   if (!uuidSchema.safeParse(params.id).success) notFound();
   const b = await getBookingDetail(params.id);
   if (!b) notFound();
+  const old = b.progress.flow === 1;
+  const visitState = b.progress.visit_payment_status ?? null;
   const active = !["closed", "cancelled"].includes(b.status);
   const canAssign = ctx.can("bookings.assign") && ["open", "assigned"].includes(b.status);
-  const [history, pro, customer, notes, suggestions, estimates, ledger, review, fee, online] = await Promise.all([
+  const [history, pro, customer, notes, suggestions, estimates, ledger, review, fee, online, visitPayments, cancels, codes] = await Promise.all([
     getHistory(b.id),
     b.proId ? getProCard(b.id) : Promise.resolve(null),
     getCustomerSummary(b.customerId),
@@ -48,32 +53,41 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
     b.status === "closed" ? getReview(b.id) : Promise.resolve(null),
     getVisitFee(b.id),
     ctx.can("payments.view") ? getOnlinePayments(b.id) : Promise.resolve(null),
+    ctx.can("visit_fees.manage") ? listVisitPayments(b.id) : Promise.resolve([]),
+    listCancellations(b.id),
+    listCodeAttempts(b.id),
     logPrivateView("job", b.id),
   ]);
   const pending = estimates.find((e) => e.status === "pending");
+  const asking = cancels.find((c) => c.status === "pending");
+  const wrong = codes.filter((c) => !c.ok).length;
   const shown = estimates.filter((e) => e.status !== "superseded");
 
   return (
     <div className="space-y-6">
+      {b.status === "open" && !b.reviewStartedAt && canAssign && <MarkReviewing bookingId={b.id} />}
       <Link href="/admin/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="h-4 w-4" />Jobs</Link>
       <header className="flex flex-wrap items-start gap-4">
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-mint text-brand-deep"><Icon name={b.category.icon} className="h-6 w-6" /></span>
         <div className="min-w-[13rem] flex-1">
           <h1 className="font-display text-2xl font-extrabold leading-tight tracking-[-0.02em]">{b.subcategory ?? b.category.name}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
-            <StatusBadge status={b.status} /><PriorityBadge priority={b.priority} />
+            <StatusBadge job={b.progress} /><PriorityBadge priority={b.priority} />
             <span className="font-medium text-foreground">{b.reference}</span>
-            <span>Posted {timeAgo(b.createdAt)}</span>
-            {b.claimedAt && <span>{b.assignedBy ? "Assigned" : "Taken"} {timeAgo(b.claimedAt)}</span>}
+            <span>Asked {timeAgo(b.createdAt)}</span>
+            {b.claimedAt && <span>Approved {timeAgo(b.claimedAt)}</span>}
           </div>
         </div>
-        {active && ctx.can("bookings.manage") && <StaffCancel bookingId={b.id} />}
+        <div className="flex flex-wrap gap-2">{b.status === "open" && canAssign && <RejectRequest bookingId={b.id} />}{active && ctx.can("bookings.manage") && b.status !== "open" && <StaffCancel bookingId={b.id} />}</div>
       </header>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
         {/* First on a phone, on the right on a desktop: a job without a Pro is why staff are here. */}
         <div className="min-w-0 space-y-6 lg:order-2">
-          <Card title={pro ? "Pro" : canAssign ? "Choose a Pro" : "Pro"} className={b.status === "open" ? "border-primary/30 shadow-raised" : undefined}>
+          {asking && ctx.can("bookings.manage") && (
+            <section className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-5"><h2 className="font-display text-lg font-bold">The customer wants to cancel</h2><CancellationDecision request={asking} paid={visitState === "paid"} /></section>
+          )}
+          <Card title={pro ? "Pro" : canAssign ? "Approve and choose a Pro" : "Pro"} className={b.status === "open" ? "border-primary/30 shadow-raised" : undefined}>
             {pro ? (
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-mint font-display font-bold text-brand-deep">{initials(pro.name)}</span>
@@ -83,16 +97,32 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
                 </div>
                 {pro.phone && <a href={`tel:${pro.phone}`} aria-label={`Call ${pro.name}`} className="flex h-10 w-10 items-center justify-center rounded-full border text-primary hover:bg-secondary"><Phone className="h-4 w-4" /></a>}
               </div>
-            ) : <p className="text-sm text-muted-foreground">{b.status === "open" ? "Matching Pros on duty can already take this job themselves. Assign one if it has waited too long." : "No Pro on this job."}</p>}
+            ) : <p className="text-sm text-muted-foreground">{b.status === "open" ? "Check the problem, photos and address. Choosing a Pro approves the request, and the customer is then asked to pay the visit charge." : "No Pro on this job."}</p>}
             {canAssign && (pro ? (
               <details className="mt-4 border-t pt-3"><summary className="min-h-9 cursor-pointer text-sm font-semibold text-brand-deep">Change Pro</summary><div className="mt-3"><AssignPanel bookingId={b.id} suggestions={suggestions} currentProId={b.proId} /></div></details>
             ) : <div className="mt-4"><AssignPanel bookingId={b.id} suggestions={suggestions} currentProId={b.proId} /></div>)}
           </Card>
+          {!old && b.visitFee > 0 && b.status !== "open" && (
+            <Card title={`${b.priority === "emergency" ? "Urgent" : "Visit"} charge, ${inr(b.visitFee)}`} className={visitState === "checking" || visitState === "refund_due" ? "border-primary/30 shadow-raised" : undefined}>
+              <p className="text-sm"><span className="font-semibold">{visitState ? VISIT_PAYMENT_LABEL[visitState] : "Not due"}</span>{b.visitPaidAt ? <span className="text-muted-foreground">, {fmtDateTime(b.visitPaidAt)}</span> : null}</p>
+              {visitState === "due" && <p className="mt-1 text-sm text-muted-foreground">The Pro can&apos;t set off until this is paid and checked.</p>}
+              {visitState === "refund_due" && <p className="mt-1 text-sm text-muted-foreground">Send the money back, then record it with Refund under Payment. Or keep the charge and say why.</p>}
+              {visitPayments.length > 0 && <div className="mt-4 border-t pt-4"><VisitPayments rows={visitPayments} canDecide={ctx.can("visit_fees.manage")} /></div>}
+              {ctx.can("visit_fees.manage") && <div className="mt-4 flex flex-wrap gap-2">{visitState === "due" && active && <SettleCharge bookingId={b.id} action="waive" />}{visitState === "refund_due" && <SettleCharge bookingId={b.id} action="keep" />}</div>}
+            </Card>
+          )}
+          {!old && (codes.length > 0 || b.status === "on_the_way") && (
+            <Card title="Codes">
+              {codes.length > 0 ? <ul className="divide-y text-sm">{codes.slice(0, 6).map((c) => <li key={c.id} className="flex justify-between gap-3 py-2 first:pt-0"><span>{c.kind === "arrival" ? "Arrival" : "Completion"} code, {c.ok ? "correct" : <span className="font-medium text-red-700">wrong</span>}</span><span className="text-muted-foreground">{fmtDateTime(c.created_at)}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">The Pro hasn&apos;t entered the arrival code yet.</p>}
+              {wrong >= 3 && <p className="mt-2 text-sm text-amber-800">{wrong} wrong tries. Call the customer and check that the Pro is there.</p>}
+              {b.status === "on_the_way" && ctx.can("bookings.manage") && <div className="mt-3"><OfficeArrival bookingId={b.id} /></div>}
+            </Card>
+          )}
           {ctx.can("notes.manage") && (
             <Card title="Internal notes">
               <NoteForm bookingId={b.id} />
               <ul className="mt-3 space-y-2 text-sm">
-                {notes.map((n) => <li key={n.id} className="rounded-lg bg-muted/50 p-2.5"><p className="whitespace-pre-wrap">{n.body}</p><p className="mt-1 text-xs text-muted-foreground">{n.author} · {fmtDateTime(n.created_at)}</p></li>)}
+                {notes.map((n) => <li key={n.id} className="rounded-lg bg-muted/50 p-2.5"><p className="whitespace-pre-wrap">{n.body}</p><p className="mt-1 text-xs text-muted-foreground">{n.author}, {fmtDateTime(n.created_at)}</p></li>)}
               </ul>
             </Card>
           )}
@@ -110,21 +140,11 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
               <div><dt className="text-muted-foreground">When</dt><dd className="font-medium">{b.priority === "emergency" ? "As soon as possible" : fmtWindow(b.preferredStart, b.preferredEnd)}</dd></div>
               <div><dt className="text-muted-foreground">Price</dt><dd className="font-medium">{priceLine({ pricing_type: b.pricingType, base_amount: b.baseAmount })}</dd></div>
               <div><dt className="text-muted-foreground">Address</dt><dd className="whitespace-pre-line">{addressLines(b.address)}</dd><dd className="mt-1"><a className="inline-flex items-center gap-1 font-medium text-brand-deep underline-offset-4 hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.lat !== null ? `${b.lat},${b.lng}` : addressLines(b.address).replace(/\n/g, ", "))}`}><MapPin className="h-3.5 w-3.5" aria-hidden />Open in Maps</a></dd></div>
-              {b.cancelReason && <div className="sm:col-span-2"><dt className="text-muted-foreground">Cancelled</dt><dd>{b.cancelReason}</dd></div>}
-              {fee && <div><dt className="text-muted-foreground">Visit charge</dt><dd>{inr(fee.amount)} · {fee.status.replace("_", " ")}{fee.arrived_at ? ` · arrived ${fmtDateTime(fee.arrived_at)}` : ""}{ctx.can("visit_fees.manage") && fee.status !== "not_due" && <> · <Link className="underline" href="/admin/visit-charges?view=all">details</Link></>}</dd></div>}
+              {b.cancelReason && <div className="sm:col-span-2"><dt className="text-muted-foreground">{b.rejectedAt ? "Not accepted" : "Cancelled"}</dt><dd>{b.cancelReason}</dd></div>}
+              {old && fee && <div><dt className="text-muted-foreground">Visit charge</dt><dd>{inr(fee.amount)} · {fee.status.replace("_", " ")}{fee.arrived_at ? ` · arrived ${fmtDateTime(fee.arrived_at)}` : ""}{ctx.can("visit_fees.manage") && fee.status !== "not_due" && <> · <Link className="underline" href="/admin/visit-charges?view=all">details</Link></>}</dd></div>}
               {b.revisitOf && <div><dt className="text-muted-foreground">Revisit of</dt><dd><Link className="underline" href={`/admin/jobs/${b.revisitOf}`}>earlier job</Link></dd></div>}
             </dl>
-            {b.photos.length > 0 && (
-              <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6">
-                {b.photos.map((p) => p.url ? (
-                  <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="relative aspect-square overflow-hidden rounded-lg border">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.url} alt={`${p.kind} photo`} className="h-full w-full object-cover" />
-                    <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-[10px] text-white">{p.kind}</span>
-                  </a>
-                ) : null)}
-              </div>
-            )}
+            {b.photos.length > 0 && <div className="mt-4"><PhotoGrid photos={b.photos} labels /></div>}
           </Card>
 
           {shown.length > 0 && (
@@ -136,7 +156,7 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
             </Card>
           )}
 
-          {ctx.can("payments.view") && (["work_completed", "closed", "awaiting_approval", "in_progress"].includes(b.status) || (b.status === "cancelled" && ledger)) && (
+          {ctx.can("payments.view") && (["work_completed", "closed", "awaiting_approval", "in_progress"].includes(b.status) || (["assigned", "on_the_way", "arrived", "cancelled"].includes(b.status) && ledger)) && (
             <PaymentPanel bookingId={b.id} ledger={ledger} canRecord={ctx.can("payments.record")} canRefund={ctx.can("payments.refund")} closed={b.status === "closed"} online={online}
               visitCharge={ctx.can("visit_fees.manage") && fee && ["confirmed", "disputed"].includes(fee.status) ? fee.amount : null} />
           )}

@@ -16,14 +16,12 @@ export const settingsSchema = z
     slotMinutes: z.coerce.number().refine((v) => (SLOT_OPTIONS as readonly number[]).includes(v), "Choose a slot length"),
     maxBookingsPerSlot: z.coerce.number().int().min(1).max(1000),
     bookingHorizonDays: z.coerce.number().int().min(1).max(90),
-    cancelCutoffHours: z.coerce.number().int().min(0).max(72),
-    rescheduleCutoffHours: z.coerce.number().int().min(0).max(72),
+    travelBufferMinutes: z.coerce.number().int().min(0).max(240),
+    slotLeadMinutes: z.coerce.number().int().min(0).max(1440),
     emergencyEnabled: z.boolean(),
     unclaimedAlertMinutes: z.coerce.number().int().min(1).max(1440),
-    revisitOfferMinutes: z.coerce.number().int().min(5).max(1440),
     defaultRadiusKm: z.coerce.number().min(1).max(100),
     maxRadiusKm: z.coerce.number().min(1).max(100),
-    maxActiveJobsPerPro: z.coerce.number().int().min(1).max(50),
   })
   .refine((v) => v.workEnd.slice(0, 5) > v.workStart.slice(0, 5), { message: "Closing time must be after opening time", path: ["workEnd"] })
   .refine((v) => v.defaultRadiusKm <= v.maxRadiusKm, { message: "Default can't be more than the maximum", path: ["defaultRadiusKm"] });

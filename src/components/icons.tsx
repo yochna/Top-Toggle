@@ -1,7 +1,7 @@
 import {
   AirVent, BadgeIndianRupee, Wallet, BarChart3, Bell, Briefcase, Bug, Building2, CalendarClock, CalendarDays, ClipboardList,
   Cog, Droplets, Hammer, History, Home, LayoutDashboard, ListChecks, MessageSquareWarning, PaintRoller, ReceiptIndianRupee,
-  ScrollText, Settings, Plus, MapPin, Power, Inbox, BadgeCheck, ShieldCheck, Store, Tags, User, UserCog, Users, WashingMachine, Wrench, Zap,
+  ScrollText, Settings, Plus, MapPin, Power, Inbox, BadgeCheck, ShieldCheck, Sparkles, Star, Store, Tags, User, UserCog, Users, WashingMachine, Wrench, Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -36,6 +36,8 @@ export const ICONS = {
   scroll: ScrollText,
   settings: Settings,
   shield: ShieldCheck,
+  star: Star,
+  sparkles: Sparkles,
   store: Store,
   tags: Tags,
   user: User,

@@ -22,11 +22,11 @@ export async function reviewPro(input: unknown): Promise<ActionResult> {
   if (error) return fromDbError(error, "Could not update the Pro.");
   revalidatePath("/admin", "layout");
   const done = {
-    approve: "Verified. They can go on duty and take jobs.",
+    approve: "Identity checked. They need a society's approval to get jobs.",
     reject: "Rejected. They've been told what to change.",
-    suspend: "Suspended. Jobs they hadn't started went back to the pool.",
+    suspend: "Suspended. Jobs they hadn't started came back to your team.",
     reinstate: "Reinstated.",
-    deactivate: "Deactivated. Jobs they hadn't started went back to the pool.",
+    deactivate: "Deactivated. Jobs they hadn't started came back to your team.",
     reactivate: "Moved back to Pending for a new check.",
   };
   return { ok: true, message: done[p.data.action] };
@@ -184,10 +184,9 @@ export async function saveSettings(input: unknown): Promise<ActionResult> {
     business_name: v.businessName, support_phone: v.supportPhone, support_email: v.supportEmail, business_upi_id: v.businessUpiId,
     working_days: v.workingDays, work_start: v.workStart, work_end: v.workEnd, slot_minutes: v.slotMinutes,
     max_bookings_per_slot: v.maxBookingsPerSlot, booking_horizon_days: v.bookingHorizonDays,
-    cancel_cutoff_hours: v.cancelCutoffHours, reschedule_cutoff_hours: v.rescheduleCutoffHours,
+    travel_buffer_minutes: v.travelBufferMinutes, slot_lead_minutes: v.slotLeadMinutes,
     emergency_enabled: v.emergencyEnabled, unclaimed_alert_minutes: v.unclaimedAlertMinutes,
-    revisit_offer_minutes: v.revisitOfferMinutes, default_radius_km: v.defaultRadiusKm, max_radius_km: v.maxRadiusKm,
-    max_active_jobs_per_pro: v.maxActiveJobsPerPro,
+    default_radius_km: v.defaultRadiusKm, max_radius_km: v.maxRadiusKm,
   }, { count: "exact" }).eq("id", true);
   if (error) return fromDbError(error, "Could not save settings.");
   if (!count) return fail("You don't have permission to change settings.");
@@ -242,4 +241,39 @@ export async function setStaffActive(input: unknown): Promise<ActionResult> {
   if (!count) return fail("Team member not found.");
   revalidatePath("/admin/team");
   return { ok: true, message: p.data.active ? "Access restored." : "Access removed." };
+}
+
+// --- Payouts, feedback and low ratings --------------------------------------
+/** Records money already sent to a Pro. The database refuses more than is owed and a number used before. */
+export async function recordPayout(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["visit_fees.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ proId: uuidSchema, amount: z.coerce.number().positive("Enter the amount").max(1_000_000), reference: z.string().trim().regex(/^\d{12}$/, "Enter the 12-digit UPI number") }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("record_pro_payout", { p_pro_id: p.data.proId, p_amount: p.data.amount, p_reference: p.data.reference, p_note: null });
+  if (error) return fromDbError(error, "Could not record the payout.");
+  revalidatePath("/admin/payouts");
+  revalidatePath("/pro", "layout");
+  return { ok: true, message: "Payout recorded. The Pro has been told." };
+}
+
+export async function updateFeedback(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["complaints.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ id: uuidSchema, status: z.enum(["pending", "in_progress", "resolved"]), notes: z.string().trim().max(2000), resolution: z.string().trim().max(1000) }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("update_feedback", { p_id: p.data.id, p_status: p.data.status, p_notes: p.data.notes, p_resolution: p.data.resolution });
+  if (error) return fromDbError(error, "Could not save this.");
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Saved." };
+}
+
+export async function handleReview(id: string, note: string): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["complaints.manage"] });
+  if (!a.ok) return fail(a.error);
+  if (!uuidSchema.safeParse(id).success) return fail("Unknown rating.");
+  const { error } = await (await createClient()).rpc("handle_review", { p_review_id: id, p_note: String(note ?? "").slice(0, 1000) });
+  if (error) return fromDbError(error, "Could not save this.");
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Marked as handled." };
 }

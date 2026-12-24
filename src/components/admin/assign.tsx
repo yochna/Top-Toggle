@@ -12,7 +12,7 @@ import { fmtKm } from "@/lib/bookings";
 import { assignBooking } from "@/lib/actions/bookings";
 import type { SuggestedPro } from "@/lib/admin";
 
-const why = (p: SuggestedPro) => (!p.has_skill ? "Doesn't do this work" : p.excluded ? "Gave this job back" : p.on_leave ? "On leave that day" : null);
+const why = (p: SuggestedPro) => (!p.cleared ? "Not approved by a society yet" : !p.has_skill ? "Doesn't do this work" : p.excluded ? "Gave this job back" : p.on_leave ? "On leave that day" : null);
 
 /** Good reasons first, then anything staff should know before choosing. */
 function Facts({ p }: { p: SuggestedPro }) {
@@ -26,7 +26,7 @@ function Facts({ p }: { p: SuggestedPro }) {
   );
 }
 
-/** Staff fallback: pick from Pros ranked by the database. It checks the choice again when it is made. */
+/** Approving a request means choosing its Pro. The database ranks them. It checks the choice again when it is made. */
 export function AssignPanel({ bookingId, suggestions, currentProId }: { bookingId: string; suggestions: SuggestedPro[]; currentProId: string | null }) {
   const { pending, run } = useAction();
   const [picked, setPicked] = useState<string | null>(null);
@@ -42,7 +42,7 @@ export function AssignPanel({ bookingId, suggestions, currentProId }: { bookingI
   return (
     <div className="space-y-4">
       {can.length === 0 ? (
-        <p className="rounded-2xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">No verified Pro can take this job right now.</p>
+        <p className="rounded-2xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">No approved Pro can do this job at that time.</p>
       ) : (
         <ul className="space-y-2" role="radiogroup" aria-label="Choose a Pro">
           {shown.map((p) => (
@@ -59,6 +59,7 @@ export function AssignPanel({ bookingId, suggestions, currentProId }: { bookingI
                     {p.distance_km !== null && <span>{fmtKm(p.distance_km)} away</span>}
                     {p.rating_avg !== null ? <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5 fill-brand-spark text-brand-spark" aria-hidden />{Number(p.rating_avg).toFixed(1)}</span> : <span>No ratings yet</span>}
                   </span>
+                  {p.societies && <span className="mt-1 block text-sm text-brand-deep">Approved by {p.societies}</span>}
                   <Facts p={p} />
                 </span>
               </label>
@@ -71,13 +72,13 @@ export function AssignPanel({ bookingId, suggestions, currentProId }: { bookingI
 
       {chosen && (
         <div className="space-y-3 rounded-2xl bg-secondary p-4">
-          {(chosen.busy || !chosen.on_duty || !chosen.in_area) && <p className="text-sm">{chosen.full_name} {chosen.busy ? "has another job at that time" : !chosen.on_duty ? "is off duty" : "doesn't usually work in this area"}. Call them before you assign.</p>}
+          {(chosen.busy || !chosen.on_duty || !chosen.in_area) && <p className="text-sm">{chosen.full_name} {chosen.busy ? "has another job at that time" : !chosen.on_duty ? "is off duty" : "doesn't usually work in this area"}. Call them first.</p>}
           <div className="space-y-1.5">
             <Label htmlFor="assign-note">Note to the Pro (optional)</Label>
             <Textarea id="assign-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
           <Button size="lg" className="w-full" loading={pending} onClick={() => run(() => assignBooking({ bookingId, proId: chosen.pro_id, note }), { onSuccess: () => { setPicked(null); setNote(""); } })}>
-            <UserCheck />{currentProId ? "Change to" : "Assign"} {chosen.full_name.split(" ")[0]}
+            <UserCheck />{currentProId ? "Change to" : "Approve and send"} {chosen.full_name.split(" ")[0]}
           </Button>
         </div>
       )}
