@@ -88,13 +88,20 @@ export async function checkWhatsAppNumber(cfg: WhatsAppConfig, fetchImpl: typeof
   }
 }
 
+/** An approved template: the only thing Meta lets a business send first. */
+export const sendWhatsAppTemplate = (cfg: WhatsAppConfig, to: string, name: string, language: string, fetchImpl: typeof fetch = fetch) =>
+  send(cfg, { to, type: "template", template: { name, language: { code: language } } }, fetchImpl);
+
 /** Free-form text. Meta allows this only within 24 hours of the customer's last message. */
-export async function sendWhatsAppText(cfg: WhatsAppConfig, to: string, body: string, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
+export const sendWhatsAppText = (cfg: WhatsAppConfig, to: string, body: string, fetchImpl: typeof fetch = fetch) =>
+  send(cfg, { to, type: "text", text: { body: body.slice(0, 4096), preview_url: false } }, fetchImpl);
+
+async function send(cfg: WhatsAppConfig, message: Json, fetchImpl: typeof fetch): Promise<SendResult> {
   try {
     const res = await fetchImpl(`https://graph.facebook.com/${cfg.apiVersion}/${cfg.phoneNumberId}/messages`, {
       method: "POST",
       headers: { Authorization: `Bearer ${cfg.accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, type: "text", text: { body: body.slice(0, 4096), preview_url: false } }),
+      body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...message }),
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });

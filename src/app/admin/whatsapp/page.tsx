@@ -58,12 +58,12 @@ export default async function WhatsAppInbox(props: { searchParams: Promise<{ c?:
         {current ? (
           <section className="flex flex-col gap-4 rounded-xl border bg-card p-4">
             <Link href="/admin/whatsapp" className="text-sm text-muted-foreground md:hidden">All chats</Link>
-            <header className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{name(current)}</h2><span className="text-sm text-muted-foreground">+{current.wa_id} · {current.user_id ? "account connected" : "no account connected: don't share booking details"}</span></header>
+            <header className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{name(current)}</h2><span className="text-sm text-muted-foreground">+{current.wa_id}, {current.user_id ? "account connected" : "no account connected: don't share booking details"}</span></header>
             <ol className="flex max-h-[55vh] flex-col-reverse gap-2 overflow-y-auto">
               {messages.map((m) => (
                 <li key={m.id} className={cn("max-w-[85%] rounded-xl px-3 py-2 text-sm", m.direction === "in" ? "self-start bg-muted" : "self-end bg-brand-mint")}>
                   <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{BY[m.sender]} · {fmtDateTime(m.created_at)}{m.status === "failed" ? " · not delivered" : ""}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{BY[m.sender]}, {fmtDateTime(m.created_at)}{m.status === "failed" ? ", not delivered" : ""}</p>
                 </li>
               ))}
             </ol>

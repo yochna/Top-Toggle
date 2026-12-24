@@ -30,7 +30,7 @@ export function ProsTable({ rows }: { rows: AdminProRow[] }) {
       ),
     },
     { id: "skills", accessorFn: (p) => p.skills.join(", "), header: "Skills" },
-    { id: "area", accessorFn: (p) => `${p.base_area ?? ""} ${p.base_pincode}`, header: "Base", cell: ({ row: { original: p } }) => <span>{p.base_area} <span className="text-muted-foreground">{p.base_pincode} · {p.radius_km} km</span></span> },
+    { id: "area", accessorFn: (p) => `${p.base_area ?? ""} ${p.base_pincode}`, header: "Base", cell: ({ row: { original: p } }) => <span>{p.base_area} <span className="text-muted-foreground">{p.base_pincode}, {p.radius_km} km</span></span> },
     {
       accessorKey: "status",
       header: "Status",
@@ -151,7 +151,7 @@ export function ProDocuments({ documents }: { documents: { id: string; kind: str
           <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 font-medium">{DOCUMENT_KIND_LABEL[d.kind] ?? d.kind}<Badge tone={DOCUMENT_STATE[d.state][1]}>{DOCUMENT_STATE[d.state][0]}</Badge></p>
-              <p className="text-xs text-muted-foreground">Uploaded {fmtDateTime(d.created_at)}{d.review_note ? ` · ${d.review_note}` : ""}</p>
+              <p className="text-xs text-muted-foreground">Uploaded {fmtDateTime(d.created_at)}{d.review_note ? `, ${d.review_note}` : ""}</p>
             </div>
             <Button size="sm" variant="outline" onClick={() => openDocument(d.id)}>Open</Button>
             {d.state !== "verified" && d.kind !== "id_proof" && <Button size="sm" loading={pending} onClick={() => run(() => reviewProDocument({ documentId: d.id, state: "verified" }))}>Verify</Button>}

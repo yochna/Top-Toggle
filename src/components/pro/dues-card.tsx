@@ -23,7 +23,7 @@ export function DuesCard({ dues }: { dues: MyDues }) {
         <div>
           <h2 id="dues-title" className="font-display text-lg font-bold">Pay {inr(dues.to_pay)} to take your next job</h2>
           <p className="mt-1 text-sm text-amber-900">
-            {dues.rejected ? "We couldn't find an earlier payment, so we'll check this one before you can take new jobs." : "This is our share of the visit charge you collected. Jobs you already have aren't affected."}
+            {dues.rejected ? "We couldn't find an earlier payment, so we'll check this one before you get new jobs." : "This is our share of the visit charge you collected. Jobs you already have aren't affected."}
           </p>
         </div>
         <DuesForm options={options(dues)} />
@@ -35,7 +35,7 @@ export function DuesCard({ dues }: { dues: MyDues }) {
     return (
       <section className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-sm" role="status">
         <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden />
-        <div><h2 className="font-medium">We&apos;re checking your {inr(dues.checking)} payment</h2><p className="mt-0.5 text-amber-900">You can take new jobs once it&apos;s confirmed. You&apos;ll get an alert.</p></div>
+        <div><h2 className="font-medium">We&apos;re checking your {inr(dues.checking)} payment</h2><p className="mt-0.5 text-amber-900">You can get new jobs once it&apos;s confirmed. You&apos;ll get an alert.</p></div>
       </section>
     );
   }

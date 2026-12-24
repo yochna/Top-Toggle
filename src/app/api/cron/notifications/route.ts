@@ -4,6 +4,7 @@ import { processEmailQueue, emailConfigured } from "@/lib/email/worker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reconcileGateway } from "@/lib/payments/service";
 import { processPushQueue } from "@/lib/push/worker";
+import { processThanks } from "@/lib/whatsapp/thanks";
 import { answerWaiting } from "@/lib/whatsapp/service";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +23,9 @@ function authorized(req: Request) {
 /**
  * Scheduled worker. Called by Vercel Cron (or any scheduler) with
  * `Authorization: Bearer $CRON_SECRET`. It (1) runs the job sweeper, which
- * alerts staff about jobs no Pro has claimed and opens expired revisit offers
- * to the pool, (2) checks online payments and refunds whose webhook never
+ * alerts staff about requests nobody has approved, (2) checks online payments and refunds whose webhook never
  * came, (3) answers WhatsApp messages the webhook could not finish and deletes
- * chats older than 90 days, then (4) sends queued phone alerts and emails. Those normally go out right after
+ * chats older than 90 days, then (4) sends queued phone alerts, thank-you messages and emails. Those normally go out right after
  * the action that raised them (lib/push/worker.ts); this catches the rest.
  */
 export async function GET(req: Request) {
@@ -50,9 +50,10 @@ export async function GET(req: Request) {
       if (e2) throw new Error(e2.message);
       return r;
     });
+    const thanks = await attempt("thanks", () => processThanks());
     const push = await attempt("push", () => processPushQueue());
     const counts = await processEmailQueue({ limit: 100, budgetMs: 20_000 });
-    return NextResponse.json({ sweep, payments, whatsapp, push, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
+    return NextResponse.json({ sweep, payments, whatsapp, thanks, push, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
   } catch (e) {
     console.error("[cron/notifications]", e);
     return NextResponse.json({ error: "worker failed" }, { status: 500 });

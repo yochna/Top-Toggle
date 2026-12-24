@@ -46,7 +46,7 @@ export function CategoryDialog({ initial }: { initial?: CategoryValues }) {
             <div className="space-y-1.5"><Label htmlFor="cat-dur">Minutes</Label><Input id="cat-dur" type="number" min={15} max={600} value={v.estimatedDurationMinutes} onChange={(e) => set("estimatedDurationMinutes", Number(e.target.value))} /></div>
             <div className="space-y-1.5"><Label htmlFor="cat-order">Order</Label><Input id="cat-order" type="number" min={0} max={999} value={v.displayOrder} onChange={(e) => set("displayOrder", Number(e.target.value))} /></div>
           </div>
-          <Toggle id="cat-emg" label="Offer emergency requests" checked={v.allowEmergency} onChange={(b) => set("allowEmergency", b)} />
+          <Toggle id="cat-emg" label="Offer urgent bookings" checked={v.allowEmergency} onChange={(b) => set("allowEmergency", b)} />
           <Toggle id="cat-active" label="Visible to customers" checked={v.isActive} onChange={(b) => set("isActive", b)} />
         </div>
         <DialogFooter><Button loading={pending} onClick={() => run(() => saveCategory({ ...v, id: v.id ?? null }), { onSuccess: () => setOpen(false) })}>Save</Button></DialogFooter>
@@ -84,7 +84,7 @@ export function PriceDialog({ categoryId, subcategoryId, label, current }: { cat
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button size="sm" variant="outline">{current ? "Change price" : "Set price"}</Button></DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>Price · {label}</DialogTitle><DialogDescription>New jobs use the new price. Jobs already posted keep the price they were posted with.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Price, {label}</DialogTitle><DialogDescription>New jobs use the new price. Jobs already posted keep the price they were posted with.</DialogDescription></DialogHeader>
         <div className="grid gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="price-type">Type</Label>

@@ -19,7 +19,7 @@ export function ComplaintTimeline({ items }: { items: ComplaintEvent[] }) {
             {!h.customer_visible && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">Internal</span>}
           </div>
           {h.note && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{h.note}</p>}
-          <p className="text-xs text-muted-foreground">{fmtDateTime(h.created_at)}{h.actor ? ` · ${h.actor}` : ""}</p>
+          <p className="text-xs text-muted-foreground">{fmtDateTime(h.created_at)}{h.actor ? `, ${h.actor}` : ""}</p>
         </li>
       ))}
     </ol>

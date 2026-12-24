@@ -26,7 +26,7 @@ export default async function CustomerComplaint(props: { params: Promise<{ id: s
       </header>
       {c.resolution && <div className="rounded-2xl bg-secondary px-4 py-3 text-sm"><div className="font-medium">Outcome</div>{c.resolution}</div>}
       <dl className="divide-y rounded-2xl border bg-card text-sm">
-        {c.booking && <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Job</dt><dd><Link href={`/app/jobs/${c.booking.id}`} className="underline">{c.booking.reference}</Link> · {c.booking.service}</dd></div>}
+        {c.booking && <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Job</dt><dd><Link href={`/app/jobs/${c.booking.id}`} className="underline">{c.booking.reference}</Link>, {c.booking.service}</dd></div>}
         {c.revisit && <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Revisit</dt><dd><Link href={`/app/jobs/${c.revisit.id}`} className="underline">{c.revisit.reference}</Link> (free)</dd></div>}
         <div className="flex gap-4 px-4 py-3"><dt className="w-20 shrink-0 text-muted-foreground">Details</dt><dd className="whitespace-pre-wrap break-words">{c.description}</dd></div>
       </dl>

@@ -19,7 +19,7 @@ export function EstimateDemo() {
 
           <div className="space-y-3 px-4 pb-5">
             <div>
-              <p className="text-[11px] text-brand-muted">TT-2612-0042 · Example</p>
+              <p className="text-[11px] text-brand-muted">Example, TT-20261214-02</p>
               <p className="font-display text-[17px] font-semibold leading-tight text-brand-charcoal">Ceiling fan not spinning</p>
               <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#FFF4DC] px-2 py-0.5 text-[11px] font-semibold text-[#8a5300]">
                 Waiting for your approval
@@ -32,7 +32,7 @@ export function EstimateDemo() {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-brand-charcoal">Ravi P.</p>
                 <p className="flex items-center gap-1 text-[11px] text-brand-muted">
-                  <Star className="h-3 w-3 fill-[#F2A93B] text-[#F2A93B]" aria-hidden /> 4.8 · Electrician
+                  <Star className="h-3 w-3 fill-[#F2A93B] text-[#F2A93B]" aria-hidden /> 4.8, Electrician
                 </p>
               </div>
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-mint text-brand-deep" aria-hidden>

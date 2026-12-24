@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { createAdminClient, hasServiceRole } from "@/lib/supabase/admin";
 import { publicEnv } from "@/lib/env";
+import { processThanks } from "@/lib/whatsapp/thanks";
 import { emailConfigured, processEmailQueue } from "@/lib/email/worker";
 
 type Keys = { public_key: string; private_key: string };
@@ -81,7 +82,7 @@ export async function processPushQueue({ budgetMs = 15_000 } = {}) {
 
 async function deliver() {
   if (!hasServiceRole()) return;
-  const jobs = [processPushQueue(), ...(emailConfigured() ? [processEmailQueue({ limit: 20, budgetMs: 15_000 })] : [])];
+  const jobs: Promise<unknown>[] = [processPushQueue(), processThanks(), ...(emailConfigured() ? [processEmailQueue({ limit: 20, budgetMs: 15_000 })] : [])];
   for (const r of await Promise.allSettled(jobs)) if (r.status === "rejected") console.error("[alerts]", r.reason instanceof Error ? r.reason.message : r.reason);
 }
 

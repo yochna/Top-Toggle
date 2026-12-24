@@ -40,7 +40,7 @@ export default async function AdminPro(props: { params: Promise<{ id: string }> 
           <h1 className="text-2xl font-bold">{p.full_name}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <Badge tone={PRO_STATUS[status][1]}>{PRO_STATUS[status][0]}</Badge>
-            <span>{p.phone}{p.email ? ` · ${p.email}` : ""}</span>
+            <span>{p.phone}{p.email ? `, ${p.email}` : ""}</span>
             {p.submitted_at && <span>· applied {fmtDateTime(p.submitted_at)}</span>}
           </div>
           {p.status_note && <p className="mt-2 text-sm">Last note: {p.status_note}</p>}
@@ -53,7 +53,7 @@ export default async function AdminPro(props: { params: Promise<{ id: string }> 
           <h2 className="font-semibold">Same details as another Pro</h2>
           <p className="mt-1">This could be someone who left with money unpaid and signed up again. Compare the photo IDs before you verify them.</p>
           <ul className="mt-2 space-y-1">
-            {p.sameDetails.map((t) => <li key={t.id}><Link href={`/admin/pros/${t.id}`} className="font-medium underline underline-offset-4">{t.full_name}</Link> · {PRO_STATUS[t.status][0]} · same {[t.samePhone && "phone", t.sameUpi && "UPI ID"].filter(Boolean).join(" and ")}</li>)}
+            {p.sameDetails.map((t) => <li key={t.id}><Link href={`/admin/pros/${t.id}`} className="font-medium underline underline-offset-4">{t.full_name}</Link>, {PRO_STATUS[t.status][0]}, same {[t.samePhone && "phone", t.sameUpi && "UPI ID"].filter(Boolean).join(" and ")}</li>)}
           </ul>
         </section>
       )}
@@ -72,10 +72,10 @@ export default async function AdminPro(props: { params: Promise<{ id: string }> 
           <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
             <dt className="text-muted-foreground">Skills</dt><dd>{p.skills.join(", ") || "—"}</dd>
             <dt className="text-muted-foreground">Experience</dt><dd>{p.experience_years} years</dd>
-            <dt className="text-muted-foreground">Base</dt><dd>{p.base_area} {p.base_pincode}{p.base_lat !== null ? ` · pinned (${Number(p.base_lat).toFixed(4)}, ${Number(p.base_lng).toFixed(4)})` : " · no location"}</dd>
-            <dt className="text-muted-foreground">Travels</dt><dd>{p.radius_km} km{p.service_pincodes?.length ? ` · also ${p.service_pincodes.join(", ")}` : ""}</dd>
+            <dt className="text-muted-foreground">Base</dt><dd>{p.base_area} {p.base_pincode}{p.base_lat !== null ? `, pinned (${Number(p.base_lat).toFixed(4)}, ${Number(p.base_lng).toFixed(4)})` : ", no location"}</dd>
+            <dt className="text-muted-foreground">Travels</dt><dd>{p.radius_km} km{p.service_pincodes?.length ? `, also ${p.service_pincodes.join(", ")}` : ""}</dd>
             <dt className="text-muted-foreground">About</dt><dd>{p.bio ?? "—"}</dd>
-            <dt className="text-muted-foreground">Record</dt><dd>{p.jobs_completed} done · {p.releases_count} released · {p.rating_avg !== null ? `★ ${Number(p.rating_avg).toFixed(2)} (${p.rating_count})` : "no ratings"}</dd>
+            <dt className="text-muted-foreground">Record</dt><dd>{p.jobs_completed} done, {p.releases_count} released, {p.rating_avg !== null ? `★ ${Number(p.rating_avg).toFixed(2)} (${p.rating_count})` : "no ratings"}</dd>
           </dl>
         </section>
 
@@ -83,7 +83,7 @@ export default async function AdminPro(props: { params: Promise<{ id: string }> 
           <h2 className="mb-3 font-semibold">Payout details</h2>
           <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
             <dt className="text-muted-foreground">UPI ID</dt><dd>{p.payout ? p.payout.upi_id ?? "—" : "Hidden for your role"}</dd>
-            {due && <><dt className="text-muted-foreground">Owes you</dt><dd>{inr(due.owed)}{Number(due.checking) > 0 ? ` · ${inr(due.checking)} to check` : ""} · <Link href="/admin/dues" className="underline underline-offset-4">Dues</Link></dd></>}
+            {due && <><dt className="text-muted-foreground">Owes you</dt><dd>{inr(due.owed)}{Number(due.checking) > 0 ? `, ${inr(due.checking)} to check` : ""}, <Link href="/admin/dues" className="underline underline-offset-4">Dues</Link></dd></>}
           </dl>
           {isTestUpi(p.payout?.upi_id) ? <p className="mt-3 text-sm text-amber-800">This is a test UPI ID. Customers can&apos;t pay it.</p> : <p className="mt-3 text-xs text-muted-foreground">Customers see the UPI ID when they pay this Pro.</p>}
         </section>

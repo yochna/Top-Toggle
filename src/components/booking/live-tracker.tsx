@@ -54,7 +54,7 @@ export function LiveTracker({ bookingId, home }: { bookingId: string; home: MapP
           {loc && (
             <>
               {home ? <span className="font-medium">About {km(pro!, home).toFixed(1)} km away (straight line)</span> : <span className="font-medium">Location shared</span>}
-              <span className="text-muted-foreground"> · updated {ago(loc.recorded_at, now)}{stale ? ". It may be out of date." : ""}</span>
+              <span className="text-muted-foreground">, updated {ago(loc.recorded_at, now)}{stale ? ". It may be out of date." : ""}</span>
             </>
           )}
         </p>

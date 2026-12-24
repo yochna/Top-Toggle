@@ -77,11 +77,11 @@ export default async function ReportsPage(props: { searchParams: Promise<{ range
         <Tile label="Jobs posted" value={t.created} hint={`${t.emergency} urgent, ${t.open_now} open now`} />
         <Tile label="Approved" value={t.assigned_by_staff + t.claimed_by_pros} hint={`${t.unclaimed_now} waiting too long now`} />
         <Tile label="Usual wait for approval" value={t.median_minutes_to_approve === null ? "—" : `${num(t.median_minutes_to_approve)} min`} />
-        <Tile label="Completed" value={t.completed} hint={`${t.cancelled} cancelled · avg ${num(t.avg_hours_to_complete)} h from posting`} />
+        <Tile label="Completed" value={t.completed} hint={`${t.cancelled} cancelled, avg ${num(t.avg_hours_to_complete)} h from posting`} />
         <Tile label="Avg. rating" value={t.avg_rating === null ? "—" : `${num(t.avg_rating)} / 5`} hint={`${t.ratings} reviews`} />
         <Tile label="Complaints" value={t.complaints_opened} hint={`${t.complaints_resolved} resolved`} />
         <Tile label="Live Pros" value={t.pros_approved} hint={`${t.pros_pending} being checked`} />
-        {r.money && <Tile label="Collected" value={inr(r.money.collected)} hint={`${inr(r.money.collected_by_pros)} recorded by Pros · ${inr(r.money.outstanding)} outstanding now`} />}
+        {r.money && <Tile label="Collected" value={inr(r.money.collected)} hint={`${inr(r.money.collected_by_pros)} recorded by Pros, ${inr(r.money.outstanding)} outstanding now`} />}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

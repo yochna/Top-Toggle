@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Tap & Toggle",
     short_name: "Tap & Toggle",
-    description: "Post home repairs and track the Pro who takes the job.",
+    description: "Book home repairs with society-approved Pros and follow every step.",
     start_url: "/go",
     scope: "/",
     display: "standalone",

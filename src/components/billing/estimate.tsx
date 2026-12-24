@@ -37,7 +37,7 @@ export function EstimateView({ estimate, compact }: { estimate: EstimateProps; c
             <tr key={n}>
               <td className="py-2 pl-4 pr-2">
                 <div>{i.description}</div>
-                <div className="text-xs text-muted-foreground">{ESTIMATE_KIND_LABEL[i.kind as keyof typeof ESTIMATE_KIND_LABEL] ?? i.kind} · {i.quantity} × {inr(i.unit_price)}</div>
+                <div className="text-xs text-muted-foreground">{ESTIMATE_KIND_LABEL[i.kind as keyof typeof ESTIMATE_KIND_LABEL] ?? i.kind}, {i.quantity} × {inr(i.unit_price)}</div>
               </td>
               <td className="py-2 pr-4 text-right tabular">{inr(i.line_total)}</td>
             </tr>

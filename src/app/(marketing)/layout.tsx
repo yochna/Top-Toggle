@@ -35,6 +35,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
               <p className="font-semibold">Help</p>
               <Link href="/#about" className={`block ${link}`}>Who we are</Link>
               <Link href="/#faq" className={`block ${link}`}>Questions</Link>
+              <Link href="/#feedback" className={`block ${link}`}>Give feedback</Link>
               {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={`block ${link}`}>WhatsApp</a>}
               <Link href="/privacy" className={`block ${link}`}>Privacy</Link>
               <Link href="/terms" className={`block ${link}`}>Terms</Link>

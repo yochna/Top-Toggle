@@ -22,7 +22,7 @@ export async function payPlatformDue(reference: string, ahead = false): Promise<
   const { data, error } = await (await createClient()).rpc(ahead === true ? "pay_platform_ahead" : "pay_platform_due", { p_reference: ref });
   if (error) return fromDbError(error, "Could not save this payment.");
   refresh();
-  return { ok: true, message: (data as { unlocked: boolean }).unlocked ? "Thanks. You can take new jobs now." : "Thanks. You can take new jobs once we've checked this payment." };
+  return { ok: true, message: (data as { unlocked: boolean }).unlocked ? "Thanks. You can get new jobs now." : "Thanks. You can get new jobs once we've checked this payment." };
 }
 
 export async function reviewDuePayment(id: string, received: boolean): Promise<ActionResult> {
@@ -32,7 +32,7 @@ export async function reviewDuePayment(id: string, received: boolean): Promise<A
   const { error } = await (await createClient()).rpc("review_due_payment", { p_id: id, p_received: received === true });
   if (error) return fromDbError(error, "Could not save this.");
   refresh();
-  return { ok: true, message: received ? "Marked as received." : "Marked as not received. The Pro can't take new jobs until they pay." };
+  return { ok: true, message: received ? "Marked as received." : "Marked as not received. The Pro can't be given new jobs until they pay." };
 }
 
 export async function recordDueCash(input: unknown): Promise<ActionResult> {

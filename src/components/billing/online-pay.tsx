@@ -107,10 +107,10 @@ export function OnlineHistory({ online }: { online: OnlinePayments }) {
   return (
     <ul className="divide-y rounded-xl border text-sm">
       {refunds.map((r) => (
-        <li key={r.id} className="flex items-center gap-3 px-3 py-2.5"><span className="flex-1">{inr(r.amount)}<span className="block text-xs text-muted-foreground">{fmtDateTime(r.at)} · {r.reason}</span></span><Badge tone={REFUND[r.status][1]}>{REFUND[r.status][0]}</Badge></li>
+        <li key={r.id} className="flex items-center gap-3 px-3 py-2.5"><span className="flex-1">{inr(r.amount)}<span className="block text-xs text-muted-foreground">{fmtDateTime(r.at)}, {r.reason}</span></span><Badge tone={REFUND[r.status][1]}>{REFUND[r.status][0]}</Badge></li>
       ))}
       {failed.map((f, i) => (
-        <li key={i} className="flex items-center gap-3 px-3 py-2.5"><span className="flex-1">{inr(f.amount)}<span className="block text-xs text-muted-foreground">{fmtDateTime(f.at)} · {f.error ?? "Did not go through"}</span></span><Badge tone="red">Failed</Badge></li>
+        <li key={i} className="flex items-center gap-3 px-3 py-2.5"><span className="flex-1">{inr(f.amount)}<span className="block text-xs text-muted-foreground">{fmtDateTime(f.at)}, {f.error ?? "Did not go through"}</span></span><Badge tone="red">Failed</Badge></li>
       ))}
     </ul>
   );

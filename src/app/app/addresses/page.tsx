@@ -34,7 +34,7 @@ export default async function AddressesPage() {
                     {a.lat === null && <Badge tone="neutral">No map pin</Badge>}
                   </div>
                   <p className="mt-0.5 text-sm text-muted-foreground">{addressSummary(a)}</p>
-                  <p className="text-sm text-muted-foreground">{a.contact_name} · {a.contact_phone}</p>
+                  <p className="text-sm text-muted-foreground">{a.contact_name}, {a.contact_phone}</p>
                 </div>
               </div>
               <div className="mt-3 flex gap-2 pl-8">

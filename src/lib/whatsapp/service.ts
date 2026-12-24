@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient, hasServiceRole } from "@/lib/supabase/admin";
 import { publicEnv } from "@/lib/env";
 import { rateLimit } from "@/lib/rate-limit";
-import { publicVisitCharge } from "@/lib/visit-fee";
+import { publicVisitCharges } from "@/lib/visit-fee";
 import { aiConfigured, answerWithAi } from "./assistant";
 import { readWhatsAppConfig, sendWhatsAppText, type WhatsAppConfig } from "./cloud";
 import { describeBookings, parseCommand, say, type ChatBooking } from "./replies";
@@ -72,7 +72,7 @@ async function decide(m: Claimed): Promise<Out> {
 
   if (cmd?.type === "menu") return sys(say.menu(!!m.user_id));
   if (cmd?.type === "book") return sys(say.book(appUrl));
-  if (cmd?.type === "prices") return sys(say.prices(appUrl, await publicVisitCharge()));
+  if (cmd?.type === "prices") return sys(say.prices(appUrl, (await publicVisitCharges()).standard));
   if (cmd?.type === "status") {
     if (!m.user_id) return sys(say.linkFirst(appUrl));
     return sys(describeBookings(await call<ChatBooking[]>("tt_wa_bookings", { p_user_id: m.user_id, p_reference: null }), appUrl));

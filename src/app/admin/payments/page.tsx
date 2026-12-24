@@ -66,7 +66,7 @@ export default async function PaymentsPage(props: { searchParams: Promise<{ view
       {(problems.data ?? []).length > 0 && (
         <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <h2 className="font-semibold">Gateway messages that weren&apos;t applied</h2>
-          <ul className="mt-2 space-y-1">{(problems.data ?? []).map((e) => <li key={e.event_id}>{fmtDate(e.received_at)} · {e.event_type} · {e.error}</li>)}</ul>
+          <ul className="mt-2 space-y-1">{(problems.data ?? []).map((e) => <li key={e.event_id}>{fmtDate(e.received_at)}, {e.event_type}, {e.error}</li>)}</ul>
         </section>
       )}
       {(disputes.data ?? []).length > 0 && (
@@ -76,7 +76,7 @@ export default async function PaymentsPage(props: { searchParams: Promise<{ view
           <ul className="mt-2 space-y-1">{(disputes.data ?? []).map((d) => {
             const order = one(d.gateway_payments as unknown as { gateway_orders: unknown } | { gateway_orders: unknown }[] | null)?.gateway_orders;
             const booking = one(order as { booking_id: string } | { booking_id: string }[] | null)?.booking_id;
-            return <li key={d.gateway_dispute_id}>{booking ? <Link className="underline" href={`/admin/jobs/${booking}`}>{inr(d.amount_paise / 100)}</Link> : inr(d.amount_paise / 100)} · {d.status.replace("_", " ")}{d.respond_by && !["won", "lost", "closed"].includes(d.status) ? ` · answer by ${fmtDate(d.respond_by)}` : ""} <span className="opacity-70">{d.gateway_payment_id}</span></li>;
+            return <li key={d.gateway_dispute_id}>{booking ? <Link className="underline" href={`/admin/jobs/${booking}`}>{inr(d.amount_paise / 100)}</Link> : inr(d.amount_paise / 100)}, {d.status.replace("_", " ")}{d.respond_by && !["won", "lost", "closed"].includes(d.status) ? `, answer by ${fmtDate(d.respond_by)}` : ""} <span className="opacity-70">{d.gateway_payment_id}</span></li>;
           })}</ul>
         </section>
       )}

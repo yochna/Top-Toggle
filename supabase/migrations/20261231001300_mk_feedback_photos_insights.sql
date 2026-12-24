@@ -173,6 +173,16 @@ LANGUAGE sql SECURITY DEFINER SET search_path TO 'public' AS $$
 $$;
 
 -- ---------------------------------------------------------------------------
+-- 5. The assistant follows the new booking flow
+-- ---------------------------------------------------------------------------
+SELECT public.tt_patch('public.tt_wa_bookings',
+  'coalesce((SELECT f.status::text FROM public.visit_fees f WHERE f.booking_id = b.id ORDER BY f.created_at DESC LIMIT 1), ''not due yet'')',
+  'CASE WHEN b.flow = 1 THEN coalesce((SELECT f.status::text FROM public.visit_fees f WHERE f.booking_id = b.id ORDER BY f.created_at DESC LIMIT 1), ''not due yet'') ELSE coalesce(b.visit_payment_status::text, ''not_due'') END');
+SELECT public.tt_patch('public.tt_wa_propose',
+  'b.status NOT IN (''open'', ''assigned'')', 'b.status <> ''open''',
+  'This booking can no longer be cancelled here. Offer a person.', 'This booking is already approved. Only our team can cancel it now. The customer can ask on the booking page.');
+
+-- ---------------------------------------------------------------------------
 -- 4. Numbers for the insights panel. Counts only: no names, phones or addresses.
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION public.admin_insights(p_from date, p_to date) RETURNS jsonb

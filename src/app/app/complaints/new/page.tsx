@@ -14,7 +14,7 @@ export default async function NewComplaint(props: { searchParams: Promise<{ job?
   let booking: { id: string; label: string } | null = null;
   if (searchParams.job && uuidSchema.safeParse(searchParams.job).success) {
     const { data } = await (await createClient()).from("bookings").select("id, reference, service_categories(name)").eq("id", searchParams.job).maybeSingle();
-    if (data) booking = { id: data.id, label: `${data.reference} · ${one(data.service_categories as unknown as { name: string } | null)?.name ?? ""}` };
+    if (data) booking = { id: data.id, label: `${data.reference}, ${one(data.service_categories as unknown as { name: string } | null)?.name ?? ""}` };
   }
   return (
     <div className="space-y-4">

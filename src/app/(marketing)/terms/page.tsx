@@ -10,7 +10,7 @@ export default function TermsPage() {
       <div className="mt-8 space-y-6 text-[15px] leading-7">
         <section>
           <h2 className="text-lg font-semibold">The service</h2>
-          <p className="mt-1">Tap &amp; Toggle connects customers who need home repairs with independent service professionals (&ldquo;Pros&rdquo;). Pros sign up with basic details and a way to be paid. The Pro who takes your job carries out the work.</p>
+          <p className="mt-1">Tap &amp; Toggle connects customers who need home repairs with independent service professionals (&ldquo;Pros&rdquo;). Before a Pro can be given a job, the admin of a participating society checks and approves them. Our team reviews each request and chooses the Pro. That Pro carries out the work.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Your account</h2>
@@ -19,7 +19,8 @@ export default function TermsPage() {
         <section>
           <h2 className="text-lg font-semibold">Estimates and payments</h2>
           <p className="mt-1">Chargeable extra work needs your approval in the app. You pay for the work once it is done: to the Pro in cash or by UPI, or online where the job page offers it. Payments are recorded in the app and a receipt is issued.</p>
-          <p className="mt-2">A visit charge, shown before you confirm a booking, applies once the Pro reaches your address, and is paid to the Pro before the work starts. You don&apos;t owe it if you cancel before then. If you report that nobody came, the charge is on hold while our team checks.</p>
+          <p className="mt-2">A visit charge, shown before you send a request, is paid to Tap &amp; Toggle by UPI after we approve the request. The Pro sets off once the payment is confirmed. An urgent booking has a higher visit charge, which replaces the normal one.</p>
+          <p className="mt-2">You can cancel a request yourself, free, until we approve it. After that you can ask to cancel from the job page, and our team decides whether to cancel and whether the visit charge is refunded.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Emergencies</h2>

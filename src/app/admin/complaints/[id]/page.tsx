@@ -42,8 +42,8 @@ export default async function AdminComplaint(props: { params: Promise<{ id: stri
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
           <dl className="divide-y rounded-xl border bg-card text-sm">
-            <Row label="Customer">{customer ? [customer.full_name, customer.phone, customer.email].filter(Boolean).join(" · ") : "—"}</Row>
-            {c.booking && <Row label="Job"><Link href={`/admin/jobs/${c.booking.id}`} className="underline">{c.booking.reference}</Link> · {c.booking.service} · {c.booking.area}</Row>}
+            <Row label="Customer">{customer ? [customer.full_name, customer.phone, customer.email].filter(Boolean).join(", ") : "—"}</Row>
+            {c.booking && <Row label="Job"><Link href={`/admin/jobs/${c.booking.id}`} className="underline">{c.booking.reference}</Link>, {c.booking.service}, {c.booking.area}</Row>}
             {pro && <Row label="Pro"><Link href={`/admin/pros/${pro.id}`} className="underline">{pro.full_name}</Link></Row>}
             <Row label="Revisit">{c.revisit ? <Link href={`/admin/jobs/${c.revisit.id}`} className="underline">{c.revisit.reference} ({c.revisit.status.replace("_", " ")})</Link> : c.wants_revisit ? <span className="text-amber-700">Customer asked for a revisit</span> : "—"}</Row>
             <Row label="Details"><span className="whitespace-pre-wrap break-words">{c.description}</span></Row>

@@ -49,7 +49,7 @@ export default async function ProProfilePage() {
         <div className="flex gap-4 px-4 py-3">
           <dt className="w-24 shrink-0 text-muted-foreground">Area</dt>
           <dd>
-            {pro.baseLat !== null ? `Within ${pro.radiusKm} km of your base` : "By pincode only"} · {pro.baseArea ? `${pro.baseArea} ` : ""}{pro.basePincode}
+            {pro.baseLat !== null ? `Within ${pro.radiusKm} km of your base` : "By pincode only"}, {pro.baseArea ? `${pro.baseArea} ` : ""}{pro.basePincode}
             {pro.servicePincodes.length > 0 && <span className="block text-muted-foreground">Also: {pro.servicePincodes.join(", ")}</span>}
           </dd>
         </div>
@@ -69,7 +69,7 @@ export default async function ProProfilePage() {
                 <li key={l.id} className="flex items-center gap-3 px-4 py-2.5">
                   <span className="flex-1">
                     {l.starts_on === l.ends_on ? fmtDate(`${l.starts_on}T12:00:00Z`) : `${fmtDate(`${l.starts_on}T12:00:00Z`)} – ${fmtDate(`${l.ends_on}T12:00:00Z`)}`}
-                    {l.reason && <span className="text-muted-foreground"> · {l.reason}</span>}
+                    {l.reason && <span className="text-muted-foreground">, {l.reason}</span>}
                   </span>
                   {l.ends_on >= today && <DeleteLeaveButton id={l.id} />}
                 </li>

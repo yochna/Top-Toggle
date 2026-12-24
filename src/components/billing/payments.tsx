@@ -47,8 +47,8 @@ function TxList({ l, canVoid, visitCharge }: { l: LedgerProps; canVoid?: boolean
       {l.transactions.map((t) => (
         <li key={t.id} className="flex items-center gap-3 px-3 py-2.5">
           <div className="min-w-0 flex-1">
-            <div className={t.status !== "succeeded" ? "text-muted-foreground line-through" : "font-medium"}>{inr(t.amount)} · {PAYMENT_METHOD_LABEL[t.method] ?? t.method}</div>
-            <div className="text-xs text-muted-foreground">{fmtDate(t.paid_at)}{t.reference ? ` · ${t.reference}` : ""}{t.status !== "succeeded" ? " · void" : ""}</div>
+            <div className={t.status !== "succeeded" ? "text-muted-foreground line-through" : "font-medium"}>{inr(t.amount)}, {PAYMENT_METHOD_LABEL[t.method] ?? t.method}</div>
+            <div className="text-xs text-muted-foreground">{fmtDate(t.paid_at)}{t.reference ? `, ${t.reference}` : ""}{t.status !== "succeeded" ? ", void" : ""}</div>
           </div>
           {t.receipt && (
             <Link href={`/receipts/${t.receipt.id}`} className="inline-flex items-center gap-1 text-xs text-secondary-foreground underline" target="_blank"><Receipt className="h-3.5 w-3.5" />{t.receipt.number}</Link>
@@ -61,7 +61,7 @@ function TxList({ l, canVoid, visitCharge }: { l: LedgerProps; canVoid?: boolean
           <Undo2 className="h-4 w-4 text-muted-foreground" />
           <div className="min-w-0 flex-1">
             <div className="font-medium">Refund {inr(r.amount)}</div>
-            <div className="text-xs text-muted-foreground">{fmtDate(r.processed_at)} · {r.reason}{r.reference ? ` · ${r.reference}` : ""}</div>
+            <div className="text-xs text-muted-foreground">{fmtDate(r.processed_at)}, {r.reason}{r.reference ? `, ${r.reference}` : ""}</div>
           </div>
         </li>
       ))}

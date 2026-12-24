@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { authorize } from "@/lib/auth/authorize";
 import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
@@ -111,5 +111,6 @@ export async function saveCheckItem(input: unknown): Promise<ActionResult> {
   const p = checkItemSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
   const v = p.data;
+  updateTag("catalogue"); // the public page lists these checks
   return call({ anyOf: ["societies.manage"] }, "save_verification_item", { p_key: v.key, p_label: v.label, p_help: v.help, p_required: v.required, p_active: v.active, p_order: v.order }, "Checklist saved.", ["/admin"], "Could not save the check.");
 }

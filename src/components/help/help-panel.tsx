@@ -6,6 +6,8 @@ import { SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { START_TOPICS, TOPICS, type HelpAnswer, type HelpLink, type Topic } from "@/lib/help/answers";
+import { getHelpContext } from "@/lib/help/context";
+import { screenQuestions } from "@/lib/help/screen";
 import { cn } from "@/lib/utils";
 
 type Line = { from: "you"; text: string } | ({ from: "help" } & HelpAnswer);
@@ -48,7 +50,7 @@ export function HelpPanel({ open, onOpenChange, member }: { open: boolean; onOpe
     setBusy(true);
     let answer: HelpAnswer;
     try {
-      const res = await fetch("/api/help", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify("message" in payload ? { ...payload, history } : payload) });
+      const res = await fetch("/api/help", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify("message" in payload ? { ...payload, history, context: getHelpContext() } : payload) });
       const j = await res.json();
       answer = res.ok ? j : { text: j.error ?? "Couldn't get an answer. Try again." };
     } catch {
@@ -65,8 +67,11 @@ export function HelpPanel({ open, onOpenChange, member }: { open: boolean; onOpe
     if (t) void ask(t, toTeam ? { person: t } : { message: t });
   };
 
+  // Read when the panel draws: the page keeps it up to date.
+  const context = open ? getHelpContext() : null;
+  const here = context && !busy && !toTeam ? screenQuestions(context) : [];
   const last = lines[lines.length - 1];
-  const topics = !last ? START_TOPICS[member ? "customer" : "visitor"] : last.from === "help" && !busy && !toTeam ? last.topics ?? [] : [];
+  const topics = !last ? (here.length ? ["person" as const] : START_TOPICS[member ? "customer" : "visitor"]) : last.from === "help" && !busy && !toTeam ? last.topics ?? [] : [];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -75,10 +80,10 @@ export function HelpPanel({ open, onOpenChange, member }: { open: boolean; onOpe
       >
         <div className="border-b px-5 pb-3.5 pt-4 pr-12">
           <DialogTitle className="font-display text-lg font-bold">Help</DialogTitle>
-          <DialogDescription>Automated answers. Leave out phone numbers and addresses.</DialogDescription>
+          <DialogDescription>Automated answers. Please don&apos;t type phone numbers or addresses.</DialogDescription>
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto bg-background px-4 py-4" role="log" aria-live="polite" aria-busy={busy}>
-          {!lines.length && <p className="font-display text-xl font-bold leading-snug tracking-[-0.02em]">What do you need help with?</p>}
+          {!lines.length && <p className="font-display text-xl font-bold leading-snug tracking-[-0.02em]">{here.length ? "Ask about this step" : "What do you need help with?"}</p>}
           {lines.map((l, i) => l.from === "you" ? (
             <p key={i} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-deep px-4 py-2.5 text-sm text-white">{l.text}</p>
           ) : (
@@ -88,6 +93,11 @@ export function HelpPanel({ open, onOpenChange, member }: { open: boolean; onOpe
             </div>
           ))}
           {busy && <p className="w-fit animate-pulse rounded-2xl border bg-card px-4 py-2.5 text-sm text-muted-foreground motion-reduce:animate-none">Looking…</p>}
+          {here.length > 0 && (!last || last.from === "help") && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {here.map((q) => <button key={q} type="button" onClick={() => ask(q, { message: q })} className="min-h-10 rounded-full border border-primary bg-secondary px-4 text-left text-sm font-medium text-brand-deep hover:bg-brand-mint">{q}</button>)}
+            </div>
+          )}
           {topics.length > 0 && (
             <div className="flex flex-wrap gap-2 pt-1">
               {topics.map((t) => <button key={t} type="button" onClick={() => ask(TOPICS[t], { topic: t })} className="min-h-10 rounded-full border border-primary/30 bg-card px-4 text-sm font-medium text-brand-deep hover:border-primary hover:bg-secondary">{TOPICS[t]}</button>)}

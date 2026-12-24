@@ -32,7 +32,7 @@ export default async function AdminSettings() {
         <p className="text-sm text-muted-foreground">No booking windows are offered on these days.</p>
         <HolidayForm />
         <ul className="divide-y text-sm">
-          {(holidays ?? []).map((h) => <li key={h.holiday_on} className="flex items-center gap-3 py-2"><span className="flex-1">{fmtDate(`${h.holiday_on}T12:00:00Z`)} · {h.name}</span><RemoveHoliday day={h.holiday_on} /></li>)}
+          {(holidays ?? []).map((h) => <li key={h.holiday_on} className="flex items-center gap-3 py-2"><span className="flex-1">{fmtDate(`${h.holiday_on}T12:00:00Z`)}, {h.name}</span><RemoveHoliday day={h.holiday_on} /></li>)}
         </ul>
       </section>
 

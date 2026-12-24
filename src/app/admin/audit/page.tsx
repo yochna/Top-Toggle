@@ -84,7 +84,7 @@ export default async function AuditPage(props: { searchParams: Promise<SP> }) {
         </table>
       </div>
       <nav className="flex items-center justify-between text-sm" aria-label="Pagination">
-        <span className="text-muted-foreground">{count ?? 0} entries · page {page} of {pages}</span>
+        <span className="text-muted-foreground">{count ?? 0} entries, page {page} of {pages}</span>
         <div className="flex gap-2">
           {page > 1 && <Link href={link(page - 1)} className="rounded-md border px-3 py-1.5 hover:bg-muted">Previous</Link>}
           {page < pages && <Link href={link(page + 1)} className="rounded-md border px-3 py-1.5 hover:bg-muted">Next</Link>}

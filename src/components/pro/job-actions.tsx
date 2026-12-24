@@ -163,7 +163,7 @@ export function LocationSharer({ bookingId }: { bookingId: string }) {
 
   const text = {
     starting: "Getting your location…",
-    sharing: last ? `Sharing your location with the customer · updated ${last.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : "Sharing your location with the customer",
+    sharing: last ? `Sharing your location with the customer, updated ${last.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : "Sharing your location with the customer",
     denied: "Location permission is off, so the customer can't see you on the map. Allow it in your browser settings.",
     unsupported: "This device can't share its location.",
     paused: "Location sharing paused.",

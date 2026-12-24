@@ -30,7 +30,7 @@ export default async function AdminCustomers(props: { searchParams: Promise<{ q?
             {rows.map((c) => (
               <tr key={c.id}>
                 <td className="px-4 py-2.5 font-medium">{c.full_name ?? "—"}</td>
-                <td className="px-4 py-2.5 text-muted-foreground">{[c.phone, c.email].filter(Boolean).join(" · ")}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{[c.phone, c.email].filter(Boolean).join(", ")}</td>
                 <td className="px-4 py-2.5 tabular-nums">{c.addresses}</td>
                 <td className="px-4 py-2.5 tabular-nums">{c.jobs}</td>
                 <td className="px-4 py-2.5 text-muted-foreground">{fmtDate(c.created_at)}</td>

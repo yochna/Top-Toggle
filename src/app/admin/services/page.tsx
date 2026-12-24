@@ -39,8 +39,8 @@ export default async function AdminServices() {
               <header className="flex flex-wrap items-center gap-3 border-b p-4">
                 <CategoryIcon name={c.icon} />
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-semibold">{c.name} {!c.is_active && <Badge tone="neutral">Hidden</Badge>} {c.allow_emergency && <Badge tone="red">Emergency</Badge>}</h2>
-                  <p className="text-sm text-muted-foreground">{base ? priceLine({ pricing_type: base.pricing_type, base_amount: base.amount }) : <span className="text-amber-700">No price set: jobs are posted as &ldquo;Quote after visit&rdquo;</span>} · about {c.estimated_duration_minutes} min</p>
+                  <h2 className="font-semibold">{c.name} {!c.is_active && <Badge tone="neutral">Hidden</Badge>} {c.allow_emergency && <Badge tone="red">Urgent</Badge>}</h2>
+                  <p className="text-sm text-muted-foreground">{base ? priceLine({ pricing_type: base.pricing_type, base_amount: base.amount }) : <span className="text-amber-700">No price set: jobs are posted as &ldquo;Quote after visit&rdquo;</span>}, about {c.estimated_duration_minutes} min</p>
                 </div>
                 {canPricing && <PriceDialog categoryId={c.id} label={c.name} current={base ? { pricingType: base.pricing_type as PricingType, amount: Number(base.amount), notes: base.notes } : null} />}
                 {canServices && <CategoryDialog initial={{ id: c.id, name: c.name, description: c.description ?? "", icon: c.icon, displayOrder: c.display_order, estimatedDurationMinutes: c.estimated_duration_minutes, allowEmergency: c.allow_emergency, isActive: c.is_active }} />}
@@ -52,7 +52,7 @@ export default async function AdminServices() {
                     <li key={x.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
                       <span className={`flex-1 ${x.is_active ? "" : "text-muted-foreground line-through"}`}>{x.name}{x.is_other && <span className="text-muted-foreground"> (catch-all)</span>}</span>
                       <span className="text-muted-foreground">{p ? priceLine({ pricing_type: p.pricing_type, base_amount: p.amount }) : "Service price"}</span>
-                      {canPricing && <PriceDialog categoryId={c.id} subcategoryId={x.id} label={`${c.name} · ${x.name}`} current={p ? { pricingType: p.pricing_type as PricingType, amount: Number(p.amount), notes: p.notes } : null} />}
+                      {canPricing && <PriceDialog categoryId={c.id} subcategoryId={x.id} label={`${c.name}, ${x.name}`} current={p ? { pricingType: p.pricing_type as PricingType, amount: Number(p.amount), notes: p.notes } : null} />}
                       {canServices && <IssueRow categoryId={c.id} sub={{ id: x.id, name: x.name, isOther: x.is_other, isActive: x.is_active }} />}
                     </li>
                   );

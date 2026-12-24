@@ -12,7 +12,10 @@ import { dispatchWhatsAppNumber, waMeLink } from "@/lib/waLinks";
 import { bookHref } from "@/lib/book-link";
 import { inr } from "@/lib/bookings";
 import { paymentsConfig } from "@/lib/payments/service";
-import { publicVisitCharge } from "@/lib/visit-fee";
+import { publicVisitCharges } from "@/lib/visit-fee";
+import { SocietyTrust } from "@/components/marketing/society-trust";
+import { FeedbackForm } from "@/components/feedback/feedback-form";
+import { getCheckLabels } from "@/lib/societies";
 import { PincodeCheck } from "@/components/marketing/pincode-check";
 import { getCatalogue, getServedAreas, type CatalogueCategory, type ServedArea } from "@/lib/catalogue";
 
@@ -26,52 +29,52 @@ export const revalidate = 300;
  */
 const PRO_STEPS = [
   { title: "Tell us what you do", body: "Your skills, your base location and how far you'll travel." },
-  { title: "Send your photo ID", body: "Only our verification team can open it. They check it before you can take jobs." },
-  { title: "Go on duty", body: "Once you're verified, open jobs near you appear in your pool, with the area, time slot and distance." },
-  { title: "Claim the ones you want", body: "First to claim gets the job. Plans changed? Release it back with a reason." },
+  { title: "Send your photo ID", body: "Only the people who check you can open it." },
+  { title: "Get approved by a society", body: "Apply to a society you work with. Its admin goes through a checklist and approves you, or tells you why not." },
+  { title: "Go on duty", body: "Our team gives you visits that match your trade and area. You see the address, the problem and the time before you set off." },
 ];
 
 /* Answers describe what the app actually does; keep them in step with it. */
-const faq = (visit: string, online: boolean) => [
+const faq = (visit: string, urgent: string | null, online: boolean) => [
   {
     q: "Who comes to my home?",
-    a: "An independent Pro who works in your area. Our team checks their photo ID before they can take any job. Once a Pro takes your job you see their name, photo and rating, and their phone number while the job is active.",
+    a: "An independent Pro who has been checked and approved by the admin of a participating society. A Pro who isn't approved can't be given a job. Once yours is chosen you see their name, photo, society and rating, and their phone number while the job is active. We don't run police or government background checks.",
+  },
+  {
+    q: "What happens after I send a request?",
+    a: "Our team reads it, looks at your photos and chooses a Pro. You get an alert when it's approved. You then pay the visit charge, and the Pro sets off for the time you picked. The job page shows every step.",
   },
   {
     q: "How is the price decided?",
-    a: `Common jobs have a fixed price, listed above and shown again while you book. Anything else is quoted: the Pro checks the problem and sends an itemised estimate. Parts or extra work are added only if you approve it in the app. ${visit} is added once the Pro reaches you.`,
+    a: "Common jobs have a fixed price, listed above and shown again while you book. Anything else is quoted: the Pro checks the problem and sends an itemised estimate. Parts or extra work are added only if you approve it in the app.",
   },
   {
-    q: "When and how do I pay?",
-    a: `You pay nothing to book. The visit charge is paid to the Pro when they arrive, before they start. You pay for the work once it's done. Pay in cash or by UPI, which goes straight to the Pro${online ? ", or pay for the work online from the job page" : ""}. A receipt appears on your job each time.`,
+    q: "What is the visit charge?",
+    a: `It pays for the Pro's visit to your home. ${visit} is shown before you send your request.${urgent ? ` For an urgent booking it is ${urgent} instead.` : ""} You pay it by UPI after we approve the request, and the Pro sets off once we've checked the payment. It is never paid in cash.`,
   },
   {
-    q: "What is the visit charge for?",
-    a: `It pays for the Pro's trip to your home. ${visit} is shown before you confirm and applies only once the Pro reaches you. If the job is cancelled before then, you owe nothing. If nobody turned up, say so in the app and the charge goes on hold while our team checks.`,
+    q: "How do I pay for the work?",
+    a: `After it's done. Pay the Pro in cash or by UPI${online ? ", or pay online from the job page" : ""}. A receipt appears on your job each time.`,
   },
   {
-    q: "Can I follow the Pro on the way?",
-    a: "You get an alert when they set off. If they share their location, you can follow them on a map until they arrive.",
-  },
-  {
-    q: "What if no Pro takes my job?",
-    a: "The job page shows we're still looking. Until a Pro takes the job you can cancel it any time, and there's nothing to pay.",
+    q: "What are the two codes for?",
+    a: "The arrival code proves the right Pro is at your door. The completion code says you've checked the work. Give the first only when the Pro is standing there, and the second only when you're happy with the job.",
   },
   {
     q: "Can I cancel a booking?",
-    a: "Yes, from the job page. Before a Pro takes it, cancel any time. After that, you can cancel online until shortly before the visit; closer than that, contact support.",
+    a: "Yes, on your own and for free, until our team approves the request. After that a Pro is booked for you, so you ask to cancel from the job page and our team decides.",
   },
   {
     q: "What if my problem isn't on the list?",
-    a: "Choose Something else, describe it in your own words and add a photo if it helps. Pros see your description, and you get an estimate to approve before any work is charged.",
+    a: "Choose Something else and describe it in your own words, with a photo. You get an estimate to approve before any work is charged.",
   },
   {
     q: "What if the problem comes back?",
-    a: "Raise a complaint from the job page. Our support team reviews it and can book a free revisit, offered first to the Pro who did the work.",
+    a: "Raise a complaint from the job page. Our support team reviews it and can book a free revisit.",
   },
   {
     q: "Is this an emergency service?",
-    a: "No. For fire, gas leaks, sparking or flooding, call 112 first. Some services accept urgent requests, which go to nearby Pros straight away, but nobody is guaranteed to be free.",
+    a: "No. For fire, gas leaks, sparking or flooding, call 112 first. Some services accept urgent requests, which our team looks at first, but nobody is guaranteed to be free.",
   },
 ];
 
@@ -119,7 +122,9 @@ const H2 = "text-balance text-[2rem] font-extrabold leading-[1.1] tracking-[-0.0
 const WRAP = "mx-auto max-w-[1240px] px-5 lg:px-8";
 
 export default async function LandingPage() {
-  const [catalogue, areas, charge] = await Promise.all([safe(getCatalogue), safe(getServedAreas), safe(publicVisitCharge)]);
+  const [catalogue, areas, charges, checks] = await Promise.all([safe(getCatalogue), safe(getServedAreas), safe(publicVisitCharges), safe(getCheckLabels)]);
+  const charge = charges?.standard ?? 0;
+  const urgent = charges?.urgent && charges.urgent !== charge && catalogue?.some((c) => c.allowEmergency) ? inr(charges.urgent) : null;
   const visit = charge ? `A ${inr(charge)} visit charge` : "The visit charge";
   const online = paymentsConfig()?.mode === "live";
   const trades = catalogue ? tradesLine(catalogue) : null;
@@ -129,9 +134,10 @@ export default async function LandingPage() {
   const search: SearchItem[] = (catalogue ?? []).flatMap((c) => c.subs.filter((s) => !s.isOther).map((s) => ({ serviceId: c.id, service: c.name, issueId: s.id, issue: s.name, price: s.price ?? c.price })));
   const whatsapp = waMeLink(dispatchWhatsAppNumber(), "Hi Tap & Toggle, I have a question.");
   const steps = [
-    { title: "Book", body: "Pick the problem, your address and a time. You see the price first, and pay nothing yet." },
-    { title: "Track", body: "A nearby Pro takes the job. You get their name, photo and rating, and an alert when they set off." },
-    { title: "Pay", body: `${charge ? `${inr(charge)} when the Pro arrives` : "The visit charge when the Pro arrives"}, and the work once it's done. Cash or UPI, with a receipt.` },
+    { title: "Send your request", body: "Pick the service, describe the problem, add a photo and choose a time. You see the price first, and sending it is free." },
+    { title: "We approve it and choose a Pro", body: `Only a society-approved Pro can be chosen. You then pay the ${charge ? `${inr(charge)} ` : ""}visit charge by UPI, and they set off once it's confirmed.` },
+    { title: "Check the Pro at your door", body: "Give the arrival code when they're there. If more work is needed, you approve the estimate first." },
+    { title: "Confirm the finished work", body: "The Pro adds photos. You check the work and give the completion code. Then you pay for the work and rate it." },
   ];
 
   return (
@@ -150,7 +156,7 @@ export default async function LandingPage() {
             </p>
             <div className="mt-7 animate-rise [animation-delay:160ms] relative z-20"><ServiceSearch items={search} /></div>
             <ul className="mt-6 flex animate-rise flex-wrap gap-x-6 gap-y-2.5 text-[15px] font-medium [animation-delay:240ms]">
-              {["ID-checked Pros", "Prices shown first", "Free to book"].map((t) => (
+              {["Society-approved Pros", "Prices shown first", "Free to send a request"].map((t) => (
                 <li key={t} className="flex items-center gap-2"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-green text-white"><Check className="h-3 w-3" strokeWidth={3.5} aria-hidden /></span>{t}</li>
               ))}
             </ul>
@@ -164,7 +170,7 @@ export default async function LandingPage() {
             <img src="/images/pro.webp" srcSet="/images/pro-sm.webp 473w, /images/pro.webp 945w" sizes="(min-width:1024px) 450px, 300px" width={945} height={1250} alt="A Tap &amp; Toggle Pro in a navy uniform" className="absolute bottom-0 right-[2%] h-[98%] w-auto max-w-none animate-rise [animation-delay:120ms] lg:right-[-2%] lg:h-[96%]" />
             <p className="absolute bottom-8 left-0 flex animate-rise items-center gap-3 rounded-2xl bg-white/95 py-3 pl-3 pr-5 text-sm shadow-lift backdrop-blur [animation-delay:420ms] lg:bottom-16 lg:left-[-4%]">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-mint text-brand-deep"><ShieldCheck className="h-5 w-5" aria-hidden /></span>
-              <span><span className="block font-bold">Photo ID checked</span><span className="text-brand-muted">before any Pro takes a job</span></span>
+              <span><span className="block font-bold">Approved by a society</span><span className="text-brand-muted">before any Pro gets a job</span></span>
             </p>
           </div>
         </div>
@@ -175,7 +181,7 @@ export default async function LandingPage() {
         <div className={WRAP}>
           <Reveal className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
             <h2 className={`${H2} lg:shrink-0 lg:whitespace-nowrap`}>What do you need fixed?</h2>
-            <p className="max-w-[56ch] text-brand-muted">Tap a job to book it at the price shown. Parts or extra work are added only if you approve them. {visit} applies once the Pro reaches you.</p>
+            <p className="max-w-[56ch] text-brand-muted">Tap a job to book it at the price shown. Parts or extra work are added only if you approve them. {visit} is paid by UPI once we approve your request.</p>
           </Reveal>
           {catalogue === null ? (
             <p className="mt-10 rounded-2xl border border-dashed p-6 text-brand-muted">The rate card couldn&apos;t load right now. Refresh to try again.</p>
@@ -236,13 +242,15 @@ export default async function LandingPage() {
         </div>
       </section>
 
+      <SocietyTrust checks={checks} heading={H2} wrap={WRAP} />
+
       <WhyUs charge={charge || null} bill={catalogue ? billExample(catalogue) : null} heading={H2} wrap={WRAP} />
 
       {/* How it works, with the example job beside it */}
       <section id="how" className="bg-brand-plate py-16 md:py-24">
         <div className={`${WRAP} grid items-center gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-20`}>
           <div>
-            <Reveal><h2 className={H2}>Three steps, all in one app</h2></Reveal>
+            <Reveal><h2 className={H2}>From request to finished work</h2></Reveal>
             <Stagger as="ol" className="mt-10 space-y-8">
               {steps.map((s, i) => (
                 <StaggerItem key={s.title} className="relative flex gap-5">
@@ -287,8 +295,8 @@ export default async function LandingPage() {
         <div className="mx-auto max-w-[1360px] rounded-[2.5rem] bg-brand-navy text-white">
           <div className={`${WRAP} grid gap-12 py-14 lg:grid-cols-[1fr_1.25fr] lg:gap-20 lg:py-20`}>
             <Reveal>
-              <h2 className="text-balance text-[2.3rem] font-extrabold leading-[1.05] tracking-[-0.04em] text-white sm:text-5xl">Pick the jobs you want.</h2>
-              <p className="mt-5 max-w-[42ch] text-lg leading-relaxed text-white/75">Jobs in your trade and your area show up in one list. You choose what to take, and the customer&apos;s details unlock when you claim it.</p>
+              <h2 className="text-balance text-[2.3rem] font-extrabold leading-[1.05] tracking-[-0.04em] text-white sm:text-5xl">Get steady work near you.</h2>
+              <p className="mt-5 max-w-[42ch] text-lg leading-relaxed text-white/75">Get approved by a society, go on duty, and our team sends you visits in your trade and area. The visit charge is collected before you travel.</p>
               <Button asChild size="xl" variant="secondary" className="mt-8"><Link href="/pro/join">Apply as a Pro<ArrowRight /></Link></Button>
             </Reveal>
             <Stagger as="ol" className="grid gap-x-10 gap-y-9 sm:grid-cols-2">
@@ -317,7 +325,7 @@ export default async function LandingPage() {
             )}
           </Reveal>
           <Reveal className="space-y-3">
-            {faq(visit, online).map((f) => (
+            {faq(visit, urgent, online).map((f) => (
               <details key={f.q} className="group rounded-2xl border bg-white transition-shadow open:shadow-raised">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-5 py-4 text-[17px] font-bold tracking-[-0.01em] [&::-webkit-details-marker]:hidden sm:px-6 sm:py-5">
                   {f.q}
@@ -327,6 +335,17 @@ export default async function LandingPage() {
               </details>
             ))}
           </Reveal>
+        </div>
+      </section>
+
+      {/* Feedback, from anyone */}
+      <section id="feedback" className="scroll-mt-20 px-3 pb-16 sm:px-5 md:pb-24">
+        <div className="mx-auto grid max-w-[1360px] gap-8 rounded-[2.5rem] bg-white p-6 sm:p-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16 lg:p-14">
+          <div>
+            <h2 className={H2}>Tell us what to fix</h2>
+            <p className="mt-4 max-w-[42ch] text-lg leading-relaxed text-brand-muted">Something broken on the site, an idea, or how your booking went. You don&apos;t need an account, and a person on our team reads every message.</p>
+          </div>
+          <FeedbackForm kinds={["problem", "suggestion", "experience"]} />
         </div>
       </section>
 

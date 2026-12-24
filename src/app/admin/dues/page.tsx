@@ -37,7 +37,7 @@ export default async function DuesPage() {
         <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2"><Link href={`/admin/pros/${r.pro_id}`} className="font-medium hover:underline">{one(r.pros)?.full_name}</Link>{r.kind === "refund" ? <Badge tone="neutral">Returned to Pro</Badge> : <Badge tone={STATUS[r.status][1]}>{STATUS[r.status][0]}</Badge>}</p>
-            <p className="mt-0.5 text-muted-foreground">{r.method === "upi" ? <>UPI <span className="select-all tabular-nums text-foreground">{r.reference}</span></> : "Cash"} · {fmtDateTime(r.created_at)}</p>
+            <p className="mt-0.5 text-muted-foreground">{r.method === "upi" ? <>UPI <span className="select-all tabular-nums text-foreground">{r.reference}</span></> : "Cash"}, {fmtDateTime(r.created_at)}</p>
           </div>
           <span className="font-semibold tabular-nums">{r.kind === "refund" && "−"}{inr(r.amount_paise / 100)}</span>
           {r.method === "upi" && r.kind !== "refund" && <ReviewDue id={r.id} status={r.status} />}
@@ -70,7 +70,7 @@ export default async function DuesPage() {
           <ul className="divide-y rounded-xl border bg-card text-sm">
             {owing.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1"><Link href={`/admin/pros/${d.id}`} className="font-medium hover:underline">{d.name}</Link><p className="mt-0.5 text-muted-foreground"><a href={`tel:${d.phone}`} className="underline-offset-4 hover:underline">{d.phone}</a>{d.last_visit_at ? ` · last visit ${fmtDate(d.last_visit_at)}` : ""}</p></div>
+                <div className="min-w-0 flex-1"><Link href={`/admin/pros/${d.id}`} className="font-medium hover:underline">{d.name}</Link><p className="mt-0.5 text-muted-foreground"><a href={`tel:${d.phone}`} className="underline-offset-4 hover:underline">{d.phone}</a>{d.last_visit_at ? `, last visit ${fmtDate(d.last_visit_at)}` : ""}</p></div>
                 <span className="font-semibold tabular-nums">{inr(d.owed)}</span>
                 <RecordDueCash proId={d.id} name={d.name} owed={Number(d.owed)} max={Number(d.owed) + Number(d.advance ?? 0)} />
               </li>

@@ -1,4 +1,6 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { ProStatus } from "@/lib/auth/context";
 
@@ -68,3 +70,14 @@ export async function listCheckItems(): Promise<CheckItem[]> {
 export async function proPhotoUrl(path: string | null): Promise<string | null> {
   return path ? (await createClient()).storage.from("pro-photos").getPublicUrl(path).data.publicUrl : null;
 }
+
+/** What society admins must check, for the public page. The list is edited in Admin, so it is read, not written there. */
+export const getCheckLabels = unstable_cache(
+  async (): Promise<string[]> => {
+    const { data, error } = await createAdminClient().from("verification_items").select("label").eq("is_active", true).eq("is_required", true).order("display_order");
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((c) => c.label as string);
+  },
+  ["public-check-labels"],
+  { revalidate: 300, tags: ["catalogue"] },
+);

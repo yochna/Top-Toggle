@@ -2,10 +2,13 @@ import "server-only";
 import { publicEnv } from "@/lib/env";
 import { geminiConfigured } from "@/lib/help/gemini";
 import { aiConfigured } from "@/lib/whatsapp/assistant";
+import { thanksTemplate } from "@/lib/whatsapp/thanks";
 import { whatsappConfig } from "@/lib/whatsapp/service";
 import { paymentsConfig } from "@/lib/payments/service";
 
 const pay = paymentsConfig();
+/** The free AI can put the admin insights into words. */
+export const helpAiConfigured = geminiConfigured();
 
 /** What is and isn't wired up. Derived from server env; never exposes values. */
 type Integration = { name: string; configured: boolean; note: string; test?: "razorpay" | "whatsapp" | "ai" | "gemini"; missing?: string[]; webhook?: string };
@@ -16,7 +19,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     name: "Scheduled worker (CRON_SECRET)",
     configured: Boolean(process.env.CRON_SECRET),
-    note: "Runs /api/cron/notifications: alerts staff about unclaimed jobs, opens expired revisit offers, retries emails and phone alerts that did not go out. Most go out right after the action that raised them.",
+    note: "Runs /api/cron/notifications: alerts staff about requests nobody has approved, sends thank-you messages, retries emails and phone alerts that did not go out. Most go out right after the action that raised them.",
   },
   {
     name: "Email notifications (Resend)",
@@ -26,7 +29,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     name: "Map tiles",
     configured: Boolean(process.env.NEXT_PUBLIC_MAP_TILE_URL),
-    note: "NEXT_PUBLIC_MAP_TILE_URL. Without it, maps are hidden and matching uses pincodes plus phone GPS where given.",
+    note: "NEXT_PUBLIC_MAP_TILE_URL. Without it, maps are hidden and addresses are matched by pincode.",
   },
   {
     name: "Address lookup from a map pin (reverse geocoding)",
@@ -60,6 +63,12 @@ export const INTEGRATIONS: Integration[] = [
     test: "whatsapp",
     missing: missing("WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_API_VERSION"),
     webhook: `${appUrl}/api/webhooks/whatsapp`,
+  },
+  {
+    name: "WhatsApp thank-you after a finished job",
+    configured: thanksTemplate() !== null,
+    note: "Sent once, only to customers who connected WhatsApp. Needs an approved message template in Meta, with the text in docs/DEPLOY.md.",
+    missing: missing("WHATSAPP_TEMPLATE_SERVICE_THANKS"),
   },
   {
     name: "Website help chat: free AI answers (Gemini)",

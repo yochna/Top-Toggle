@@ -20,7 +20,7 @@ export default async function CustomerComplaints() {
             <li key={c.id}>
               <Link href={`/app/complaints/${c.id}`} className="block rounded-2xl border bg-card p-4">
                 <div className="flex items-center justify-between gap-2"><span className="truncate font-medium">{c.subject}</span><ComplaintStatusBadge status={c.status} /></div>
-                <div className="mt-1 text-xs text-muted-foreground">{c.reference}{c.booking ? ` · ${c.booking.reference}` : ""} · {fmtDate(c.created_at)}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{c.reference}{c.booking ? `, ${c.booking.reference}` : ""}, {fmtDate(c.created_at)}</div>
               </Link>
             </li>
           ))}

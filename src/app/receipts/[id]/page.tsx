@@ -37,7 +37,7 @@ export default async function ReceiptPage(props: { params: Promise<{ id: string 
         <header className="flex items-start justify-between gap-6 border-b pb-6">
           <div>
             <h1 className="font-display text-xl font-bold">{r.business.name}</h1>
-            <p className="text-sm text-muted-foreground">{[r.business.phone, r.business.email].filter(Boolean).join(" · ")}</p>
+            <p className="text-sm text-muted-foreground">{[r.business.phone, r.business.email].filter(Boolean).join(", ")}</p>
           </div>
           <div className="text-right">
             <div className="text-sm text-muted-foreground">Payment receipt</div>
@@ -47,17 +47,17 @@ export default async function ReceiptPage(props: { params: Promise<{ id: string 
         </header>
         <dl className="grid grid-cols-[140px_1fr] gap-y-2 py-6 text-sm">
           <dt className="text-muted-foreground">Received from</dt><dd>{r.customer ?? "Customer"}{where ? `, ${where}` : ""}</dd>
-          <dt className="text-muted-foreground">For</dt><dd>{r.booking.service}{r.booking.issue ? ` · ${r.booking.issue}` : ""} (job {r.booking.reference})</dd>
+          <dt className="text-muted-foreground">For</dt><dd>{r.booking.service}{r.booking.issue ? `, ${r.booking.issue}` : ""} (job {r.booking.reference})</dd>
           {r.pro && <><dt className="text-muted-foreground">Work done by</dt><dd>{r.pro}</dd></>}
           <dt className="text-muted-foreground">Paid on</dt><dd>{fmtDate(r.paid_at, tz)}</dd>
-          <dt className="text-muted-foreground">Method</dt><dd>{PAYMENT_METHOD_LABEL[r.method] ?? r.method}{r.reference ? ` · Ref ${r.reference}` : ""}</dd>
+          <dt className="text-muted-foreground">Method</dt><dd>{PAYMENT_METHOD_LABEL[r.method] ?? r.method}{r.reference ? `, Ref ${r.reference}` : ""}</dd>
         </dl>
         <div className="flex items-center justify-between rounded-xl bg-secondary px-5 py-4">
           <span className="font-medium">Amount received</span>
           <span className="text-2xl font-semibold tabular">{inr(r.amount)}</span>
         </div>
         <p className="mt-4 text-sm text-muted-foreground">
-          Account for this job today: total {inr(r.payable)} · paid {inr(r.paid_total)} · balance {inr(r.balance)}
+          Account for this job today: total {inr(r.payable)}, paid {inr(r.paid_total)}, balance {inr(r.balance)}
         </p>
         <footer className="mt-8 flex items-center justify-between border-t pt-4 text-xs text-muted-foreground">
           <span>Computer-generated receipt. No signature required.</span>

@@ -84,7 +84,7 @@ export default async function VisitCharges(props: { searchParams: Promise<{ view
                   {r.dispute_reason && <p className="mt-2">Customer: &ldquo;{r.dispute_reason}&rdquo;</p>}
                   {r.resolution_note && <p className="mt-1 text-muted-foreground">Decision: {r.resolution_note}</p>}
                 </div>
-                <p className="text-right text-sm tabular-nums"><span className="font-semibold">{inr(r.amount_paise / 100)}</span><span className="block text-xs text-muted-foreground">platform {inr(r.platform_paise / 100)} · Pro {inr(r.pro_paise / 100)}</span></p>
+                <p className="text-right text-sm tabular-nums"><span className="font-semibold">{inr(r.amount_paise / 100)}</span><span className="block text-xs text-muted-foreground">platform {inr(r.platform_paise / 100)}, Pro {inr(r.pro_paise / 100)}</span></p>
                 {["claimed", "disputed", "confirmed"].includes(r.status) && <VisitFeeDecision feeId={r.id} status={r.status} canReopen={b?.status === "arrived"} />}
               </li>
             );

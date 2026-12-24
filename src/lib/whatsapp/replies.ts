@@ -38,15 +38,22 @@ export function parseCommand(text: string): Command | null {
 
 const money = (n: number) => `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 export const STATUS: Record<string, string> = {
-  open: "looking for a Pro", assigned: "Pro assigned", on_the_way: "Pro on the way", arrived: "Pro has arrived", in_progress: "work in progress",
-  awaiting_approval: "estimate waiting for your approval", work_completed: "work completed", closed: "closed", cancelled: "cancelled",
+  open: "waiting for approval", assigned: "approved", on_the_way: "Pro on the way", arrived: "Pro has arrived", in_progress: "work in progress",
+  awaiting_approval: "estimate waiting for your approval", work_completed: "work done, waiting for your completion code", closed: "completed", cancelled: "cancelled",
 };
+
+/** Approved bookings wait for the visit charge before the Pro sets off. */
+export function statusText(b: ChatBooking): string {
+  if (b.status === "assigned" && b.visit_charge?.status === "due") return "approved, visit charge to be paid on the booking page";
+  if (b.status === "assigned" && b.visit_charge?.status === "checking") return "approved, we are checking your payment";
+  return STATUS[b.status] ?? b.status;
+}
 
 export function describeBookings(list: ChatBooking[], appUrl: string): string {
   if (!list.length) return "I couldn't find any bookings on your account.";
   return list.slice(0, 3).map((b) => [
     `*${b.reference}* ${b.issue ?? b.service}, ${b.when}`,
-    `Status: ${STATUS[b.status] ?? b.status}`,
+    `Status: ${statusText(b)}`,
     b.technician && b.status !== "cancelled" ? `Pro: ${b.technician}` : null,
     b.pending_estimate ? `Estimate to approve in the app: ${money(b.pending_estimate)}` : null,
     b.payment && b.payment.due > 0 ? `Balance due: ${money(b.payment.due)}` : null,
@@ -64,11 +71,11 @@ export const say = {
   badCode: "That code didn't work. Codes last 10 minutes and work once. Make a new one from Account in the app.",
   stopped: "You won't get any more replies here. Send START to chat again.",
   started: "Welcome back. Send MENU to see what I can do.",
-  human: "I've passed this chat to our team. A person will reply here.",
+  human: "I've passed this chat to our team. A person will reply here. We aim to respond within 48–72 hours.",
   danger: "If you smell gas, see sparks or fire, or someone is hurt: move to safety and call 112 now.",
   slow: "That's a lot of messages at once. Give me a few minutes, or send HUMAN to talk to a person.",
-  book: (appUrl: string) => `Book here: ${appUrl}/app/book\nYour booking is made only when you confirm it on that page.`,
-  prices: (appUrl: string, visit: number) => `Rate card: ${appUrl}/#services${visit > 0 ? `\nA ${money(visit)} visit charge applies once a Pro reaches you.` : ""}`,
+  book: (appUrl: string) => `Book here: ${appUrl}/app/book\nYour request is sent only when you confirm it on that page. Our team then checks it.`,
+  prices: (appUrl: string, visit: number) => `Rate card: ${appUrl}/#services${visit > 0 ? `\nA ${money(visit)} visit charge is paid by UPI after we approve your request.` : ""}`,
   nothingPending: "There's nothing waiting for a yes. Send MENU to see what I can do.",
   dropped: "Okay, I won't do that.",
   unsafe: (appUrl: string) => `I can't confirm that from here. Check ${appUrl}/app for the latest, or send HUMAN to talk to a person.`,
@@ -84,12 +91,12 @@ const HAS_PRO = ["assigned", "on_the_way", ...ON_SITE];
 const BE = "(?:is|are|was|were|has been|have been|has|have|been|'s|got|now)\\s+(?:now |already |successfully |just |all )?";
 /** A claim about the customer's booking, and what must be true in the backend's answer for it to be said. */
 const CLAIMS: { re: RegExp; ok: (b: ChatBooking) => boolean }[] = [
-  { re: new RegExp(`\\b(?:booking|visit|appointment|service|you)\\b[^.!?\\n]{0,40}(?:${BE})(?:booked|confirmed|scheduled)\\b`, "gi"), ok: (b) => b.status !== "cancelled" },
+  { re: new RegExp(`\\b(?:booking|visit|appointment|service|you)\\b[^.!?\\n]{0,40}(?:${BE})(?:booked|confirmed|scheduled)\\b`, "gi"), ok: (b) => !["open", "cancelled"].includes(b.status) },
   { re: new RegExp(`(?:${BE})(?:been )?assigned\\b`, "gi"), ok: (b) => HAS_PRO.includes(b.status) && !!b.technician },
   { re: /\b(?:is|are|'s) (?:now |already )?(?:on (?:the|their|his|her) way|en route)\b/gi, ok: (b) => b.status === "on_the_way" },
   { re: /\b(?:has|have|'s|already|just) (?:already |just )?(?:arrived|reached)\b/gi, ok: (b) => ON_SITE.includes(b.status) },
   { re: new RegExp(`\\bestimate\\b[^.!?\\n]{0,30}(?:${BE})(?:approved|accepted)\\b`, "gi"), ok: (b) => !b.pending_estimate && ["in_progress", "work_completed", "closed"].includes(b.status) },
-  { re: new RegExp(`(?:\\bpayment\\b[^.!?\\n]{0,30}(?:${BE})(?:received|confirmed|successful|completed?)|(?:${BE})(?:fully )?paid)\\b`, "gi"), ok: (b) => (b.payment?.paid ?? 0) > 0 },
+  { re: new RegExp(`(?:\\bpayment\\b[^.!?\\n]{0,30}(?:${BE})(?:received|confirmed|successful|completed?)|(?:${BE})(?:fully )?paid)\\b`, "gi"), ok: (b) => (b.payment?.paid ?? 0) > 0 || b.visit_charge?.status === "paid" },
   { re: new RegExp(`(?:\\brefund\\b[^.!?\\n]{0,40}(?:${BE})(?:processed|completed?|issued|sent|credited|approved)|(?:${BE})refunded)\\b`, "gi"), ok: (b) => (b.payment?.refunded ?? 0) > 0 || (b.online_refunds ?? []).some((r) => r.status === "processed") },
   { re: new RegExp(`(?:${BE})cancell?ed\\b`, "gi"), ok: (b) => b.status === "cancelled" },
   { re: new RegExp(`\\bcomplaint\\b[^.!?\\n]{0,40}(?:${BE})(?:raised|registered|logged|filed|submitted|resolved)\\b`, "gi"), ok: (b) => (b.complaints ?? []).length > 0 },

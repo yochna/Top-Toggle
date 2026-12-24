@@ -12,11 +12,11 @@ import { cn } from "@/lib/utils";
  * as an example; nothing is live data.
  */
 const STEPS = [
-  { label: "Request sent", line: "Sent to Pros who do electrical work near NIBM." },
-  { label: "Pro accepted", line: "The first Pro to take it gets the job. You see their name and rating." },
-  { label: "On the way", line: "Follow them on the map while they travel, if they share location." },
-  { label: "Working", line: "Extra parts? You approve the estimate first." },
-  { label: "Done", line: "Pay the Pro by cash or UPI, get a receipt, then rate the visit." },
+  { label: "Request sent", line: "You describe the problem, add a photo and pick a time." },
+  { label: "Approved", line: "Our team approves it and chooses a society-approved Pro." },
+  { label: "On the way", line: "The Pro sets off once your visit charge is confirmed." },
+  { label: "Working", line: "You gave the arrival code at the door. Extra work needs your yes first." },
+  { label: "Completed", line: "You checked the work and gave the completion code. Now rate the visit." },
 ];
 
 // Route on the 360×200 map, from the Pro's base to the home.
@@ -138,7 +138,7 @@ export function HeroDemo() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="font-display text-lg font-semibold leading-snug text-brand-charcoal">Ceiling fan not spinning</p>
-              <p className="text-sm text-brand-muted">Electrician · NIBM, Pune · 4–6 pm</p>
+              <p className="text-sm text-brand-muted">Electrician in NIBM, Pune, 4 pm to 5 pm</p>
             </div>
             <span className="shrink-0 rounded-full bg-brand-mint px-2.5 py-1 text-xs font-semibold tabular-nums text-brand-deep">₹200</span>
           </div>
