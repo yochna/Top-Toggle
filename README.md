@@ -150,7 +150,9 @@ answers. `scripts/e2e/bookings.mjs` covers urgent bookings, rejection, cancellin
 before and after approval, refunds, two customers racing for one slot, low ratings, history, profile
 photo, feedback, the thank-you message and the staff date filters. `scripts/e2e/hardening.mjs` then covers sign-in links, staff roles,
 address privacy, suspension, missed visits, complaints, disputes and email retry,
-and `scripts/e2e/alerts-help.mjs` covers phone alerts, live alerts and the help chat.
+`scripts/e2e/alerts-help.mjs` covers phone alerts, live alerts and the help chat,
+`scripts/e2e/access.mjs` tries every booking and society call as people who may not make it, and
+`scripts/e2e/screens.mjs` opens every page of every role on a phone and a desktop.
 Razorpay, Meta, the AI provider, Resend and the push service are replaced by the stand-in in
 `scripts/e2e/fake-providers.cjs` (its header shows how to start the app with
 it); without it those parts are skipped. Seeds its

@@ -44,7 +44,9 @@ export function buildInsights(d: InsightData): Insight[] {
   const wd = d.weekdays.filter((w) => w.of >= 2).map((w) => ({ ...w, avg: w.n / w.of }));
   const mean = d.bookings / d.days;
   const top = [...wd].sort((a, b) => b.avg - a.avg)[0];
-  if (top && top.n >= MIN_GROUP && top.avg >= mean * 1.3) add("weekday", "watch", `${DAY[top.day]} is your busiest day`, `${top.avg.toFixed(1)} requests each ${DAY[top.day]} against ${mean.toFixed(1)} on an average day.`, `Have more Pros on duty on ${DAY[top.day]}s.`);
+  // One busy Friday isn't a pattern: requests must have come in on three of them.
+  const seen = top ? d.per_day.filter((p) => p.n > 0 && (new Date(`${p.day}T00:00:00Z`).getUTCDay() || 7) === top.day).length : 0;
+  if (top && seen >= 3 && top.n >= MIN_GROUP && top.avg >= mean * 1.3) add("weekday", "watch", `${DAY[top.day]} is your busiest day`, `${top.avg.toFixed(1)} requests on an average ${DAY[top.day]} against ${mean.toFixed(1)} on an average day.`, `Have more Pros on duty on ${DAY[top.day]}s.`);
 
   const hoursTotal = d.hours.reduce((n, h) => n + h.n, 0);
   const peak = [...d.hours].sort((a, b) => b.n - a.n)[0];

@@ -17,7 +17,7 @@ import { PaymentPanel } from "@/components/billing/payments";
 import { Stars } from "@/components/billing/review";
 import { AssignPanel } from "@/components/admin/assign";
 import { NoteForm, StaffCancel } from "@/components/admin/jobs";
-import { CancellationDecision, MarkReviewing, OfficeArrival, RejectRequest, SettleCharge, VisitPayments } from "@/components/admin/booking-review";
+import { CancellationDecision, MarkReviewing, OfficeArrival, RejectRequest, SettleCharge, TakeBack, VisitPayments } from "@/components/admin/booking-review";
 import { PhotoGrid } from "@/components/booking/photo-grid";
 import { VISIT_PAYMENT_LABEL } from "@/lib/bookings";
 
@@ -98,6 +98,9 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
                 {pro.phone && <a href={`tel:${pro.phone}`} aria-label={`Call ${pro.name}`} className="flex h-10 w-10 items-center justify-center rounded-full border text-primary hover:bg-secondary"><Phone className="h-4 w-4" /></a>}
               </div>
             ) : <p className="text-sm text-muted-foreground">{b.status === "open" ? "Check the problem, photos and address. Choosing a Pro approves the request, and the customer is then asked to pay the visit charge." : "No Pro on this job."}</p>}
+            {pro && !old && ctx.can("bookings.assign") && ["on_the_way", "arrived", "in_progress", "awaiting_approval"].includes(b.status) && (
+              <div className="mt-4 space-y-2 border-t pt-4"><p className="text-sm text-muted-foreground">Can&apos;t they come, or can&apos;t they finish?</p><TakeBack bookingId={b.id} name={pro.name} /></div>
+            )}
             {canAssign && (pro ? (
               <details className="mt-4 border-t pt-3"><summary className="min-h-9 cursor-pointer text-sm font-semibold text-brand-deep">Change Pro</summary><div className="mt-3"><AssignPanel bookingId={b.id} suggestions={suggestions} currentProId={b.proId} /></div></details>
             ) : <div className="mt-4"><AssignPanel bookingId={b.id} suggestions={suggestions} currentProId={b.proId} /></div>)}

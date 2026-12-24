@@ -8,7 +8,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/lib/use-action";
 import { decideCancellation, rejectBooking, startReview } from "@/lib/actions/bookings";
-import { officeConfirmArrival, reviewVisitPayment, settleVisitCharge } from "@/lib/actions/visits";
+import { officeConfirmArrival, reviewVisitPayment, settleVisitCharge, takeBackBooking } from "@/lib/actions/visits";
 import { recordPayout } from "@/lib/actions/admin";
 import { fmtDateTime, inr } from "@/lib/bookings";
 import type { ActionResult } from "@/lib/actions";
@@ -45,10 +45,14 @@ export function ReasonDialog({ label, title, desc, placeholder, action, variant 
 }
 
 export const RejectRequest = ({ bookingId }: { bookingId: string }) => (
-  <ReasonDialog label="Don't accept" title="Don't accept this request" desc="The customer sees your reason. Nothing has been paid yet." placeholder="For example: we don't cover this kind of work yet" danger action={(reason) => rejectBooking({ bookingId, reason })} />
+  <ReasonDialog label="Don't accept" title="Don't accept this request" desc="The customer sees your reason. If they already paid the visit charge, it is marked for a refund." placeholder="For example: we don't cover this kind of work yet" danger action={(reason) => rejectBooking({ bookingId, reason })} />
 );
 export const OfficeArrival = ({ bookingId }: { bookingId: string }) => (
   <ReasonDialog label="Confirm arrival without a code" title="Confirm the Pro has arrived" desc="Only after you have spoken to the customer. Write how you checked. This is kept in the audit log." placeholder="For example: called the customer, they said the Pro is at the door" size="sm" action={(reason) => officeConfirmArrival({ bookingId, reason })} />
+);
+/** After a Pro has set off, "Change Pro" no longer works: they may be at the door. This takes the job back first. */
+export const TakeBack = ({ bookingId, name }: { bookingId: string; name: string }) => (
+  <ReasonDialog label="Take the job back" title={`Take this job back from ${name}`} desc="Call them first. The customer is told that we are choosing another Pro, and what they paid stays paid. Only staff see your reason." placeholder="For example: has not arrived and doesn't answer" size="sm" action={(reason) => takeBackBooking({ bookingId, reason })} />
 );
 
 /** Our team looks for the money in the bank or UPI app. The customer's word or a screenshot is never enough. */

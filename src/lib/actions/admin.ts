@@ -64,7 +64,7 @@ export async function verifyPro(input: unknown): Promise<ActionResult> {
   const { error } = await s.rpc("review_pro", { p_pro_id: p.data.proId, p_action: "approve", p_note: null });
   revalidatePath("/admin", "layout");
   if (error) return fromDbError(error, "Could not verify the Pro.");
-  return { ok: true, message: "Verified. We've told them to go on duty." };
+  return { ok: true, message: "Identity checked. They need a society's approval to get jobs." };
 }
 
 /** Opens an ID document through a one-minute signed link. RLS on storage repeats the check. */

@@ -98,6 +98,8 @@ BEGIN
   END IF;
   UPDATE public.profiles SET avatar_path = p_path WHERE id = auth.uid();
 END $$;
+-- Only through the function above, which checks the file.
+REVOKE UPDATE (avatar_path) ON public.profiles FROM authenticated;
 
 -- A Pro can take their photo down as well as change it.
 SELECT public.tt_patch('public.set_pro_photo',

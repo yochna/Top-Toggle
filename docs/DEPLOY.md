@@ -3,7 +3,7 @@
 Production = one Supabase project + one Vercel project. Work top to bottom;
 each step says how to check it.
 
-Checked already: `npm run build` succeeds , and the
+Checked already: `npm run build` succeeds, and the
 service-role key, `CRON_SECRET` and `RESEND_API_KEY` do not appear in the
 browser bundle (`.next/static`).
 
@@ -61,6 +61,13 @@ modify or drop v1 tables.
     - **No Pro can be given a new job until a society has approved them**, including Pros
       staff approved earlier. Do step 4b the same day.
     - Nothing is deleted.
+    - The visit time slots become one hour long (they were two). Change it in Admin → Settings.
+    - **If one fails halfway:** each file is applied as a whole or not at all, so the database stays as it was
+      before that file. Files that finished stay applied. Read the error, fix the cause and run the same `db push`
+      again: it continues with the failed file. Never edit or re-run a file that already finished; add a new one.
+    - **To go back:** before customers use the new flow, restore the backup and redeploy the previous Vercel
+      deployment. After that a restore loses the bookings made since, so fix forward with a new migration.
+      Rolling back only the app doesn't work: the old app can't book on the new schema.
   - If you have a local `20261230000000_visit_fee_razorpay_whatsapp_primitives.sql`
     from another tool, don't apply it. It isn't in this repository and overlaps
     these migrations.

@@ -40,7 +40,7 @@ export function SocietyDialog({ society }: { society?: AdminSociety }) {
           <Field id="so-pin" label="Pincode" value={v.pincode} onChange={set("pincode")} error={errors.pincode} inputMode="numeric" maxLength={6} />
           <Field id="so-addr" label="Address (optional)" value={v.address} onChange={set("address")} error={errors.address} maxLength={300} />
         </div>
-        <label className="flex items-center justify-between gap-3 text-sm"><span>Active<span className="block text-xs text-muted-foreground">When off, its approvals stop counting and Pros can&apos;t apply.</span></span><Switch checked={v.active} onCheckedChange={(b) => setV((p) => ({ ...p, active: b }))} /></label>
+        <label className="flex items-center justify-between gap-3 text-sm"><span>Active<span className="block text-xs text-muted-foreground">When off, its approvals stop counting, visits its Pros haven&apos;t started come back to you, and Pros can&apos;t apply.</span></span><Switch checked={v.active} onCheckedChange={(b) => setV((p) => ({ ...p, active: b }))} /></label>
         <DialogFooter><Button loading={pending} onClick={save}>Save society</Button></DialogFooter>
       </DialogContent>
     </Dialog>
@@ -56,8 +56,8 @@ export function SocietyAdmins({ society }: { society: AdminSociety }) {
         <p key={a.email} className="flex items-center gap-3 text-sm"><span className="min-w-0 flex-1 truncate">{a.name ? `${a.name}, ` : ""}{a.email}</span><Button size="sm" variant="ghost" loading={pending} onClick={() => run(() => setSocietyAdmin({ societyId: society.id, email: a.email, active: false }))}>Remove</Button></p>
       ))}
       {society.admins.length === 0 && <p className="text-sm text-amber-800">No admin yet, so nobody can approve Pros here.</p>}
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void run(() => setSocietyAdmin({ societyId: society.id, email, active: true }), { onSuccess: () => setEmail("") }); }}>
-        <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email they signed up with" aria-label={`Add an admin to ${society.name}`} />
+      <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void run(() => setSocietyAdmin({ societyId: society.id, email, active: true }), { onSuccess: () => setEmail("") }); }}>
+        <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email they signed up with" className="min-w-0 flex-1 basis-48" aria-label={`Add an admin to ${society.name}`} />
         <Button type="submit" variant="outline" loading={pending} disabled={!email.trim()}>Add admin</Button>
       </form>
     </div>
@@ -73,7 +73,7 @@ export function CheckItemDialog({ item, nextOrder }: { item?: CheckItem; nextOrd
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) setV(blank); }}>
       <DialogTrigger asChild><Button size="sm" variant="outline">{item ? "Edit" : "Add a check"}</Button></DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>{item ? "Edit check" : "Add a check"}</DialogTitle><DialogDescription>Every society admin works through this list. A Pro can be approved only when all required checks have passed.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{item ? "Edit check" : "Add a check"}</DialogTitle><DialogDescription>Every society admin works through this list. A Pro can be approved only when all required checks have passed. If you add a required check, Pros who are already approved get no new jobs until it is done.</DialogDescription></DialogHeader>
         <Field id="ci-label" label="Name" value={v.label} onChange={(x) => setV({ ...v, label: x })} maxLength={80} />
         <div className="space-y-1.5"><Label htmlFor="ci-help">What to look at</Label><Textarea id="ci-help" rows={2} maxLength={300} value={v.help} onChange={(e) => setV({ ...v, help: e.target.value })} /></div>
         <label className="flex items-center justify-between text-sm">Required for approval<Switch checked={v.required} onCheckedChange={(b) => setV({ ...v, required: b })} /></label>

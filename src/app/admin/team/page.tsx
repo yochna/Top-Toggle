@@ -39,7 +39,7 @@ export default async function AdminTeam() {
                     <div className="font-medium">{p?.full_name ?? p?.email ?? "—"} {me && <span className="text-muted-foreground">(you)</span>} {!m.is_active && <Badge tone="neutral">No access</Badge>}</div>
                     <div className="text-xs text-muted-foreground">{[p?.email, p?.phone].filter(Boolean).join(", ")}</div>
                   </td>
-                  {(roles.data ?? []).map((r) => <td key={r.id} className="px-4 py-2.5 text-center"><RoleToggle userId={m.user_id} roleId={r.id} on={has(m.user_id, r.id)} disabled={me} /></td>)}
+                  {(roles.data ?? []).map((r) => <td key={r.id} className="px-4 py-2.5 text-center"><RoleToggle label={`${r.name} for ${p?.full_name ?? p?.email ?? "this person"}`} userId={m.user_id} roleId={r.id} on={has(m.user_id, r.id)} disabled={me} /></td>)}
                   <td className="px-4 py-2.5 text-right">{!me && <ActiveToggle userId={m.user_id} active={m.is_active} />}</td>
                 </tr>
               );

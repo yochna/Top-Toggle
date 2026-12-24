@@ -26,7 +26,7 @@ const METHOD: Record<string, string> = { code: "arrival code", customer: "custom
 type Row = {
   id: string; booking_id: string; amount_paise: number; platform_paise: number; pro_paise: number; status: keyof typeof STATUS; arrived_at: string; location_check: string;
   distance_m: number | null; confirm_method: string | null; dispute_reason: string | null; resolution_note: string | null;
-  bookings: { reference: string; status: string } | { reference: string; status: string }[] | null; pros: { full_name: string } | { full_name: string }[] | null;
+  bookings: { reference: string; status: string; flow: number } | { reference: string; status: string; flow: number }[] | null; pros: { full_name: string } | { full_name: string }[] | null;
 };
 
 export default async function VisitCharges(props: { searchParams: Promise<{ view?: string }> }) {
@@ -35,7 +35,7 @@ export default async function VisitCharges(props: { searchParams: Promise<{ view
   const view = VIEWS.find((v) => v.key === searchParams.view)?.key ?? "attention";
   const s = await createClient();
   let q = s.from("visit_fees")
-    .select("id, booking_id, amount_paise, platform_paise, pro_paise, status, arrived_at, location_check, distance_m, confirm_method, dispute_reason, resolution_note, bookings(reference, status), pros(full_name)")
+    .select("id, booking_id, amount_paise, platform_paise, pro_paise, status, arrived_at, location_check, distance_m, confirm_method, dispute_reason, resolution_note, bookings(reference, status, flow), pros(full_name)")
     .order("arrived_at", { ascending: false }).limit(300);
   if (view === "attention") q = q.or("status.eq.disputed,and(status.eq.claimed,review_alerted_at.not.is.null)");
   else if (view === "closed") q = q.in("status", ["waived", "refunded"]);
@@ -85,7 +85,7 @@ export default async function VisitCharges(props: { searchParams: Promise<{ view
                   {r.resolution_note && <p className="mt-1 text-muted-foreground">Decision: {r.resolution_note}</p>}
                 </div>
                 <p className="text-right text-sm tabular-nums"><span className="font-semibold">{inr(r.amount_paise / 100)}</span><span className="block text-xs text-muted-foreground">platform {inr(r.platform_paise / 100)}, Pro {inr(r.pro_paise / 100)}</span></p>
-                {["claimed", "disputed", "confirmed"].includes(r.status) && <VisitFeeDecision feeId={r.id} status={r.status} canReopen={b?.status === "arrived"} />}
+                {["claimed", "disputed", "confirmed"].includes(r.status) && <VisitFeeDecision feeId={r.id} status={r.status} canReopen={b?.status === "arrived" && b.flow === 1} />}
               </li>
             );
           })}

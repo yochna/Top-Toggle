@@ -77,10 +77,26 @@ app-store badges or round-the-clock support are shown, because none exist yet.
 If behaviour changes, update the claim in `src/app/(marketing)/page.tsx` in
 the same change.
 
+## Rules waiting for the owner's approval
+
+These follow from the booking flow but were chosen while building it. Say so if one should differ.
+
+- **Taking a job back.** Staff can take a job back from a Pro who is late or can't finish. The customer's
+  payment stays. If the first Pro had already arrived, their visit share stays theirs, and the next Pro gets
+  no automatic share: staff settle that by hand.
+- **Closing a society.** Its approvals stop counting. Visits its Pros haven't started come back to staff, and
+  waiting bookings can go to any approved Pro.
+- **A new required check** pauses new jobs for Pros already approved until it is done. Visits already promised go ahead.
+- **A new phone number** sends an approved Pro back for the phone check, and can't be saved during a job.
+- **Staff on their own booking** are treated as customers: a colleague has to approve, cancel or refund it.
+- **Alerts to staff:** a Pro still travelling one hour after the visit time, or a job unfinished 24 hours after it.
+- The customer must rate the last completed visit before booking again.
+
 ## Known gaps
 
-- Staff pages are only partly covered by browser tests (roles, Pro review,
-  payments, jobs, WhatsApp inbox). The others were checked by hand.
+
+- Every staff page is opened by a browser test, which checks that it loads, fits
+  and names its controls. Not every button on them is pressed by one.
 - Pro-side job timeline reuses customer-facing event wording.
 - Email links work only in the browser that asked for them (the code flow).
   Someone who opens a confirmation on another device signs in with their

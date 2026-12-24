@@ -46,6 +46,13 @@ test("too few bookings never lead to a price suggestion", () => {
   assert.ok(!few.some((i) => i.kind === "price"));
 });
 
+test("one busy day is not called a busy weekday", () => {
+  const fridays = ["2026-12-04", "2026-12-11", "2026-12-18", "2026-12-25"];
+  const says = (counts: number[]) => buildInsights({ ...empty, bookings: 40, weekdays: [{ day: 5, n: 40, of: 4 }], per_day: fridays.map((day, i) => ({ day, n: counts[i] })) }).some((i) => i.id === "weekday");
+  assert.equal(says([40, 0, 0, 0]), false);
+  assert.equal(says([10, 10, 10, 10]), true);
+});
+
 test("a service nobody can do is raised at once, with the reason", () => {
   const [i] = buildInsights({ ...empty, bookings: 1, categories: [{ ...cat, n: 1, pros: 0 }] });
   assert.equal(i.kind, "act");

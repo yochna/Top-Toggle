@@ -149,6 +149,8 @@ BEGIN
 END $$;
 CREATE TRIGGER trg_society_admin_alone BEFORE INSERT OR UPDATE ON public.society_admins FOR EACH ROW EXECUTE FUNCTION public.tt_society_admin_alone();
 CREATE TRIGGER trg_society_admin_alone BEFORE INSERT ON public.pros FOR EACH ROW EXECUTE FUNCTION public.tt_society_admin_alone();
+CREATE TRIGGER trg_society_admin_alone_back BEFORE UPDATE OF status ON public.pros FOR EACH ROW
+  WHEN (OLD.status = 'deactivated' AND NEW.status <> 'deactivated') EXECUTE FUNCTION public.tt_society_admin_alone();
 CREATE TRIGGER trg_society_admin_alone BEFORE INSERT OR UPDATE OF is_active ON public.staff_members FOR EACH ROW WHEN (NEW.is_active) EXECUTE FUNCTION public.tt_society_admin_alone();
 
 -- Required checks that are not done yet for one membership.
@@ -527,18 +529,20 @@ END $$;
 -- that approved them have to look at the changed parts again as well.
 CREATE FUNCTION public.tt_recheck_societies() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE m record;
+DECLARE m record; v_phone boolean := TG_ARGV[0] = 'phone';
 BEGIN
-  FOR m IN UPDATE public.society_pros SET status = 'pending', decided_at = NULL, decided_by = NULL, reason = 'Details changed', updated_at = now()
+  FOR m IN UPDATE public.society_pros SET status = 'pending', decided_at = NULL, decided_by = NULL, reason = CASE WHEN v_phone THEN 'Phone number changed' ELSE 'Details changed' END, updated_at = now()
            WHERE pro_id = NEW.id AND status = 'approved' RETURNING id, society_id LOOP
-    DELETE FROM public.society_pro_checks WHERE membership_id = m.id AND item_key IN ('identity_document', 'photo_match', 'phone');
-    PERFORM public.tt_society_event(m.id, 'back_to_pending', 'The Pro''s details or ID changed');
-    PERFORM public.tt_notify_society(m.society_id, 'society.recheck', NEW.full_name || ' needs checking again', 'Their details or ID changed.', '/society/pros/' || m.id, m.id);
+    DELETE FROM public.society_pro_checks WHERE membership_id = m.id AND item_key = ANY (CASE WHEN v_phone THEN ARRAY['phone'] ELSE ARRAY['identity_document', 'photo_match', 'phone'] END);
+    PERFORM public.tt_society_event(m.id, 'back_to_pending', CASE WHEN v_phone THEN 'The Pro changed their phone number' ELSE 'The Pro''s details or ID changed' END);
+    PERFORM public.tt_notify_society(m.society_id, 'society.recheck', NEW.full_name || ' needs checking again', CASE WHEN v_phone THEN 'Their phone number changed. Call the new one.' ELSE 'Their details or ID changed.' END, '/society/pros/' || m.id, m.id);
   END LOOP;
   RETURN NULL;
 END $$;
 CREATE TRIGGER trg_pro_recheck_societies AFTER UPDATE OF status ON public.pros FOR EACH ROW
   WHEN (OLD.status = 'approved' AND NEW.status IN ('pending', 'rejected')) EXECUTE FUNCTION public.tt_recheck_societies();
+CREATE TRIGGER trg_pro_recheck_phone AFTER UPDATE OF phone ON public.pros FOR EACH ROW
+  WHEN (OLD.phone IS DISTINCT FROM NEW.phone AND OLD.status = 'approved' AND NEW.status = 'approved') EXECUTE FUNCTION public.tt_recheck_societies('phone');
 
 -- ---------------------------------------------------------------------------
 -- 6. Existing functions that change
@@ -560,6 +564,13 @@ SELECT public.tt_patch('public.review_pro_document',
   'IF NOT (public.has_permission(''pros.approve'') OR EXISTS (SELECT 1 FROM public.pro_documents x JOIN public.pros y ON y.id = x.pro_id WHERE x.id = p_document_id AND public.society_can_view_pro(y.user_id))) THEN
     RAISE EXCEPTION ''not allowed'' USING ERRCODE = ''42501'';
   END IF;');
+-- A new number has to be called again, so it can't change in the middle of a job.
+SELECT public.tt_patch('public.save_pro_profile',
+  '  INSERT INTO public.pros(user_id', '  IF v_old.status = ''approved'' AND v_old.phone IS DISTINCT FROM p_phone AND public.tt_pro_has_active_job(v_old.id) THEN
+    RAISE EXCEPTION ''Finish or release your current job before changing your phone number.'' USING ERRCODE = ''P0001'';
+  END IF;
+
+  INSERT INTO public.pros(user_id');
 SELECT public.tt_patch('public.review_pro',
   'You are verified. Welcome aboard!', 'Your account is approved',
   'Go on duty to start seeing jobs near you.', 'You can take jobs once a society has approved you too.');
@@ -568,6 +579,11 @@ SELECT public.tt_patch('public.my_context',
   '''addresses'',', '''societies'', (SELECT coalesce(jsonb_agg(jsonb_build_object(''id'', s.id, ''name'', s.name) ORDER BY s.name), ''[]''::jsonb)
       FROM public.society_admins a JOIN public.society s ON s.id = a.society_id AND s.is_active WHERE a.user_id = auth.uid() AND a.is_active),
     ''addresses'',');
+
+-- Staff can't record money on a job they booked themselves, just as they can't refund it.
+SELECT public.tt_patch('public.tt_no_self_dealing', 'WHEN ''refunds'' THEN', 'WHEN ''payment_transactions'' THEN (SELECT booking_id FROM public.payments WHERE id = (to_jsonb(NEW)->>''payment_id'')::uuid)
+    WHEN ''refunds'' THEN');
+CREATE TRIGGER trg_no_self_dealing BEFORE INSERT ON public.payment_transactions FOR EACH ROW EXECUTE FUNCTION public.tt_no_self_dealing();
 
 -- Where a booking is. Added here because the society functions above read it.
 ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS society_id uuid REFERENCES public.society(id) ON DELETE RESTRICT;

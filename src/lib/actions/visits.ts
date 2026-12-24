@@ -131,6 +131,18 @@ export async function officeConfirmArrival(input: unknown): Promise<ActionResult
   return { ok: true, message: "Arrival confirmed." };
 }
 
+/** Takes a job off a Pro who set off but can't finish it, so another Pro can be chosen. */
+export async function takeBackBooking(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["bookings.assign"] });
+  if (!a.ok) return fail(a.error);
+  const p = reasonSchema().safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("take_back_booking", { p_booking_id: p.data.bookingId, p_reason: p.data.reason });
+  if (error) return fromDbError(error, "Could not take the job back.");
+  refresh();
+  return { ok: true, message: "Taken back. Now choose another Pro." };
+}
+
 // ---------------------------------------------------------------------------
 // The completion code
 // ---------------------------------------------------------------------------
@@ -157,16 +169,4 @@ export async function resendCompletionCode(bookingId: string): Promise<ActionRes
   if (error) return fromDbError(error, "Could not send a new code.");
   refresh();
   return { ok: true, message: "New code sent to the customer." };
-}
-
-/** What the platform sent a Pro for their visits. */
-export async function recordProPayout(input: unknown): Promise<ActionResult> {
-  const a = await authorize({ anyOf: ["visit_fees.manage"] });
-  if (!a.ok) return fail(a.error);
-  const p = z.object({ proId: uuidSchema, amount: z.coerce.number().positive("Enter the amount").max(1_000_000), reference: z.string().trim().min(4, "Enter the payment reference").max(80), note: z.string().trim().max(300).nullish().transform((v) => v || null) }).safeParse(input);
-  if (!p.success) return fromZod(p.error);
-  const { error } = await (await createClient()).rpc("record_pro_payout", { p_pro_id: p.data.proId, p_amount: p.data.amount, p_reference: p.data.reference, p_note: p.data.note });
-  if (error) return fromDbError(error, "Could not record this.");
-  refresh();
-  return { ok: true, message: "Recorded. The Pro has been told." };
 }

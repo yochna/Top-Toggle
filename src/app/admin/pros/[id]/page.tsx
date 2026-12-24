@@ -41,7 +41,7 @@ export default async function AdminPro(props: { params: Promise<{ id: string }> 
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <Badge tone={PRO_STATUS[status][1]}>{PRO_STATUS[status][0]}</Badge>
             <span>{p.phone}{p.email ? `, ${p.email}` : ""}</span>
-            {p.submitted_at && <span>· applied {fmtDateTime(p.submitted_at)}</span>}
+            {p.submitted_at && <span>Applied {fmtDateTime(p.submitted_at)}</span>}
           </div>
           {p.status_note && <p className="mt-2 text-sm">Last note: {p.status_note}</p>}
         </div>

@@ -126,9 +126,9 @@ export function RemoveHoliday({ day }: { day: string }) {
   return <Button size="sm" variant="ghost" loading={pending} onClick={() => run(() => removeHoliday(day))}>Remove</Button>;
 }
 
-export function RoleToggle({ userId, roleId, on, disabled }: { userId: string; roleId: string; on: boolean; disabled?: boolean }) {
+export function RoleToggle({ userId, roleId, label, on, disabled }: { userId: string; roleId: string; label: string; on: boolean; disabled?: boolean }) {
   const { pending, run } = useAction();
-  return <Switch checked={on} disabled={disabled || pending} onCheckedChange={(b) => run(() => setStaffRole({ userId, roleId, on: b }))} />;
+  return <Switch aria-label={label} checked={on} disabled={disabled || pending} onCheckedChange={(b) => run(() => setStaffRole({ userId, roleId, on: b }))} />;
 }
 
 export function ActiveToggle({ userId, active, disabled }: { userId: string; active: boolean; disabled?: boolean }) {

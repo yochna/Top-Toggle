@@ -38,7 +38,7 @@ const [claims, sameKey, sameJob, slot] = await Promise.all([
   Promise.all(pros.map((p) => attempt(`${as(p)} ${wait(0)} SELECT t_old_job('${job}')`))),
   Promise.all(pros.map(() => attempt(`${as(cus)} ${wait(0)} ${book(7, "10:00", key, "Termites in the door")}`))),
   Promise.all(pros.map(() => attempt(`${as(cus)} ${wait(0)} ${book(8, "10:00", null, "Rats in the garden")}`))),
-  Promise.all(pros.map((_, i) => attempt(`${as(cus)} ${wait(0)} ${book(9, "10:00", null, `Different pest number ${i}`)}`))),
+  Promise.all(pros.map((_, i) => attempt(`${as(cus)} ${wait(0)} ${book(9, "11:00", null, `Different pest number ${i}`)}`))),
 ]);
 const refs = sql("SELECT count(*) || '/' || count(DISTINCT reference) FROM bookings").split("/");
 check(refs[0] === refs[1] && Number(refs[0]) > 6, `booking references are unique (${refs[0]})`);

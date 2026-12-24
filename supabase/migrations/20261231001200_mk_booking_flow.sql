@@ -567,7 +567,11 @@ BEGIN
     visit_payment_status = CASE visit_payment_status WHEN 'paid' THEN 'refund_due' WHEN 'checking' THEN 'checking' WHEN 'due' THEN 'not_due' ELSE visit_payment_status END
   WHERE id = b.id RETURNING * INTO b;
   PERFORM public.tt_booking_history(b, 'open', 'rejected', p_reason);
-  PERFORM public.tt_notify_booking(b.id, 'booking.rejected', b.reference || ': we can''t take this request', trim(p_reason) || CASE WHEN b.visit_payment_status = 'refund_due' THEN ' We will refund your visit charge.' ELSE ' You have not been charged.' END, true, false, false);
+  PERFORM public.tt_notify_booking(b.id, 'booking.rejected', b.reference || ': we can''t take this request', trim(p_reason) || CASE b.visit_payment_status WHEN 'refund_due' THEN ' We will refund your visit charge.'
+    WHEN 'checking' THEN ' We are still checking your payment. If it reached us, we will refund it.' ELSE ' You have not been charged.' END, true, false, false);
+  IF b.visit_payment_status = 'refund_due' THEN
+    PERFORM public.tt_alert_staff('payments.refund', 'visit_payment.refund_due', b.reference || ': refund the visit charge', 'The request was rejected.', '/admin/jobs/' || b.id, 'bookings', b.id, 'visit_refund_due:' || b.id);
+  END IF;
   PERFORM public.tt_audit('booking.rejected', 'bookings', b.id, jsonb_build_object('reason', trim(p_reason)));
 END $$;
 
@@ -589,6 +593,22 @@ BEGIN
   END LOOP;
   RETURN n;
 END $$;
+
+-- When a society is switched off its approvals stop counting. Visits that were
+-- waiting for its Pros go back to our team, who can then choose any approved Pro.
+CREATE FUNCTION public.tt_society_closed() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE m record; j public.bookings%ROWTYPE;
+BEGIN
+  FOR m IN SELECT pro_id FROM public.society_pros WHERE society_id = NEW.id AND status = 'approved' ORDER BY pro_id LOOP
+    PERFORM public.tt_release_pro_jobs(m.pro_id, 'society switched off', true);
+  END LOOP;
+  FOR j IN UPDATE public.bookings SET society_id = NULL WHERE society_id = NEW.id AND flow = 2 AND status = 'open' RETURNING * LOOP
+    PERFORM public.tt_booking_history(j, j.status, 'society_removed', NEW.name || ' is no longer with us, so any approved Pro can be chosen.', false);
+  END LOOP;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER trg_society_closed AFTER UPDATE OF is_active ON public.society FOR EACH ROW WHEN (OLD.is_active AND NOT NEW.is_active) EXECUTE FUNCTION public.tt_society_closed();
 
 -- Back to "waiting for approval". What the customer already paid stays paid.
 CREATE FUNCTION public.tt_reopen_booking(p_booking_id uuid) RETURNS void
@@ -630,12 +650,45 @@ BEGIN
   PERFORM public.tt_audit('booking.released', 'bookings', b.id, jsonb_build_object('pro_id', p.id, 'reason', trim(p_reason)));
 END $$;
 
+-- A Pro who set off but never arrived, or can't go on. Our team takes the job
+-- off them so somebody else can finish it. The visit charge stays paid.
+CREATE FUNCTION public.take_back_booking(p_booking_id uuid, p_reason text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE b public.bookings%ROWTYPE; p public.pros%ROWTYPE; v_from public.booking_status; v_reason text := trim(coalesce(p_reason, ''));
+BEGIN
+  IF NOT public.has_permission('bookings.assign') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
+  -- Same lock order as everywhere else: the Pro first.
+  SELECT * INTO p FROM public.pros WHERE id = (SELECT pro_id FROM public.bookings WHERE id = p_booking_id) FOR NO KEY UPDATE;
+  SELECT * INTO b FROM public.bookings WHERE id = p_booking_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Job not found.' USING ERRCODE = 'P0001'; END IF;
+  IF b.customer_id = auth.uid() THEN RAISE EXCEPTION 'This is your own job. Ask another team member to do this.' USING ERRCODE = 'P0001'; END IF;
+  IF b.flow <> 2 OR b.pro_id IS DISTINCT FROM p.id OR b.status NOT IN ('on_the_way', 'arrived', 'in_progress', 'awaiting_approval') THEN
+    RAISE EXCEPTION 'A job can be taken back only after the Pro has set off and before the work is done.' USING ERRCODE = 'P0001';
+  END IF;
+  IF length(v_reason) < 5 THEN RAISE EXCEPTION 'Say why you are taking the job back.' USING ERRCODE = 'P0001'; END IF;
+  v_from := b.status;
+  INSERT INTO public.booking_pro_exclusions(booking_id, pro_id, reason) VALUES (b.id, p.id, 'taken back by staff') ON CONFLICT DO NOTHING;
+  UPDATE public.booking_estimates SET status = 'superseded' WHERE booking_id = b.id AND status = 'pending';
+  PERFORM public.tt_reopen_booking(b.id);
+  SELECT * INTO b FROM public.bookings WHERE id = b.id;
+  PERFORM public.tt_booking_history(b, v_from, 'released', 'Your Pro could not finish this visit. We are choosing another Pro.');
+  PERFORM public.tt_booking_history(b, b.status, 'release_reason', 'Taken back from ' || p.full_name || ': ' || v_reason, false);
+  PERFORM public.tt_notify_booking(b.id, 'booking.released', b.reference || ': choosing another Pro',
+    'Your Pro could not finish this visit. Our team is choosing another one.' || CASE WHEN b.visit_payment_status = 'paid' THEN ' Your visit charge stays paid.' ELSE '' END, true, false, false);
+  PERFORM public.tt_notify(p.user_id, 'booking.unassigned', b.reference || ': job taken back', 'Our team has taken this job back. You don''t need to go.', '/pro', 'bookings', b.id,
+    'unassigned:' || b.id || ':' || p.id || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+  PERFORM public.tt_request_assignment(b.id, 'Needs another Pro:');
+  PERFORM public.tt_audit('booking.taken_back', 'bookings', b.id, jsonb_build_object('pro_id', p.id, 'from', v_from, 'reason', v_reason));
+END $$;
+
 CREATE OR REPLACE FUNCTION public.reschedule_booking(p_booking_id uuid, p_date date, p_slot time, p_note text DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE b public.bookings%ROWTYPE; v_from public.booking_status; v_office boolean := public.has_permission('bookings.manage'); v_cutoff integer; v_range tstzrange; v_prev uuid; u uuid;
+DECLARE b public.bookings%ROWTYPE; v_from public.booking_status; v_office boolean; v_cutoff integer; v_range tstzrange; v_prev uuid; u uuid;
 BEGIN
   SELECT * INTO b FROM public.bookings WHERE id = p_booking_id FOR UPDATE;
-  IF NOT FOUND OR NOT (v_office OR b.customer_id = auth.uid()) THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
+  -- On a booking of their own, staff have the same choices as any customer.
+  v_office := public.has_permission('bookings.manage') AND b.customer_id <> auth.uid();
+  IF b.id IS NULL OR NOT (v_office OR b.customer_id = auth.uid()) THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
   IF b.status NOT IN ('open', 'assigned') OR (b.priority = 'emergency' AND b.preferred_end > now()) THEN
     RAISE EXCEPTION 'This job can no longer be rescheduled.' USING ERRCODE = 'P0001';
   END IF;
@@ -861,6 +914,12 @@ BEGIN
   IF NEW.visit_fee > 0 AND NEW.visit_payment_status NOT IN ('paid', 'waived') THEN
     RAISE EXCEPTION 'Wait for the visit charge to be confirmed before setting off.' USING ERRCODE = 'P0001';
   END IF;
+  -- The approval can have ended since the job was given out. A check added to
+  -- the list later doesn't cancel visits that were already promised.
+  IF NOT EXISTS (SELECT 1 FROM public.society_pros m JOIN public.society s ON s.id = m.society_id AND s.is_active JOIN public.pros p ON p.id = m.pro_id AND p.status = 'approved'
+      WHERE m.pro_id = NEW.pro_id AND m.status = 'approved' AND (NEW.society_id IS NULL OR m.society_id = NEW.society_id)) THEN
+    RAISE EXCEPTION 'This Pro is not approved any more, so they can''t start this visit. Another Pro has to be chosen.' USING ERRCODE = 'P0001';
+  END IF;
   RETURN NEW;
 END $$;
 CREATE TRIGGER trg_booking_visit_prepaid BEFORE UPDATE OF status ON public.bookings FOR EACH ROW
@@ -893,7 +952,16 @@ SELECT public.tt_patch('public.record_payment',
   IF p_amount IS NULL',
   '  v_no := public.tt_next_reference(''receipt'', ''RCT'');', '  PERFORM public.tt_visit_payment_refresh(b.id);
   v_no := public.tt_next_reference(''receipt'', ''RCT'');');
+-- Money can arrive after the Pro gave the job back or the job was cancelled.
+-- It is still this booking's visit charge: kept for the next Pro, or refunded.
 SELECT public.tt_patch('public.tt_gateway_capture',
+  '  p := public.tt_sync_payment(b.id);
+  v_surplus := greatest(0, round((p.amount_paid + v_amt - p.amount_payable) * 100));',
+  '  UPDATE public.bookings SET visit_payment_status = ''due'' WHERE id = b.id AND flow = 2 AND visit_payment_status = ''not_due'' AND visit_fee > 0 AND visit_fee <= v_amt
+    AND status IN (''open'', ''assigned'', ''cancelled'');
+  SELECT * INTO b FROM public.bookings WHERE id = b.id;
+  p := public.tt_sync_payment(b.id);
+  v_surplus := greatest(0, round((p.amount_paid + v_amt - p.amount_payable - CASE WHEN b.flow = 2 AND b.status = ''cancelled'' AND b.visit_payment_status = ''due'' THEN b.visit_fee ELSE 0 END) * 100));',
   '  v_no := public.tt_next_reference(''receipt'', ''RCT'');', '  PERFORM public.tt_visit_payment_refresh(b.id);
   v_no := public.tt_next_reference(''receipt'', ''RCT'');');
 SELECT public.tt_patch('public.tt_gateway_prepare_order',
@@ -910,13 +978,13 @@ SELECT public.tt_patch('public.void_payment',
 CREATE FUNCTION public.tt_has_completion_photo(p_booking_id uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   SELECT EXISTS (SELECT 1 FROM public.booking_attachments a WHERE a.booking_id = p_booking_id AND a.kind = 'after'
-    AND a.created_at > coalesce((SELECT max(h.created_at) FROM public.booking_status_history h WHERE h.booking_id = p_booking_id AND h.event = 'reopened'), '-infinity'));
+    AND a.created_at > coalesce((SELECT max(h.created_at) FROM public.booking_status_history h WHERE h.booking_id = p_booking_id AND h.event IN ('reopened', 'released')), '-infinity'));
 $$;
 
 CREATE OR REPLACE FUNCTION public.transition_booking(p_booking_id uuid, p_to public.booking_status, p_note text DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE
-  b public.bookings%ROWTYPE; v_from public.booking_status; v_office boolean := public.has_permission('bookings.manage');
+  b public.bookings%ROWTYPE; v_from public.booking_status; v_office boolean;
   v_pro boolean; v_cust boolean; v_ok boolean; v_cutoff integer; v_note text := trim(coalesce(p_note, ''));
 BEGIN
   SELECT * INTO b FROM public.bookings WHERE id = p_booking_id FOR UPDATE;
@@ -924,6 +992,8 @@ BEGIN
   v_from := b.status;
   v_pro := public.is_booking_pro(b.id);
   v_cust := b.customer_id = auth.uid();
+  -- On a booking of their own, staff have the same choices as any customer.
+  v_office := public.has_permission('bookings.manage') AND NOT v_cust;
   IF v_from = p_to THEN RETURN; END IF;
   IF b.flow = 2 THEN
     -- Said plainly, because these are the moments people get stuck on.
@@ -1343,7 +1413,7 @@ SELECT public.tt_patch('public.tt_wa_propose', 'b.status NOT IN (''open'', ''ass
 
 CREATE OR REPLACE FUNCTION public.tt_sweep_jobs() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE s public.app_settings := public.tt_settings(); b public.bookings%ROWTYPE; v_flagged integer := 0; v_missed integer := 0; v_unverified integer := 0;
+DECLARE s public.app_settings := public.tt_settings(); b public.bookings%ROWTYPE; v_flagged integer := 0; v_missed integer := 0; v_unverified integer := 0; v_stuck integer := 0;
 BEGIN
   FOR b IN SELECT * FROM public.bookings WHERE status = 'open' AND unclaimed_alerted_at IS NULL AND preferred_end > now()
            AND created_at < now() - make_interval(mins => s.unclaimed_alert_minutes) FOR UPDATE SKIP LOCKED LOOP
@@ -1370,6 +1440,19 @@ BEGIN
       '/admin/jobs/' || b.id, 'bookings', b.id, 'job.missed:' || b.id || ':' || extract(epoch FROM b.preferred_end)::bigint);
     v_missed := v_missed + 1;
   END LOOP;
+  -- Set off but never arrived, or started and never finished. The keys are
+  -- fixed, so our team hears about each of these once.
+  FOR b IN SELECT x.* FROM public.bookings x WHERE x.flow = 2 AND ((x.status = 'on_the_way' AND x.preferred_end < now() - interval '1 hour')
+             OR (x.status IN ('arrived', 'in_progress', 'awaiting_approval') AND x.preferred_end < now() - interval '24 hours'))
+             AND NOT EXISTS (SELECT 1 FROM public.notifications n WHERE n.entity_id = x.id AND n.event = 'job.stuck'
+               AND n.dedupe_key = 'job.stuck:' || x.id || ':' || (x.status = 'on_the_way') || ':' || extract(epoch FROM x.preferred_end)::bigint)
+           ORDER BY x.preferred_end LIMIT 200 LOOP
+    PERFORM public.tt_alert_staff('bookings.assign', 'job.stuck',
+      CASE WHEN b.status = 'on_the_way' THEN 'Pro has not arrived: ' ELSE 'Work not finished after a day: ' END || b.reference,
+      (b.address->>'area') || ', ' || public.tt_fmt_when(b.preferred_start) || '. Call the Pro and the customer. You can take the job back and choose another Pro.',
+      '/admin/jobs/' || b.id, 'bookings', b.id, 'job.stuck:' || b.id || ':' || (b.status = 'on_the_way') || ':' || extract(epoch FROM b.preferred_end)::bigint);
+    v_stuck := v_stuck + 1;
+  END LOOP;
   -- Done, but the customer never gave the code.
   FOR b IN SELECT * FROM public.bookings WHERE status = 'work_completed' AND flow = 2 AND completion_alerted_at IS NULL AND completed_at < now() - interval '24 hours'
            LIMIT 200 FOR UPDATE SKIP LOCKED LOOP
@@ -1379,7 +1462,7 @@ BEGIN
     v_unverified := v_unverified + 1;
   END LOOP;
   PERFORM public.tt_sweep_visit_fees();
-  RETURN jsonb_build_object('unclaimed_flagged', v_flagged, 'missed', v_missed, 'unverified', v_unverified);
+  RETURN jsonb_build_object('unclaimed_flagged', v_flagged, 'missed', v_missed, 'unverified', v_unverified, 'stuck', v_stuck);
 END $$;
 
 -- ---------------------------------------------------------------------------
@@ -1427,7 +1510,7 @@ SELECT public.tt_patch('public.booking_pro_card', '''experience_years'', p.exper
 -- 13. Who can call what
 -- ---------------------------------------------------------------------------
 SELECT public.tt_seal();
-SELECT public.tt_expose('can_upload_draft', 'booking_slots', 'slot_capacity', 'save_address', 'create_booking', 'start_booking_review', 'assign_booking', 'reject_booking', 'suggest_pros',
+SELECT public.tt_expose('can_upload_draft', 'booking_slots', 'slot_capacity', 'save_address', 'create_booking', 'start_booking_review', 'assign_booking', 'take_back_booking', 'reject_booking', 'suggest_pros',
   'booking_visit_payment', 'submit_visit_payment', 'review_visit_payment', 'waive_visit_charge', 'keep_visit_charge', 'request_cancellation', 'decide_cancellation',
   'office_confirm_arrival', 'my_completion_code', 'resend_completion_code', 'confirm_completion', 'handle_review', 'pro_payables', 'record_pro_payout', 'my_payouts', 'my_bookings', 'pro_jobs');
 REVOKE ALL ON FUNCTION public.visit_charge(boolean) FROM PUBLIC;

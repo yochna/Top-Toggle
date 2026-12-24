@@ -35,7 +35,7 @@ export default async function Insights(props: { searchParams: Promise<{ range?: 
       <PageHeader title="AI insights" description={`Based on ${d.bookings} booking${d.bookings === 1 ? "" : "s"} from ${at(from)} to ${at(to)}, compared with the ${d.days} days before.`} />
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <FilterNav label="Period" items={PRESETS.map((p) => ({ label: p.label, href: `/admin/insights?range=${p.key}`, active: p.key === preset }))} />
-        <form className="flex items-end gap-2" action="/admin/insights">
+        <form className="flex flex-wrap items-end gap-2" action="/admin/insights">
           <label className="text-sm">From<Input type="date" name="from" defaultValue={from} /></label>
           <label className="text-sm">To<Input type="date" name="to" defaultValue={to} /></label>
           <Button type="submit" variant="outline">Apply</Button>

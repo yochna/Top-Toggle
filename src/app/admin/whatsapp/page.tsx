@@ -43,7 +43,7 @@ export default async function WhatsAppInbox(props: { searchParams: Promise<{ c?:
       <PageHeader title="WhatsApp" description="Chats that need a person come first. Messages are deleted after 90 days." />
       {!on && <p className="rounded-xl border bg-card px-4 py-3 text-sm">The WhatsApp assistant is off. Add the WhatsApp settings listed under Settings to turn it on.</p>}
       {on && !aiConfigured() && <p className="rounded-xl border bg-card px-4 py-3 text-sm">AI replies are off, so customers get a fixed menu.</p>}
-      <div className="grid gap-4 md:grid-cols-[18rem_1fr]">
+      <div className="grid gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
         <ul className={cn("divide-y self-start overflow-hidden rounded-xl border bg-card", current && "hidden md:block")}>
           {contacts.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted-foreground">No conversations yet.</li>}
           {contacts.map((c) => (
@@ -56,7 +56,7 @@ export default async function WhatsAppInbox(props: { searchParams: Promise<{ c?:
           ))}
         </ul>
         {current ? (
-          <section className="flex flex-col gap-4 rounded-xl border bg-card p-4">
+          <section className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4">
             <Link href="/admin/whatsapp" className="text-sm text-muted-foreground md:hidden">All chats</Link>
             <header className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{name(current)}</h2><span className="text-sm text-muted-foreground">+{current.wa_id}, {current.user_id ? "account connected" : "no account connected: don't share booking details"}</span></header>
             <ol className="flex max-h-[55vh] flex-col-reverse gap-2 overflow-y-auto">

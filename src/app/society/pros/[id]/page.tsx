@@ -48,7 +48,7 @@ export default async function SocietyProPage(props: { params: Promise<{ id: stri
       <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
         <div className="space-y-6">
           <section className="space-y-3"><h2 className="text-lg font-bold">Documents</h2><SocietyDocuments documents={m.documents} canReview={canReview} /></section>
-          <section className="space-y-3"><h2 className="text-lg font-bold">Checks</h2><Checklist membershipId={m.id} checks={m.checks} canReview={canReview} /></section>
+          <section className="space-y-3"><h2 className="text-lg font-bold">Checks</h2>{!photo && <p className="text-sm text-muted-foreground">This Pro has no profile photo, which is optional. Compare the person in front of you with their photo ID.</p>}<Checklist membershipId={m.id} checks={m.checks} canReview={canReview} /></section>
         </div>
         <div className="space-y-6">
           <section className="space-y-3 rounded-2xl border bg-card p-4">

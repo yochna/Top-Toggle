@@ -11,7 +11,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { razorpayClient, verifyCheckoutSignature } from "@/lib/payments/razorpay";
 import { paymentsConfig, reconcileGateway, sendRefund, settleOrder, settlePayment, type Settled } from "@/lib/payments/service";
 
-const OFF = "Online payment isn't available right now. You can pay the Pro in cash or by UPI.";
+const OFF = "Online payment isn't available right now. Your job page shows how else you can pay.";
 const CHECKING = "We're still checking this payment with the bank. Don't pay again; your receipt appears here once it's confirmed.";
 
 function refresh() {

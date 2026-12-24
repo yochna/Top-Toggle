@@ -15,7 +15,7 @@ const GREEN = "bg-brand-mint text-brand-deep", AMBER = "bg-amber-100 text-amber-
 /** First match wins, so the specific ones come first. */
 const LOOKS: [RegExp, Look][] = [
   [/cancelled|rejected|suspended/, { icon: XCircle, tone: RED }],
-  [/missed|disputed|unclaimed|needs_attention|released|details_changed/, { icon: AlertTriangle, tone: AMBER }],
+  [/missed|stuck|disputed|unclaimed|needs_attention|released|details_changed/, { icon: AlertTriangle, tone: AMBER }],
   [/^(payment|dues|visit_fee)/, { icon: IndianRupee, tone: GREEN }],
   [/^estimate|awaiting_approval/, { icon: FileText, tone: AMBER }],
   [/^(complaint|help|whatsapp)/, { icon: MessageCircle, tone: AMBER }],

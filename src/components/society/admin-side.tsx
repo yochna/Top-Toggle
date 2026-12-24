@@ -156,6 +156,7 @@ export function MembershipDecision({ membershipId, status, left, accountReady }:
         {(status === "approved" || status === "suspended") && <Button variant="ghost" className="text-destructive" disabled={pending} onClick={() => setAsking("revoke")}>Withdraw approval</Button>}
         {status === "revoked" && <Button variant="outline" loading={pending} onClick={() => go("reopen")}>Check this Pro again</Button>}
       </div>
+      {status === "approved" && left.length > 0 && <p className="text-sm font-medium text-amber-800">New check to do: {left.join(", ").toLowerCase()}. They get no new jobs until it&apos;s done.</p>}
       {status === "pending" && blocked && <p className="text-sm text-muted-foreground">{blocked}</p>}
       <ReasonDialog title={asking ? ASK[asking][0] : ""} description={asking ? ASK[asking][1] : ""} label={asking ? ASK[asking][0] : ""} open={!!asking} onOpenChange={(o) => !o && setAsking(null)} pending={pending} onSubmit={(n) => asking && go(asking, n)} />
     </div>

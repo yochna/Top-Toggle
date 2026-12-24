@@ -15,7 +15,7 @@ export default async function Societies() {
       {societies.length === 0 ? <EmptyState title="No societies yet" description="Add the first one and give it an admin. Until a society approves a Pro, no booking can be approved." /> : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {societies.map((s) => (
-            <li key={s.id} className="space-y-4 rounded-2xl border bg-card p-5">
+            <li key={s.id} className="min-w-0 space-y-4 rounded-2xl border bg-card p-5">
               <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><h2 className="flex flex-wrap items-center gap-2 font-display text-lg font-bold">{s.name}{!s.is_active && <Badge tone="neutral">Off</Badge>}</h2><p className="text-sm text-muted-foreground">{s.area}, {s.city} {s.pincode}</p></div><SocietyDialog society={s} /></div>
               <dl className="grid grid-cols-3 gap-2 text-sm">{([["Approved Pros", s.approved], ["To check", s.pending], ["Jobs", s.jobs]] as const).map(([k, v]) => <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-display text-xl font-bold tabular-nums">{v}</dd></div>)}</dl>
               <div className="border-t pt-4"><h3 className="mb-2 text-sm font-semibold">Society admins</h3><SocietyAdmins society={s} /></div>

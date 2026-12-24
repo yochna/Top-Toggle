@@ -140,9 +140,9 @@ export function LoginForm({ next, error }: { next?: string; error?: string }) {
       )}
       <Tabs defaultValue="password">
         <TabsList className="w-full">
-          <TabsTrigger value="password"><KeyRound />Password</TabsTrigger>
-          <TabsTrigger value="link"><Mail />Email link</TabsTrigger>
-          <TabsTrigger value="phone"><Smartphone />Phone</TabsTrigger>
+          <TabsTrigger value="password" className="min-w-0 px-1.5 max-sm:[&_svg]:hidden sm:px-3"><KeyRound />Password</TabsTrigger>
+          <TabsTrigger value="link" className="min-w-0 px-1.5 max-sm:[&_svg]:hidden sm:px-3"><Mail />Email link</TabsTrigger>
+          <TabsTrigger value="phone" className="min-w-0 px-1.5 max-sm:[&_svg]:hidden sm:px-3"><Smartphone />Phone</TabsTrigger>
         </TabsList>
         <TabsContent value="password"><PasswordTab next={next} /></TabsContent>
         <TabsContent value="link"><MagicLinkTab next={next} /></TabsContent>

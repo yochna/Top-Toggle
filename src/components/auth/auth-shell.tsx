@@ -15,7 +15,7 @@ export function AuthShell({ title, subtitle, children, footer }: {
           <Link href="/" aria-label="Tap & Toggle home" className="inline-flex"><Logo /></Link>
         </header>
         <main className="flex flex-1 items-start justify-center px-5 pb-16 pt-6 sm:items-center sm:pt-0">
-          <div className="w-full max-w-[420px]">
+          <div className="w-full min-w-0 max-w-[420px]">
             <h1 className="text-[2rem] font-extrabold leading-tight tracking-[-0.035em]">{title}</h1>
             {subtitle && <p className="mt-2 text-muted-foreground">{subtitle}</p>}
             <div className="mt-7 rounded-3xl border bg-card p-5 shadow-raised sm:p-7">{children}</div>

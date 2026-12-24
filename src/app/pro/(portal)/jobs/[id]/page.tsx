@@ -54,7 +54,7 @@ export default async function ProJobPage(props: { params: Promise<{ id: string }
   const visitDue = payee?.kind === "visit" ? payee : null;
   const unpaid = !old && b.status === "assigned" && ["due", "checking"].includes(b.visit_payment_status ?? "");
   // Evidence has to come from this round of work, not from before it was reopened.
-  const lastStart = history.filter((h) => h.to_status === "in_progress" && h.event === "reopened").at(-1)?.created_at;
+  const lastStart = history.filter((h) => (h.to_status === "in_progress" && h.event === "reopened") || h.event === "released").at(-1)?.created_at;
   const hasPhoto = b.photos.some((p) => p.kind === "after" && (!lastStart || p.created_at > lastStart));
   // Work and estimates wait for the visit charge; the database enforces the same.
   const held = needsCode || !!visitDue || (b.status === "arrived" && fee?.status === "disputed");
