@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { uuidSchema } from "./common";
+import { LOW_RATING } from "@/lib/bookings";
 
 const money = (max = 1_000_000) => z.coerce.number({ error: "Enter an amount" }).min(0).max(max).transform((v) => Math.round(v * 100) / 100);
 
@@ -64,4 +65,4 @@ export const reviewSchema = z.object({
   bookingId: uuidSchema,
   rating: z.coerce.number().int().min(1, "Choose a rating").max(5),
   comment: z.string().trim().max(1000).nullish().transform((v) => v || null),
-});
+}).refine((v) => v.rating > LOW_RATING || (v.comment?.length ?? 0) >= 10, { path: ["comment"], message: "Tell us what went wrong (at least 10 characters)" });

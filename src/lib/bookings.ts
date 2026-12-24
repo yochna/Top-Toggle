@@ -152,6 +152,20 @@ export function fmtClock(t: string) {
   return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", hour: "numeric", minute: "2-digit" }).format(d);
 }
 
+/** "14:00:00", 60 -> "2 pm to 3 pm". Minutes show only when there are any. */
+export function fmtSlot(t: string, minutes = 60) {
+  const [h, m] = t.split(":").map(Number);
+  const at = (x: number) => `${Math.floor(x / 60) % 12 || 12}${x % 60 ? `:${String(x % 60).padStart(2, "0")}` : ""} ${Math.floor(x / 60) % 24 < 12 ? "am" : "pm"}`;
+  return `${at(h * 60 + m)} to ${at(h * 60 + m + minutes)}`;
+}
+
+/** Slots are evenly spaced, so the gap between two is how long one lasts. */
+export function slotLength(slots: { day: string; slot: string | null }[]) {
+  const day = slots.find((s) => s.slot)?.day;
+  const [a, b] = slots.filter((s) => s.day === day && s.slot).map((s) => { const [h, m] = s.slot!.split(":").map(Number); return h * 60 + m; }).sort((x, y) => x - y);
+  return b > a ? b - a : 60;
+}
+
 export function fmtWindow(start: string | null, end: string | null, timeZone = TZ) {
   if (!start) return "—";
   return `${fmtDate(start, timeZone)}, ${fmtTime(start, timeZone)}${end ? `–${fmtTime(end, timeZone)}` : ""}`;
@@ -176,6 +190,8 @@ export function priceLine(p: PriceSnapshot) {
 
 export const MAX_PHOTOS = 5;
 export const MIN_DESCRIPTION = 10;
+/** This rating or lower needs a reason. */
+export const LOW_RATING = 3;
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
 

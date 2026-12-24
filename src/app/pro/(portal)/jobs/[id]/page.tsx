@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Camera, ChevronLeft, FileText, Navigation, Phone } from "lucide-react";
+import { Camera, ChevronLeft, FileText, Navigation, OctagonAlert, Phone } from "lucide-react";
 import { requirePro } from "@/lib/auth/context";
 import { addressLines, getHistory, type AddressSnapshot } from "@/lib/booking-detail";
 import { getVisitFee } from "@/lib/visit-fee";
-import { ArrivalCodeForm } from "@/components/booking/visit-charge";
+import { ArrivalCodeForm, CompletionCodeForm } from "@/components/booking/visit-charge";
 import { proVisitText } from "@/lib/visit-text";
 import { getJobContact, getProJob } from "@/lib/pro";
 import { uuidSchema } from "@/lib/validation/common";
@@ -14,6 +14,7 @@ import { initials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Timeline } from "@/components/booking/status";
 import { AddPhotosDialog } from "@/components/booking/booking-actions";
+import { PhotoGrid } from "@/components/booking/photo-grid";
 import { NextStep, proNextStep } from "@/components/booking/next-step";
 import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { MapView, mapsConfigured } from "@/components/map/map-view";
@@ -48,8 +49,13 @@ export default async function ProJobPage(props: { params: Promise<{ id: string }
   ]);
   const pending = estimates.find((e) => e.status === "pending");
   const shownEstimates = estimates.filter((e) => e.status !== "superseded");
+  const old = b.flow === 1;
   const needsCode = b.status === "arrived" && !!fee?.can_enter_code;
   const visitDue = payee?.kind === "visit" ? payee : null;
+  const unpaid = !old && b.status === "assigned" && ["due", "checking"].includes(b.visit_payment_status ?? "");
+  // Evidence has to come from this round of work, not from before it was reopened.
+  const lastStart = history.filter((h) => h.to_status === "in_progress" && h.event === "reopened").at(-1)?.created_at;
+  const hasPhoto = b.photos.some((p) => p.kind === "after" && (!lastStart || p.created_at > lastStart));
   // Work and estimates wait for the visit charge; the database enforces the same.
   const held = needsCode || !!visitDue || (b.status === "arrived" && fee?.status === "disputed");
   const workDue = payee?.kind === "work" && ["work_completed", "closed"].includes(b.status) ? payee : null;
@@ -67,18 +73,22 @@ export default async function ProJobPage(props: { params: Promise<{ id: string }
       {active && <AutoRefresh seconds={30} />}
       <Link href="/pro/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="h-4 w-4" />My jobs</Link>
 
-      <JobHero pro icon={b.category_icon ?? "wrench"} title={b.issue ?? b.category ?? "Job"} when={window} place={[b.area, b.city].filter(Boolean).join(", ")} priority={b.priority} status={b.status} />
+      <JobHero pro icon={b.category_icon ?? "wrench"} title={b.issue ?? b.category ?? "Job"} when={window} place={[b.area, b.city].filter(Boolean).join(", ")} priority={b.priority} job={b} reference={b.reference} />
+
+      {(b.status === "on_the_way" || b.status === "assigned") && !unpaid && b.priority === "emergency" && <p className="flex items-center gap-2 rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-900"><OctagonAlert className="h-5 w-5 shrink-0" aria-hidden />Urgent job. Please go as soon as you can.</p>}
 
       {(active || workDue) && (
-        <NextStep step={proNextStep(b.status === "closed" ? "work_completed" : b.status, fee, visitDue?.amount, workDue?.amount)}>
-          {needsCode && <ArrivalCodeForm bookingId={b.id} />}
+        <NextStep step={proNextStep(b, old ? fee : null, { visitDue: visitDue?.amount, workDue: workDue?.amount, hasPhoto })}>
+          {(needsCode || (!old && b.status === "on_the_way")) && <ArrivalCodeForm bookingId={b.id} />}
+          {!old && b.status === "work_completed" && <CompletionCodeForm bookingId={b.id} />}
+          {!old && b.status === "in_progress" && <AddPhotosDialog bookingId={b.id} kind="after" trigger={<Button variant={hasPhoto ? "outline" : "default"} size="lg" className="w-full"><Camera />{hasPhoto ? "Add more photos" : "Add photos of the finished work"}</Button>} />}
           {collect && (
             <div className="space-y-4 rounded-2xl border bg-card p-4">
               {collect.upi_id && <UpiPay scan upiId={collect.upi_id} name={collect.name} amount={collect.amount} note={visitDue ? `${b.reference} visit` : b.reference} />}
               <CollectPayment bookingId={b.id} due={collect.amount} />
             </div>
           )}
-          {!held && <StepButtons bookingId={b.id} status={b.status} />}
+          {!held && !unpaid && (old || b.status !== "in_progress" || hasPhoto) && <StepButtons bookingId={b.id} status={b.status} byCode={!old} />}
           {canEstimate && (
             <EstimateForm bookingId={b.id} revising={estimates.length > 0} trigger={<Button variant="outline" size="lg" className="w-full"><FileText />{estimates.length ? "Send a new estimate" : "Extra work? Send an estimate"}</Button>} />
           )}
@@ -129,24 +139,14 @@ export default async function ProJobPage(props: { params: Promise<{ id: string }
         <section>
           <div className="mb-2 flex items-center justify-between gap-2">
             <h3 className="font-medium">Photos</h3>
-            {active && (
+            {active && b.status !== "assigned" && b.status !== "on_the_way" && (
               <div className="flex gap-2">
                 <AddPhotosDialog bookingId={b.id} kind="before" trigger={<Button size="sm" variant="outline"><Camera />Before</Button>} />
-                <AddPhotosDialog bookingId={b.id} kind="after" trigger={<Button size="sm" variant="outline"><Camera />After</Button>} />
+                {(old || ["in_progress", "work_completed"].includes(b.status)) && <AddPhotosDialog bookingId={b.id} kind="after" trigger={<Button size="sm" variant="outline"><Camera />After</Button>} />}
               </div>
             )}
           </div>
-          {b.photos.length ? (
-            <div className="grid grid-cols-3 gap-2">
-              {b.photos.map((p) => p.url ? (
-                <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="relative aspect-square overflow-hidden rounded-xl border bg-muted">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.url} alt={`${p.kind} photo`} className="h-full w-full object-cover" />
-                  <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-[10px] text-white">{p.kind === "before" ? "Before" : p.kind === "after" ? "After" : "Customer"}</span>
-                </a>
-              ) : null)}
-            </div>
-          ) : <p className="text-sm text-muted-foreground">Before and after photos protect you if there&apos;s a complaint.</p>}
+          <PhotoGrid photos={b.photos} labels />
         </section>
         {shownEstimates.length > 0 && <section className="space-y-2"><h3 className="font-medium">Estimates</h3>{shownEstimates.map((e) => <EstimateView key={e.id} estimate={e} />)}</section>}
         <section><h3 className="mb-3 font-medium">Updates</h3><Timeline items={[...history].reverse()} /></section>

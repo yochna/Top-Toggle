@@ -25,20 +25,24 @@ export async function getArrivalCode(bookingId: string): Promise<string | null> 
   return (data as string | null) ?? null;
 }
 
-/** Visit charge for new bookings, straight from the database: the booking form must show the current amount. */
-export async function currentVisitCharge(): Promise<number> {
-  const { data, error } = await (await createClient()).rpc("visit_charge");
-  if (error) throw new Error(error.message);
-  return Number(data ?? 0);
+export type VisitCharges = { standard: number; urgent: number };
+
+/** Visit charges for new bookings, straight from the database: the booking form must show the current amounts. */
+export async function currentVisitCharges(): Promise<VisitCharges> {
+  const supabase = await createClient();
+  const [a, b] = await Promise.all([supabase.rpc("visit_charge", { p_urgent: false }), supabase.rpc("visit_charge", { p_urgent: true })]);
+  if (a.error || b.error) throw new Error((a.error ?? b.error)!.message);
+  return { standard: Number(a.data ?? 0), urgent: Number(b.data ?? 0) };
 }
 
 /** Cached copy for public pages. */
-export const publicVisitCharge = unstable_cache(
-  async (): Promise<number> => {
-    const { data, error } = await createPublicClient().rpc("visit_charge");
-    if (error) throw new Error(`Could not load the visit charge: ${error.message}`);
-    return Number(data ?? 0);
+export const publicVisitCharges = unstable_cache(
+  async (): Promise<VisitCharges> => {
+    const supabase = createPublicClient();
+    const [a, b] = await Promise.all([supabase.rpc("visit_charge", { p_urgent: false }), supabase.rpc("visit_charge", { p_urgent: true })]);
+    if (a.error || b.error) throw new Error(`Could not load the visit charge: ${(a.error ?? b.error)!.message}`);
+    return { standard: Number(a.data ?? 0), urgent: Number(b.data ?? 0) };
   },
-  ["public-visit-charge"],
+  ["public-visit-charges"],
   { revalidate: 300, tags: ["catalogue"] },
 );

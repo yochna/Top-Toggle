@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const body = z.object({ portal: z.enum(["/app", "/pro", "/admin"]), path: z.string().startsWith("/").max(200) });
+const body = z.object({ portal: z.enum(["/app", "/pro", "/society", "/admin"]), path: z.string().startsWith("/").max(200) });
 
 /**
  * What the open app asks for on a timer: unread alerts, newest first. Alerts

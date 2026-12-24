@@ -22,14 +22,14 @@ const full = [{ id: "c1", slug: "plumber", subs: [{ id: "s1", isOther: false }, 
 const homes = [{ id: "a1", served: true }, { id: "a2", served: false }];
 const old = { categoryId: "c1", issueId: "s1", addressId: "a1", description: "Tap drips at night" };
 
-test("booking again only asks for a time", () => {
-  assert.deepEqual(resolveRepeat(full, homes, old), { categoryId: "c1", issueId: "s1", addressId: "a1", customIssue: "", step: "when" });
+test("booking again fills in the service, problem and address, and asks what is wrong this time", () => {
+  assert.deepEqual(resolveRepeat(full, homes, old), { categoryId: "c1", issueId: "s1", addressId: "a1", description: "" });
 });
 test("booking a custom job again keeps its description", () => {
-  assert.equal(resolveRepeat(full, homes, { ...old, issueId: "s9" })?.customIssue, "Tap drips at night");
+  assert.equal(resolveRepeat(full, homes, { ...old, issueId: "s9" })?.description, "Tap drips at night");
 });
-test("booking again asks for whatever is no longer available", () => {
-  assert.deepEqual([resolveRepeat(full, homes, { ...old, addressId: "a2" })?.step, resolveRepeat(full, homes, { ...old, addressId: "gone" })?.addressId], ["where", null]);
-  assert.equal(resolveRepeat(full, homes, { ...old, issueId: "gone" })?.step, "issue");
+test("booking again leaves out whatever is no longer available", () => {
+  assert.deepEqual([resolveRepeat(full, homes, { ...old, addressId: "a2" })?.addressId, resolveRepeat(full, homes, { ...old, addressId: "gone" })?.addressId], [null, null]);
+  assert.equal(resolveRepeat(full, homes, { ...old, issueId: "gone" })?.issueId, null);
   assert.equal(resolveRepeat(full, homes, { ...old, categoryId: "gone" }), null);
 });

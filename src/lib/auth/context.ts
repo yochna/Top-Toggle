@@ -10,11 +10,13 @@ export type AppContext = {
   userId: string;
   email: string | null;
   phone: string | null;
-  profile: { id: string; full_name: string | null; email: string | null; phone: string | null; phone_verified?: boolean } | null;
+  profile: { id: string; full_name: string | null; email: string | null; phone: string | null; phone_verified?: boolean; avatar_path?: string | null } | null;
   isStaff: boolean;
   permissions: Permission[];
   pro: { id: string; status: ProStatus; availability: "available" | "off_duty"; full_name: string } | null;
   addresses: number;
+  /** Societies this person approves Pros for. */
+  societies: { id: string; name: string }[];
   can: (p: Permission) => boolean;
 };
 
@@ -39,6 +41,7 @@ export const getContext = cache(async (): Promise<AppContext | null> => {
     permissions?: Permission[];
     pro?: AppContext["pro"];
     addresses?: number;
+    societies?: AppContext["societies"];
   };
   const claims = verifiedClaims(token);
   // A deleted account keeps a valid token until it expires.
@@ -53,6 +56,7 @@ export const getContext = cache(async (): Promise<AppContext | null> => {
     permissions,
     pro: c.pro ?? null,
     addresses: Number(c.addresses ?? 0),
+    societies: c.societies ?? [],
     can: (p) => permissions.includes(p),
   };
 });
@@ -65,6 +69,7 @@ export function displayName(ctx: AppContext) {
 export function portalsFor(ctx: AppContext): Portal[] {
   const out: Portal[] = [];
   if (ctx.isStaff) out.push("admin");
+  if (ctx.societies.length) out.push("society");
   if (ctx.pro) out.push("pro");
   if (!ctx.isStaff) out.push("customer");
   return out;
@@ -100,5 +105,12 @@ export async function requirePro(opts: { approved?: boolean } = {}): Promise<App
 export async function requireCustomer(): Promise<AppContext> {
   const ctx = await requireUser();
   if (ctx.isStaff) redirect("/admin");
+  return ctx;
+}
+
+/** Society admin gate. Which societies they manage always comes from the database. */
+export async function requireSocietyAdmin(): Promise<AppContext> {
+  const ctx = await requireUser();
+  if (!ctx.societies.length) redirect(homePathFor(ctx));
   return ctx;
 }

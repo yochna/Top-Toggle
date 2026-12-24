@@ -11,6 +11,7 @@ import {
   assignSchema,
   createBookingSchema,
   locationSchema,
+  reasonSchema,
   releaseSchema,
   rescheduleSchema,
   transitionSchema,
@@ -42,7 +43,7 @@ export async function saveAddress(input: unknown): Promise<ActionResult<{ id: st
     p_label: v.label,
     p_contact_name: v.contactName,
     p_contact_phone: v.contactPhone,
-    p_line1: v.line1,
+    p_line1: null,
     p_line2: v.line2,
     p_landmark: v.landmark,
     p_area: v.area,
@@ -53,6 +54,9 @@ export async function saveAddress(input: unknown): Promise<ActionResult<{ id: st
     p_lng: v.lng,
     p_source: v.lat === null ? "none" : v.source,
     p_make_default: v.makeDefault,
+    p_flat_no: v.flatNo,
+    p_building: v.building,
+    p_society_id: v.societyId,
   });
   if (error) return fromDbError(error, "Could not save the address.");
   revalidatePath("/app", "layout");
@@ -75,10 +79,17 @@ export async function checkPincode(pin: string): Promise<ActionResult<{ valid: b
   return { ok: true, data: data as { valid: boolean; served: boolean; area?: string; city?: string } };
 }
 
+/** Societies at a pincode, for the address form. Names only. */
+export async function societiesAt(pin: string): Promise<{ id: string; name: string }[]> {
+  if (!/^[1-9][0-9]{5}$/.test(String(pin))) return [];
+  const { data } = await (await createClient()).from("society").select("id, name").eq("is_active", true).eq("pincode", pin).order("name").limit(100);
+  return data ?? [];
+}
+
 // ---------------------------------------------------------------------------
 // Posting and managing a job (customer)
 // ---------------------------------------------------------------------------
-export async function createBooking(input: unknown): Promise<ActionResult<{ id: string; reference: string; prosNotified: number }>> {
+export async function createBooking(input: unknown): Promise<ActionResult<{ id: string; reference: string }>> {
   const a = await authorize();
   if (!a.ok) return fail(a.error);
   const p = createBookingSchema.safeParse(input);
@@ -95,11 +106,13 @@ export async function createBooking(input: unknown): Promise<ActionResult<{ id: 
     p_slot: v.priority === "emergency" ? null : v.slot,
     p_idempotency_key: v.idempotencyKey,
     p_accepted_visit_fee: v.acceptedVisitFee,
+    p_photos: v.photos,
+    p_society_id: v.societyId,
   });
-  if (error) return fromDbError(error, "Could not post the job.");
-  const r = data as { id: string; reference: string; pros_notified?: number; repeat?: boolean };
+  if (error) return fromDbError(error, "Could not send your request.");
+  const r = data as { id: string; reference: string; repeat?: boolean };
   refresh();
-  return { ok: true, data: { id: r.id, reference: r.reference, prosNotified: r.pros_notified ?? 0 }, message: r.repeat ? `Job ${r.reference} was already posted.` : `Job ${r.reference} posted.` };
+  return { ok: true, data: { id: r.id, reference: r.reference }, message: r.repeat ? `Request ${r.reference} was already sent.` : `Request ${r.reference} sent.` };
 }
 
 const pathsSchema = z.array(z.string().max(300)).max(10);
@@ -142,16 +155,22 @@ export async function rescheduleBooking(input: unknown): Promise<ActionResult> {
   const { error } = await (await createClient()).rpc("reschedule_booking", { p_booking_id: p.data.bookingId, p_date: p.data.date, p_slot: p.data.slot, p_note: p.data.note });
   if (error) return fromDbError(error, "Could not reschedule.");
   refresh(p.data.bookingId);
-  return { ok: true, message: "Rescheduled. We're finding a Pro for the new time." };
+  return { ok: true, message: "New time saved. We'll confirm your Pro for it." };
 }
 
 export type SlotRow = { day: string; slot: string | null; available: boolean; reason: string | null };
 
-export async function getSlots(from: string, days = 14): Promise<ActionResult<SlotRow[]>> {
+const slotScope = z.object({ categoryId: uuidSchema.nullish(), addressId: uuidSchema.nullish(), societyId: uuidSchema.nullish(), bookingId: uuidSchema.nullish() });
+/** Free visit times. With a service and address, or a booking, only times a Pro there could make. */
+export async function getSlots(from: string, days = 14, scope: z.input<typeof slotScope> = {}): Promise<ActionResult<SlotRow[]>> {
   const a = await authorize();
   if (!a.ok) return fail(a.error);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return fail("Invalid date.");
-  const { data, error } = await (await createClient()).rpc("booking_slots", { p_from: from, p_days: Math.min(31, Math.max(1, days)) });
+  const p = slotScope.safeParse(scope);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !p.success) return fail("Invalid date.");
+  const { data, error } = await (await createClient()).rpc("booking_slots", {
+    p_from: from, p_days: Math.min(31, Math.max(1, days)), p_category_id: p.data.categoryId ?? null, p_address_id: p.data.addressId ?? null,
+    p_society_id: p.data.societyId ?? null, p_booking_id: p.data.bookingId ?? null,
+  });
   if (error) return fromDbError(error);
   return { ok: true, data: (data ?? []) as SlotRow[] };
 }
@@ -159,17 +178,6 @@ export async function getSlots(from: string, days = 14): Promise<ActionResult<Sl
 // ---------------------------------------------------------------------------
 // Pros
 // ---------------------------------------------------------------------------
-export async function claimBooking(bookingId: string): Promise<ActionResult> {
-  const a = await authorize({ pro: true });
-  if (!a.ok) return fail(a.error);
-  if (!uuidSchema.safeParse(bookingId).success) return fail("Unknown job.");
-  if (!(await rateLimit(`claim:${a.ctx.userId}`, 30, 10 * 60_000))) return fail("Too many attempts. Wait a few minutes.");
-  const { error } = await (await createClient()).rpc("claim_booking", { p_booking_id: bookingId });
-  if (error) return fromDbError(error, "Could not claim the job.");
-  refresh(bookingId);
-  return { ok: true, message: "Job is yours. The customer has been told." };
-}
-
 export async function releaseBooking(input: unknown): Promise<ActionResult> {
   const a = await authorize({ pro: true });
   if (!a.ok) return fail(a.error);
@@ -178,7 +186,7 @@ export async function releaseBooking(input: unknown): Promise<ActionResult> {
   const { error } = await (await createClient()).rpc("release_booking", { p_booking_id: p.data.bookingId, p_reason: p.data.reason });
   if (error) return fromDbError(error, "Could not release the job.");
   refresh(p.data.bookingId);
-  return { ok: true, message: "Released. It's back in the pool for other Pros." };
+  return { ok: true, message: "Given back. Our team will find another Pro." };
 }
 
 export async function setAvailability(value: unknown): Promise<ActionResult> {
@@ -189,7 +197,7 @@ export async function setAvailability(value: unknown): Promise<ActionResult> {
   const { error } = await (await createClient()).rpc("set_my_availability", { p_availability: p.data });
   if (error) return fromDbError(error);
   revalidatePath("/pro", "layout");
-  return { ok: true, message: p.data === "available" ? "You're on duty. New jobs near you will appear." : "You're off duty." };
+  return { ok: true, message: p.data === "available" ? "You're on duty. Our team can give you jobs." : "You're off duty." };
 }
 
 /** Called from the Pro's phone while on the way. Silent on success. */
@@ -218,9 +226,50 @@ export async function assignBooking(input: unknown): Promise<ActionResult> {
   const p = assignSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
   const { error } = await (await createClient()).rpc("assign_booking", { p_booking_id: p.data.bookingId, p_pro_id: p.data.proId, p_note: p.data.note });
-  if (error) return fromDbError(error, "Could not assign the Pro.");
+  if (error) return fromDbError(error, "Could not approve this.");
   refresh(p.data.bookingId);
-  return { ok: true, message: "Pro assigned. They and the customer have been notified." };
+  return { ok: true, message: "Approved. The Pro and the customer have been told." };
+}
+
+/** Opening a request marks it as being looked at, so the customer can see that. */
+export async function startReview(bookingId: string): Promise<void> {
+  const a = await authorize({ anyOf: ["bookings.assign", "bookings.manage"] });
+  if (!a.ok || !uuidSchema.safeParse(bookingId).success) return;
+  await (await createClient()).rpc("start_booking_review", { p_booking_id: bookingId });
+  refresh(bookingId);
+}
+
+export async function rejectBooking(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["bookings.assign", "bookings.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = reasonSchema().safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("reject_booking", { p_booking_id: p.data.bookingId, p_reason: p.data.reason });
+  if (error) return fromDbError(error, "Could not reject this request.");
+  refresh(p.data.bookingId);
+  return { ok: true, message: "Request not accepted. The customer has been told why." };
+}
+
+export async function requestCancellation(input: unknown): Promise<ActionResult> {
+  const a = await authorize();
+  if (!a.ok) return fail(a.error);
+  const p = reasonSchema().safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("request_cancellation", { p_booking_id: p.data.bookingId, p_reason: p.data.reason });
+  if (error) return fromDbError(error, "Could not send your request.");
+  refresh(p.data.bookingId);
+  return { ok: true, message: "Request sent. Our team will look at it." };
+}
+
+export async function decideCancellation(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["bookings.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ id: uuidSchema, approve: z.boolean(), note: z.string().trim().min(3, "Tell the customer why").max(500), refund: z.boolean() }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("decide_cancellation", { p_id: p.data.id, p_approve: p.data.approve, p_note: p.data.note, p_refund: p.data.refund });
+  if (error) return fromDbError(error, "Could not save this decision.");
+  refresh();
+  return { ok: true, message: p.data.approve ? "Booking cancelled. The customer has been told." : "Request declined. The customer has been told." };
 }
 
 export async function addInternalNote(bookingId: string, body: string): Promise<ActionResult> {

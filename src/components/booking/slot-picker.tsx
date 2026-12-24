@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { fmtClock } from "@/lib/bookings";
+import { fmtSlot, slotLength } from "@/lib/bookings";
 import type { SlotRow } from "@/lib/actions/bookings";
 export type { SlotRow };
 
@@ -14,7 +14,9 @@ export function SlotPicker({ slots, date, slot, onChange }: { slots: SlotRow[]; 
   const open = (d: string) => slots.some((s) => s.day === d && s.available);
   const current = date ?? days.find(open) ?? null;
   const daySlots = slots.filter((s) => s.day === current && s.slot && s.available);
+  const length = slotLength(slots);
   const closed = slots.find((s) => s.day === current && !s.slot);
+  if (!days.some(open)) return <p className="rounded-2xl border border-dashed p-5 text-center text-sm text-muted-foreground">No free visit times in the next two weeks. Send us a message and our team will help.</p>;
   return (
     <div className="space-y-4">
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="listbox" aria-label="Day">
@@ -45,7 +47,7 @@ export function SlotPicker({ slots, date, slot, onChange }: { slots: SlotRow[]; 
       {closed ? (
         <p className="text-sm text-muted-foreground">{closed.reason === "holiday" ? "Holiday. No visits this day." : "No visits on this day."}</p>
       ) : daySlots.length ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Time">
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Time">
           {daySlots.map((s) => {
             const on = s.slot === slot && s.day === date;
             return (
@@ -55,15 +57,15 @@ export function SlotPicker({ slots, date, slot, onChange }: { slots: SlotRow[]; 
                 role="radio"
                 aria-checked={on}
                 onClick={() => onChange(s.day, s.slot)}
-                className={cn("rounded-xl border px-3 py-3 text-sm font-medium", on ? "border-primary bg-primary text-primary-foreground" : "bg-card")}
+                className={cn("min-h-12 rounded-xl border px-3 py-3 text-sm font-medium tabular-nums transition-colors hover:border-primary", on ? "border-primary bg-primary text-primary-foreground" : "bg-card")}
               >
-                {fmtClock(s.slot!)}
+                {fmtSlot(s.slot!, length)}
               </button>
             );
           })}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No times left this day. Try another day.</p>
+        <p className="text-sm text-muted-foreground">No free times left this day. Try another day.</p>
       )}
     </div>
   );

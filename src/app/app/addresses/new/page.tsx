@@ -23,7 +23,7 @@ export default async function NewAddressPage(props: { searchParams: Promise<{ ne
         next={next}
         initial={{
           id: null, label: "Home", contactName: ctx.profile?.full_name ?? last?.contact_name ?? "", contactPhone: phone ?? last?.contact_phone ?? "",
-          line1: "", line2: "", landmark: "", area: "", city: "", state: "", pincode: "", lat: null, lng: null, source: "none",
+          flatNo: "", building: "", societyId: "", line2: "", landmark: "", area: "", city: "", state: "", pincode: "", lat: null, lng: null, source: "none",
           makeDefault: ctx.addresses === 0,
         }}
       />

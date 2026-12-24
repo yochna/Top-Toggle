@@ -1,22 +1,24 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Crosshair, MapPin, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, NativeSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/ui/misc";
 import { MapView, mapsConfigured, type MapPoint } from "@/components/map/map-view";
-import { checkPincode, saveAddress } from "@/lib/actions/bookings";
+import { checkPincode, saveAddress, societiesAt } from "@/lib/actions/bookings";
 
 export type AddressValues = {
   id?: string | null;
   label: string;
   contactName: string;
   contactPhone: string;
-  line1: string;
+  flatNo: string;
+  building: string;
+  societyId: string;
   line2: string;
   landmark: string;
   area: string;
@@ -38,6 +40,19 @@ export function AddressForm({ initial, next }: { initial: AddressValues; next?: 
   const [pinInfo, setPinInfo] = useState<{ served: boolean; area?: string; city?: string } | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
+  const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
+  // A society belongs to one pincode, so changing the pincode clears it.
+  useEffect(() => {
+    let live = true;
+    const pin = v.pincode;
+    if (!/^[1-9][0-9]{5}$/.test(pin)) return setSocieties([]);
+    void societiesAt(pin).then((list) => {
+      if (!live) return;
+      setSocieties(list);
+      setV((p) => (p.societyId && !list.some((x) => x.id === p.societyId) ? { ...p, societyId: "" } : p));
+    });
+    return () => { live = false; };
+  }, [v.pincode]);
   const set = <K extends keyof AddressValues>(k: K, val: AddressValues[K]) => setV((p) => ({ ...p, [k]: val }));
   const point: MapPoint | null = v.lat !== null && v.lng !== null ? { lat: v.lat, lng: v.lng } : null;
 
@@ -111,14 +126,14 @@ export function AddressForm({ initial, next }: { initial: AddressValues; next?: 
           <>
             <MapView home={point} onPick={(p) => setV((s) => ({ ...s, lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6), source: s.source === "gps" ? "gps" : "map" }))} className="h-64 sm:h-72" />
             <p className="text-xs text-muted-foreground">
-              {point ? "Drag the pin or tap the map to fine-tune. Pros use it to see how far you are." : "Tap the map where the Pro should come, or use your location."}
+              {point ? "Drag the pin or tap the map to fine-tune. We use it to find a Pro near you." : "Tap the map where the Pro should come, or use your location."}
             </p>
           </>
         ) : (
           <p className="flex items-start gap-2 rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span>
-              The map isn&apos;t set up on this site yet. {point ? "Your phone's location is saved with this address." : "Use your location, or just enter the pincode. Pros will match on pincode."}
+              The map isn&apos;t set up on this site yet. {point ? "Your phone's location is saved with this address." : "Use your location, or just enter the pincode. We match Pros by pincode."}
             </span>
           </p>
         )}
@@ -140,8 +155,11 @@ export function AddressForm({ initial, next }: { initial: AddressValues; next?: 
           ))}
           {!LABELS.includes(v.label) && <span className="rounded-full border border-primary bg-secondary px-3.5 py-1.5 text-sm font-medium text-secondary-foreground">{v.label}</span>}
         </div>
-        {field("line1", "House / flat, building, street", { autoComplete: "address-line1", placeholder: "e.g. B-402, Green Park, Paud Road" })}
-        {field("line2", "More detail (optional)", { autoComplete: "address-line2" })}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("flatNo", "Flat or house number", { required: true, placeholder: "e.g. B-402", maxLength: 40 })}
+          {field("building", "Building name or number", { required: true, autoComplete: "address-line1", placeholder: "e.g. Green Park", maxLength: 100 })}
+        </div>
+        {field("line2", "Street or more detail (optional)", { autoComplete: "address-line2", placeholder: "e.g. Wing B, Paud Road" })}
         {field("landmark", "Landmark (optional)", { placeholder: "e.g. Opposite City Pride" })}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
@@ -157,6 +175,16 @@ export function AddressForm({ initial, next }: { initial: AddressValues; next?: 
           {pinInfo?.served && <span className="inline-flex items-center gap-1 text-brand-deep"><CheckCircle2 className="h-3.5 w-3.5" />We serve {pinInfo.area}, {pinInfo.city}.</span>}
           {pinInfo && !pinInfo.served && <span className="inline-flex items-center gap-1 text-amber-700"><XCircle className="h-3.5 w-3.5" />We don&apos;t cover this pincode yet. You can still save it.</span>}
         </p>
+        {societies.length > 0 && (
+          <div className="space-y-1.5">
+            <Label htmlFor="addr-society">Society (optional)</Label>
+            <NativeSelect id="addr-society" value={v.societyId} onChange={(e) => set("societyId", e.target.value)}>
+              <option value="">My society isn&apos;t listed</option>
+              {societies.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </NativeSelect>
+            <p className="text-xs text-muted-foreground">If you choose one, we send only Pros that society has approved.</p>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           {field("city", "City", { autoComplete: "address-level2" })}
           {field("state", "State (optional)", { autoComplete: "address-level1" })}
@@ -169,7 +197,7 @@ export function AddressForm({ initial, next }: { initial: AddressValues; next?: 
           {field("contactName", "Name", { autoComplete: "name" })}
           {field("contactPhone", "Mobile number", { autoComplete: "tel", inputMode: "tel", placeholder: "98XXXXXXXX" })}
         </div>
-        <p className="text-xs text-muted-foreground">Shared only with the Pro who takes your job, while it&apos;s active.</p>
+        <p className="text-xs text-muted-foreground">Shared only with our team and the Pro we send, while it&apos;s active.</p>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="h-4 w-4 accent-[#0E7A57]" checked={v.makeDefault} onChange={(e) => set("makeDefault", e.target.checked)} />
           Use this as my default address

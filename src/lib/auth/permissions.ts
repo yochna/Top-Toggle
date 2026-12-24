@@ -21,11 +21,12 @@ export const PERMISSIONS = [
   "audit.view",
   "settings.manage",
   "staff.manage",
+  "societies.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-export type Portal = "admin" | "pro" | "customer";
+export type Portal = "admin" | "society" | "pro" | "customer";
 
-export const PORTAL_HOME: Record<Portal, string> = { admin: "/admin", pro: "/pro", customer: "/app" };
-export const PORTAL_LABEL: Record<Portal, string> = { admin: "Operations console", pro: "Pro app", customer: "My bookings" };
+export const PORTAL_HOME: Record<Portal, string> = { admin: "/admin", society: "/society", pro: "/pro", customer: "/app" };
+export const PORTAL_LABEL: Record<Portal, string> = { admin: "Operations console", society: "Society admin", pro: "Pro app", customer: "My bookings" };

@@ -17,12 +17,15 @@ export function MobileShell({
   user,
   title,
   subtitle,
+  wide,
   children,
 }: {
   tabs: TabItem[];
   user: ShellUser;
   title: string;
   subtitle?: string;
+  /** More room for the society admin's lists on a computer. */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -31,7 +34,7 @@ export function MobileShell({
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-4">
+        <div className={cn("mx-auto flex h-16 items-center gap-3 px-4", wide ? "max-w-5xl" : "max-w-3xl")}>
           <Logo withText={false} />
           <div className="min-w-0 flex-1">
             <div className="truncate font-display text-[17px] font-extrabold leading-tight tracking-[-0.03em]">{title}</div>
@@ -40,8 +43,8 @@ export function MobileShell({
           <UserMenu user={user} compact />
         </div>
       </header>
-      <LiveAlerts portal={tabs[0].href as "/app" | "/pro"} />
-      <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5">{children}</main>
+      <LiveAlerts portal={tabs[0].href as "/app" | "/pro" | "/society"} />
+      <main className={cn("mx-auto w-full px-4 pb-28 pt-5", wide ? "max-w-5xl" : "max-w-3xl")}>{children}</main>
       {!focused && <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur" aria-label="Primary">
         <ul className="mx-auto grid max-w-3xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map((t) => {

@@ -60,7 +60,7 @@ export default async function ProProfilePage() {
         <section className="space-y-3">
           <div>
             <h2 className="text-lg font-bold">Time off</h2>
-            <p className="text-sm text-muted-foreground">You won&apos;t see or be offered jobs on these days.</p>
+            <p className="text-sm text-muted-foreground">You won&apos;t be given jobs on these days.</p>
           </div>
           <LeaveForm today={today} />
           {leaves.length > 0 && (
@@ -83,7 +83,7 @@ export default async function ProProfilePage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">Payout details</h2>
-        <p className="text-sm text-muted-foreground">Only you and authorised staff can see these.</p>
+        <p className="text-sm text-muted-foreground">We send your share of visit charges here, and customers pay you for work with it.</p>
         <dl className="divide-y rounded-2xl border bg-card text-sm">
           <div className="flex gap-4 px-4 py-3"><dt className="w-24 shrink-0 text-muted-foreground">UPI ID</dt><dd>{pro.bankUpiId ?? "—"}</dd></div>
         </dl>

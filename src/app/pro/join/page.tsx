@@ -8,6 +8,7 @@ import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { DocumentUpload, SubmitApplication } from "@/components/pro/documents";
 import { ProProfileForm } from "@/components/pro/profile-form";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Join as a Pro" };
 
@@ -48,13 +49,14 @@ export default async function JoinPage(props: { searchParams: Promise<{ edit?: s
           <Steps current={waiting && hasId ? 2 : 1} />
           <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">{waiting && hasId ? "We're checking your details" : "Verify who you are"}</h1>
           <p className="mt-2 text-muted-foreground">
-            {waiting && hasId ? "There's nothing more for you to do. Our team is looking at your photo ID, and this page moves on by itself once you're verified. Then go on duty to see jobs." : "Customers let you into their homes, so our team checks a photo ID before your first job. Aadhaar, PAN, driving licence, voter ID or passport all work."}
+            {waiting && hasId ? "Next, apply to a society you work in. Its admin completes the checks, and you can get jobs once they approve you." : "Customers let you into their homes, so a photo ID is checked before your first job. Aadhaar, PAN, driving licence, voter ID or passport all work."}
           </p>
           {pro.statusNote && !(waiting && hasId) && <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{pro.statusNote}</p>}
         </div>
         {waiting && hasId ? (
           <>
             <AutoRefresh seconds={30} />
+            <Button asChild size="lg" className="w-full"><Link href="/pro/society">Choose a society</Link></Button>
             <details className="rounded-2xl border bg-card px-4 py-3 text-sm">
               <summary className="cursor-pointer font-medium">My documents</summary>
               <div className="mt-4"><DocumentUpload userId={ctx.userId} documents={documents} /></div>
@@ -72,12 +74,12 @@ export default async function JoinPage(props: { searchParams: Promise<{ edit?: s
       {pro?.status !== "approved" && <Steps current={0} />}
       <div className="animate-rise">
         <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">
-          {pro ? "Edit your Pro profile" : "Pick up repair jobs near you"}
+          {pro ? "Edit your Pro profile" : "Get repair jobs in your area"}
         </h1>
         <p className="mt-2 text-muted-foreground">
           {pro?.status === "approved"
-            ? "Changing your name or adding a new skill sends your profile for a fresh check, and you go off duty until it's done. Other changes apply straight away."
-            : "Tell us what you do, where you work and how we should pay you. Next, you'll add a photo ID for our team to check."}
+            ? "Changing your name or adding a new skill starts your checks again, and you can't get jobs until they're done. Other changes apply straight away."
+            : "Tell us what you do, where you work and how we should pay you. Next, you'll add a photo ID and apply to a society."}
         </p>
       </div>
       <div className="mt-8">

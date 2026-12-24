@@ -20,11 +20,11 @@ export function resolveBookLink<C extends Cat>(categories: C[], service?: string
 
 export const bookAgainHref = (jobId: string) => `/app/book?again=${encodeURIComponent(jobId)}`;
 
-export type RepeatBooking = { categoryId: string; issueId: string | null; addressId: string | null; customIssue: string; step: "issue" | "where" | "when" };
+export type RepeatBooking = { categoryId: string; issueId: string | null; addressId: string | null; description: string };
 
 /**
- * Turns an earlier job into a new booking, starting at the first thing that still
- * needs an answer. Services, problems and addresses may have gone since then.
+ * Fills in a new booking from an earlier job. The problem and its photo are
+ * always asked again; services, problems and addresses may have gone since then.
  */
 export function resolveRepeat(
   categories: { id: string; slug: string; subs: { id: string; isOther: boolean }[] }[],
@@ -40,7 +40,6 @@ export function resolveRepeat(
     issueId: sub?.id ?? null,
     addressId: address?.id ?? null,
     // Only a custom request is described in the customer's words; a listed problem starts clean.
-    customIssue: sub?.isOther ? job.description : "",
-    step: !sub ? "issue" : !address ? "where" : "when",
+    description: sub?.isOther ? job.description : "",
   };
 }

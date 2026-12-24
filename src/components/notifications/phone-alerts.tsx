@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BellRing, Share } from "lucide-react";
+import { BellOff, BellRing, Share, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -31,8 +31,13 @@ function usePhoneAlerts() {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
 
+  const [checks, setChecks] = useState(0);
   useEffect(() => {
     let live = true;
+    let status: PermissionStatus | undefined;
+    const again = () => { if (live) setChecks((n) => n + 1); };
+    // Someone who allows notifications in settings shouldn't have to reload.
+    navigator.permissions?.query({ name: "notifications" }).then((p) => { if (live) { status = p; p.addEventListener("change", again); } }).catch(() => {});
     const set = (s: State) => { if (live) setState(s); };
     (async () => {
       if (!supported()) return set(/iPhone|iPad/.test(navigator.userAgent) ? "install" : "unsupported");
@@ -41,8 +46,8 @@ function usePhoneAlerts() {
       // Saving again moves the device to whoever is signed in now.
       set(s && (await save(s)).ok ? "on" : "off");
     })().catch(() => set("off"));
-    return () => { live = false; };
-  }, []);
+    return () => { live = false; status?.removeEventListener("change", again); };
+  }, [checks]);
 
   async function turnOn() {
     setBusy(true);
@@ -75,24 +80,43 @@ function usePhoneAlerts() {
     setState("off");
     setBusy(false);
   }
-  return { state, busy, turnOn, turnOff };
+  return { state, busy, turnOn, turnOff, recheck: () => setChecks((n) => n + 1) };
 }
 
 const HELP: Partial<Record<State, string>> = {
   install: "On iPhone, first tap Share, then Add to Home Screen. Open the app from there to turn on alerts.",
-  blocked: "Alerts are blocked for this site. Allow notifications in your browser's site settings.",
-  unsupported: "This browser can't show phone alerts. Try Chrome.",
+  blocked: "Notifications are currently disabled. Enable notifications in your browser or device settings to receive booking updates.",
+  unsupported: "This browser can't show notifications. Your updates are always on this site.",
 };
 
-/** Asks once, where an alert matters. Shows nothing when alerts are on or can't be turned on. */
+const HIDDEN = "tt-alerts-hidden-until";
+const HIDE_FOR = 14 * 86_400_000;
+
+/** Asks where an alert matters. Once closed it stays away for two weeks, and it never says alerts are on when they aren't. */
 export function PhoneAlertsPrompt({ text, className }: { text: string; className?: string }) {
-  const { state, busy, turnOn } = usePhoneAlerts();
-  if (state !== "off" && state !== "install") return null;
+  const { state, busy, turnOn, recheck } = usePhoneAlerts();
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    try { setHidden(Number(localStorage.getItem(HIDDEN) ?? 0) > Date.now()); } catch { setHidden(false); }
+  }, []);
+  if (hidden || (state !== "off" && state !== "install" && state !== "blocked")) return null;
+  const close = () => {
+    setHidden(true);
+    try { localStorage.setItem(HIDDEN, String(Date.now() + HIDE_FOR)); } catch { /* it comes back next time */ }
+  };
+  const Mark = state === "install" ? Share : state === "blocked" ? BellOff : BellRing;
   return (
-    <section className={cn("flex items-center gap-3 rounded-2xl bg-brand-spark/15 p-4", className)} aria-label="Phone alerts">
-      {state === "install" ? <Share className="h-5 w-5 shrink-0 text-amber-800" aria-hidden /> : <BellRing className="h-5 w-5 shrink-0 text-amber-800" aria-hidden />}
-      <p className="min-w-0 flex-1 text-sm text-amber-950">{state === "install" ? HELP.install : text}</p>
-      {state === "off" && <Button size="sm" loading={busy} onClick={turnOn}>Turn on</Button>}
+    <section className={cn("rounded-2xl bg-brand-spark/15 p-4", className)} aria-label="Notifications">
+      <div className="flex items-start gap-3">
+        <Mark className="mt-0.5 h-5 w-5 shrink-0 text-amber-800" aria-hidden />
+        <div className="min-w-0 flex-1 text-sm text-amber-950">
+          <p>{state === "off" ? text : HELP[state]}</p>
+          {state === "blocked" && <p className="mt-1">On most phones: tap the icon next to the web address, then Permissions, then Notifications. Your booking is always up to date on this page.</p>}
+          {state === "off" && <Button size="sm" className="mt-3" loading={busy} onClick={turnOn}>Enable notifications</Button>}
+          {state === "blocked" && <Button size="sm" variant="outline" className="mt-3" onClick={recheck}>I&apos;ve enabled them</Button>}
+        </div>
+        <button type="button" onClick={close} aria-label="Not now" className="-mr-1.5 -mt-1.5 rounded-full p-2 text-amber-900 hover:bg-amber-900/10"><X className="h-4 w-4" /></button>
+      </div>
     </section>
   );
 }
@@ -103,10 +127,10 @@ export function PhoneAlertsSetting() {
   return (
     <label className="flex items-center justify-between gap-4 rounded-2xl border bg-card px-4 py-3 text-sm">
       <span>
-        <span className="block font-medium">Phone alerts</span>
+        <span className="block font-medium">Notifications on this device</span>
         <span className="block text-muted-foreground">{HELP[state] ?? "Get alerts on this phone even when the app is closed."}</span>
       </span>
-      <Switch aria-label="Phone alerts" checked={state === "on"} disabled={busy || !["on", "off"].includes(state)} onCheckedChange={(v) => (v ? turnOn() : turnOff())} />
+      <Switch aria-label="Notifications on this device" checked={state === "on"} disabled={busy || !["on", "off"].includes(state)} onCheckedChange={(v) => (v ? turnOn() : turnOff())} />
     </label>
   );
 }

@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { signedPhotos } from "@/lib/booking-detail";
-import type { BookingPriority, BookingStatus } from "@/lib/bookings";
+import type { BookingPriority, BookingStatus, Progress, VisitPaymentStatus } from "@/lib/bookings";
 
 import { getContext, type ProStatus } from "@/lib/auth/context";
 
@@ -85,35 +85,7 @@ export const getMyPro = cache(async (): Promise<MyPro | null> => {
   };
 });
 
-export type OpenJob = {
-  id: string;
-  reference: string;
-  category: string;
-  category_icon: string;
-  issue: string | null;
-  description: string;
-  priority: BookingPriority;
-  preferred_start: string;
-  preferred_end: string;
-  area: string | null;
-  city: string | null;
-  pincode: string;
-  distance_km: number | null;
-  pricing_type: string;
-  base_amount: number;
-  is_offer: boolean;
-  posted_at: string;
-  photos: number;
-};
-
-/** Jobs in the pool that match this Pro's skills, area and schedule (enforced in open_jobs). */
-export async function listOpenJobs(): Promise<OpenJob[]> {
-  const { data, error } = await (await createClient()).rpc("open_jobs");
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((r: OpenJob) => ({ ...r, distance_km: r.distance_km === null ? null : Number(r.distance_km), base_amount: Number(r.base_amount) }));
-}
-
-export type ProJobRow = {
+export type ProJobRow = Progress & {
   id: string;
   reference: string;
   status: BookingStatus;
@@ -139,6 +111,8 @@ export async function listProJobs(opts: { active?: boolean; limit?: number } = {
     category: { name: b.category ?? "Service", icon: b.category_icon ?? "wrench" },
     subcategory: b.issue,
     area: b.area ?? undefined,
+    flow: b.flow,
+    visit_payment_status: b.visit_payment_status,
   }));
 }
 
@@ -146,6 +120,7 @@ type ProJobRecord = {
   id: string; reference: string; status: BookingStatus; priority: BookingPriority; description: string;
   category: string | null; category_icon: string | null; issue: string | null; area: string | null; city: string | null;
   preferred_start: string; preferred_end: string; pricing_type: string; base_amount: number; cancel_reason: string | null;
+  created_at: string; flow: number; visit_payment_status: VisitPaymentStatus; visit_paid_at: string | null; approved_at: string | null;
 };
 
 /** One of this Pro's jobs, or null. Never carries the street address or phone; see getJobContact. */
@@ -165,6 +140,14 @@ export async function getVisitEarnings(limit = 20): Promise<VisitEarnings> {
   const { data, error } = await (await createClient()).rpc("my_visit_earnings", { p_limit: limit });
   if (error) throw new Error(error.message);
   return data as VisitEarnings;
+}
+
+export type Payouts = { earned: number; paid: number; owed: number; rows: { id: string; amount: number; reference: string; paid_at: string }[] };
+/** What the platform owes this Pro for visits, and what it has already sent. */
+export async function getMyPayouts(): Promise<Payouts> {
+  const { data, error } = await (await createClient()).rpc("my_payouts");
+  if (error) throw new Error(error.message);
+  return data as Payouts;
 }
 
 export type ProDocument = { id: string; kind: string; state: "pending" | "verified" | "rejected"; review_note: string | null; created_at: string };

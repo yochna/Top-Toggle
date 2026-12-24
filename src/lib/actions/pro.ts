@@ -40,14 +40,29 @@ export async function saveProProfile(input: unknown): Promise<ActionResult<{ id:
 }
 
 /** Links an uploaded photo (pro-photos/<uid>/...) to the profile. */
-export async function setProPhoto(path: string): Promise<ActionResult> {
+export async function setProPhoto(path: string | null): Promise<ActionResult> {
   const a = await authorize({ pro: true });
   if (!a.ok) return fail(a.error);
-  if (typeof path !== "string" || !path.startsWith(`${a.ctx.userId}/`)) return fail("Invalid file.");
+  if (path !== null && (typeof path !== "string" || !path.startsWith(`${a.ctx.userId}/`))) return fail("Invalid file.");
   const { error } = await (await createClient()).rpc("set_pro_photo", { p_path: path });
   if (error) return fromDbError(error, "Could not save the photo.");
   refresh();
-  return { ok: true, message: "Photo updated." };
+  return { ok: true, message: path ? "Photo updated." : "Photo removed." };
+}
+
+/** A customer's own photo (avatars/<uid>/...). Optional and private. */
+export async function setAvatar(path: string | null): Promise<ActionResult> {
+  const a = await authorize();
+  if (!a.ok) return fail(a.error);
+  if (path !== null && (typeof path !== "string" || !path.startsWith(`${a.ctx.userId}/`))) return fail("Invalid file.");
+  const supabase = await createClient();
+  const old = a.ctx.profile?.avatar_path;
+  const { error } = await supabase.rpc("set_avatar", { p_path: path });
+  if (error) return fromDbError(error, "Could not save the photo.");
+  // RLS lets people delete only their own files. A leftover file is harmless.
+  if (old && old !== path) await supabase.storage.from("avatars").remove([old]);
+  revalidatePath("/app", "layout");
+  return { ok: true, message: path ? "Photo updated." : "Photo removed." };
 }
 
 /** Records an uploaded document (pro-documents/<uid>/...). The bucket is private. */
@@ -87,7 +102,7 @@ export async function addLeave(input: unknown): Promise<ActionResult> {
   });
   if (error) return fromDbError(error, "Could not save the time off.");
   refresh();
-  return { ok: true, message: "Time off saved. You won't see jobs on those days." };
+  return { ok: true, message: "Time off saved. You won't be given jobs on those days." };
 }
 
 export async function deleteLeave(id: string): Promise<ActionResult> {

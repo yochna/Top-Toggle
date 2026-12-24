@@ -19,7 +19,7 @@ export default async function ProLayout({ children }: { children: React.ReactNod
       tabs={[
         { href: "/pro", label: "Home", icon: "home" },
         { href: "/pro/jobs", label: "My jobs", icon: "clipboard" },
-        { href: "/pro/pool", label: "Open jobs", icon: "inbox", primary: true },
+        { href: "/pro/society", label: "Societies", icon: "building" },
         { href: "/pro/notifications", label: "Alerts", icon: "bell", badge: count },
         { href: "/pro/profile", label: "Profile", icon: "user" },
       ]}

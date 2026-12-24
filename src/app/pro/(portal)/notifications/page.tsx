@@ -11,7 +11,7 @@ export default async function ProNotificationsPage() {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">Alerts</h1>
-      <PhoneAlertsPrompt text="Hear about new jobs even when the app is closed." />
+      <PhoneAlertsPrompt text="Get a notification when our team gives you a job or a payment is confirmed." />
       <NotificationList rows={rows} />
     </div>
   );

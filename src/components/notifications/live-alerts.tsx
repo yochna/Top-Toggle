@@ -21,7 +21,7 @@ const RECHECK = "tt-alerts-recheck";
 export const recheckAlerts = () => window.dispatchEvent(new Event(RECHECK));
 
 /** Keeps the badge right and shows new alerts while the app is open. */
-export function LiveAlerts({ portal }: { portal: "/app" | "/pro" | "/admin" }) {
+export function LiveAlerts({ portal }: { portal: "/app" | "/pro" | "/society" | "/admin" }) {
   const router = useRouter();
   const pathname = usePathname();
   const path = useRef(pathname);

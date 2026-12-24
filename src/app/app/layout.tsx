@@ -16,7 +16,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
       user={shellUserFor(ctx, "customer", "/app/account")}
       tabs={[
         { href: "/app", label: "Home", icon: "home" },
-        { href: "/app/jobs", label: "My jobs", icon: "clipboard" },
+        { href: "/app/jobs", label: "Bookings", icon: "clipboard" },
         { href: "/app/book", label: "Book", icon: "plus", primary: true },
         { href: "/app/notifications", label: "Alerts", icon: "bell", badge: count },
         { href: "/app/account", label: "Account", icon: "user" },

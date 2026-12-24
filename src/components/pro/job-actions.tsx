@@ -2,19 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Hand, MapPin, Navigation, Play, Power, Undo2, Wrench } from "lucide-react";
+import { CheckCircle2, MapPin, Navigation, Play, Power, Undo2, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/lib/use-action";
-import { claimBooking, releaseBooking, setAvailability, transitionBooking, updateLocation } from "@/lib/actions/bookings";
+import { releaseBooking, setAvailability, transitionBooking, updateLocation } from "@/lib/actions/bookings";
 import { markArrived } from "@/lib/actions/visits";
 import { addLeave, deleteLeave } from "@/lib/actions/pro";
 import type { BookingStatus } from "@/lib/bookings";
 import { cn } from "@/lib/utils";
 
-/** On/off duty. Off-duty Pros don't see or get alerts for new jobs. */
+/** On/off duty. Our team gives jobs only to Pros who are on duty. */
 export function DutyToggle({ availability, quiet }: { availability: "available" | "off_duty"; /** Beside something more important, such as the job in hand. */ quiet?: boolean }) {
   const { pending, run } = useAction();
   const on = availability === "available";
@@ -37,23 +37,13 @@ export function DutyToggle({ availability, quiet }: { availability: "available" 
       <span className="flex-1">
         <span className="block font-display text-lg font-bold leading-tight">{on ? "You're on duty" : "You're off duty"}</span>
         <span className={cn("block text-sm", on && !quiet ? "text-white/70" : "text-muted-foreground")}>
-          {on ? (quiet ? "Tap to go off duty after this job." : "New jobs near you show up here and you get alerts. Tap to go off duty.") : "Tap to go on duty and start seeing jobs near you."}
+          {on ? (quiet ? "Tap to go off duty after this job." : "Our team can give you jobs. You get an alert for each one. Tap to go off duty.") : "Tap to go on duty so our team can give you jobs."}
         </span>
       </span>
       <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted-foreground/30")} aria-hidden>
         <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all", on ? "left-6" : "left-1")} />
       </span>
     </button>
-  );
-}
-
-export function ClaimButton({ bookingId, label = "Take this job" }: { bookingId: string; label?: string }) {
-  const router = useRouter();
-  const { pending, run } = useAction();
-  return (
-    <Button size="lg" className="w-full" loading={pending} onClick={() => run(() => claimBooking(bookingId), { onSuccess: () => router.push(`/pro/jobs/${bookingId}`) })}>
-      <Hand />{label}
-    </Button>
   );
 }
 
@@ -68,7 +58,7 @@ export function ReleaseDialog({ bookingId }: { bookingId: string }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Give this job back</DialogTitle>
-          <DialogDescription>It goes back to the pool for other Pros, and you won&apos;t see it again. The customer is told. Releases are counted on your profile.</DialogDescription>
+          <DialogDescription>Our team gives it to another Pro and tells the customer. This is counted on your profile.</DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
           <Label htmlFor="release-reason">Why?</Label>
@@ -77,7 +67,7 @@ export function ReleaseDialog({ bookingId }: { bookingId: string }) {
         <DialogFooter>
           <Button variant="destructive" loading={pending} disabled={reason.trim().length < 3}
             onClick={() => run(() => releaseBooking({ bookingId, reason }), { onSuccess: () => { setOpen(false); router.push("/pro"); } })}>
-            Release job
+            Give it back
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -91,7 +81,7 @@ const NEXT: Partial<Record<BookingStatus, { to: BookingStatus; label: string; ic
   ],
   on_the_way: [{ to: "arrived", label: "I've arrived", icon: MapPin }],
   arrived: [{ to: "in_progress", label: "Start work", icon: Wrench }],
-  in_progress: [{ to: "work_completed", label: "Work is done", icon: CheckCircle2, confirm: "The customer will be asked to confirm, and the amount due is worked out. Finished?" }],
+  in_progress: [{ to: "work_completed", label: "Work is done", icon: CheckCircle2, confirm: "The customer gets a completion code and checks the work. Is everything finished?" }],
 };
 
 /** One position fix for the arrival record. Resolves to null if the phone can't or won't share it. */
@@ -107,10 +97,10 @@ function currentPosition(): Promise<{ lat: number; lng: number; accuracy: number
 }
 
 /** The next status step(s) for the Pro. The database checks each move. */
-export function StepButtons({ bookingId, status }: { bookingId: string; status: BookingStatus }) {
+export function StepButtons({ bookingId, status, byCode }: { bookingId: string; status: BookingStatus; /** Arriving is confirmed with the customer's code instead of a button. */ byCode?: boolean }) {
   const { pending, run } = useAction();
   const [confirming, setConfirming] = useState<BookingStatus | null>(null);
-  const steps = NEXT[status] ?? [];
+  const steps = (NEXT[status] ?? []).filter((s) => !(byCode && s.to === "arrived"));
   if (!steps.length) return null;
   const [primary, ...rest] = steps;
   const go = (to: BookingStatus) => run(async () => (to === "arrived" ? markArrived({ bookingId, position: await currentPosition() }) : transitionBooking({ bookingId, to })), { onSuccess: () => setConfirming(null) });

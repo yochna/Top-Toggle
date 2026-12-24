@@ -64,7 +64,7 @@ export type BookingDetail = {
   approvedAt: string | null;
   rejectedAt: string | null;
   visitPaidAt: string | null;
-  photos: { id: string; kind: string; url: string | null }[];
+  photos: { id: string; kind: string; url: string | null; created_at: string }[];
 };
 
 export const one = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArray(x) ? x[0] ?? null : x ?? null);
@@ -72,11 +72,11 @@ export const one = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArr
 /** Photos on a booking the caller can see, with one-hour signed URLs. */
 export async function signedPhotos(bookingId: string): Promise<BookingDetail["photos"]> {
   const supabase = await createClient();
-  const { data: files } = await supabase.from("booking_attachments").select("id, kind, storage_path").eq("booking_id", bookingId).order("created_at");
+  const { data: files } = await supabase.from("booking_attachments").select("id, kind, storage_path, created_at").eq("booking_id", bookingId).order("created_at");
   if (!files?.length) return [];
   const { data: signed } = await supabase.storage.from("booking-media").createSignedUrls(files.map((f) => f.storage_path), 3600);
   const urls = Object.fromEntries((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
-  return files.map((f) => ({ id: f.id, kind: f.kind, url: urls[f.storage_path] ?? null }));
+  return files.map((f) => ({ id: f.id, kind: f.kind, url: urls[f.storage_path] ?? null, created_at: f.created_at }));
 }
 
 /** Loads a booking the caller can see (RLS-enforced), with signed photo URLs. */
@@ -152,7 +152,7 @@ export async function getVisitPayment(bookingId: string): Promise<VisitPayment |
   return data ? { ...(data as VisitPayment), amount: Number((data as VisitPayment).amount) } : null;
 }
 
-export type CancellationRequest = { id: string; reason: string; status: "pending" | "approved" | "declined"; requested_at: string; decided_at: string | null; decision_note: string | null; refund_visit: boolean | null };
+export type CancellationRequest = { id: string; reason: string; status: "pending" | "approved" | "rejected"; requested_at: string; decided_at: string | null; decision_note: string | null; refund_visit: boolean | null };
 export async function getCancellationRequest(bookingId: string): Promise<CancellationRequest | null> {
   const { data, error } = await (await createClient()).from("cancellation_requests").select("id, reason, status, requested_at, decided_at, decision_note, refund_visit")
     .eq("booking_id", bookingId).order("requested_at", { ascending: false }).limit(1).maybeSingle();
@@ -169,7 +169,7 @@ export async function getCompletionCode(bookingId: string): Promise<{ code: stri
 
 /** When each step happened, newest event winning, for the tracker. */
 export function stageTimes(b: { createdAt: string; reviewStartedAt?: string | null; approvedAt?: string | null; visitPaidAt?: string | null; closedAt?: string | null }, history: HistoryRow[]): Partial<Record<StageKey, string>> {
-  const last = (s: BookingStatus) => history.findLast((h) => h.to_status === s && ["status_change", "arrived", "arrival_confirmed", "completed", "closed_by_office", "reopened", "estimate_approved"].includes(h.event))?.created_at;
+  const last = (s: BookingStatus) => history.findLast((h) => h.to_status === s && ["status_change", "arrival_confirmed", "reopened", "closed_by_office"].includes(h.event))?.created_at;
   return {
     submitted: b.createdAt, reviewing: b.reviewStartedAt ?? undefined, approved: b.approvedAt ?? undefined, payment: b.visitPaidAt ? undefined : b.approvedAt ?? undefined, paid: b.visitPaidAt ?? undefined,
     travel: last("on_the_way"), arrived: last("arrived"), inspection: history.findLast((h) => h.event === "estimate_submitted")?.created_at, working: last("in_progress"), verify: last("work_completed"), done: b.closedAt ?? undefined,
@@ -189,7 +189,7 @@ export async function getHistory(bookingId: string): Promise<HistoryRow[]> {
 }
 
 export function addressLines(a: AddressSnapshot) {
-  return [a.line1, a.line2, a.landmark ? `Near ${a.landmark}` : null, [a.area, a.city].filter(Boolean).join(", "), a.pincode]
+  return [a.flat_no && a.building ? `${a.flat_no}, ${a.building}` : a.line1, a.line2, a.landmark ? `Near ${a.landmark}` : null, [a.area, a.city].filter(Boolean).join(", "), a.pincode]
     .filter(Boolean)
     .join("\n");
 }

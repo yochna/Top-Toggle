@@ -1,16 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarClock, Camera, CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/misc";
+import { VoiceTextarea } from "@/components/ui/voice-textarea";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/lib/use-action";
 import type { BookingStatus } from "@/lib/bookings";
-import { registerAttachments, rescheduleBooking, transitionBooking } from "@/lib/actions/bookings";
+import { getSlots, registerAttachments, requestCancellation, rescheduleBooking, transitionBooking } from "@/lib/actions/bookings";
 import { SlotPicker, type SlotRow } from "./slot-picker";
 import { PhotoPicker } from "./photo-picker";
 import { uploadBookingPhotos } from "./upload";
@@ -50,7 +51,7 @@ export function NoteTransitionDialog({
         </DialogHeader>
         <div className="space-y-1.5">
           <Label htmlFor={`note-${to}`}>{label}</Label>
-          <Textarea id={`note-${to}`} rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={placeholder} maxLength={1000} />
+          <VoiceTextarea id={`note-${to}`} rows={3} value={note} onValue={setNote} placeholder={placeholder} maxLength={1000} />
         </div>
         <DialogFooter>
           <Button
@@ -84,23 +85,28 @@ export function TransitionButton({ bookingId, to, children, variant, note, confi
   );
 }
 
-export function RescheduleDialog({ bookingId, slots, trigger }: { bookingId: string; slots: SlotRow[]; trigger?: React.ReactNode }) {
+export function RescheduleDialog({ bookingId, today, trigger }: { bookingId: string; today: string; trigger?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [slots, setSlots] = useState<SlotRow[] | null>(null);
+  useEffect(() => {
+    if (!open) return setSlots(null);
+    void getSlots(today, 14, { bookingId }).then((r) => { if (r.ok) setSlots(r.data ?? []); else toast.error(r.error); });
+  }, [open, bookingId, today]);
   const [date, setDate] = useState<string | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
   const { pending, run } = useAction();
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger ?? <Button variant="outline"><CalendarClock />Reschedule</Button>}</DialogTrigger>
+      <DialogTrigger asChild>{trigger ?? <Button variant="outline"><CalendarClock />Change the time</Button>}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Choose a new time</DialogTitle>
-          <DialogDescription>Your job goes back to Pros nearby with the new time. If a Pro had taken it, they&apos;re released.</DialogDescription>
+          <DialogDescription>Our team approves the new time and confirms who is coming.</DialogDescription>
         </DialogHeader>
-        <SlotPicker slots={slots} date={date} slot={slot} onChange={(d, s) => { setDate(d); setSlot(s); }} />
+        {slots ? <SlotPicker slots={slots} date={date} slot={slot} onChange={(d, s) => { setDate(d); setSlot(s); }} /> : <Skeleton className="h-40 w-full" />}
         <DialogFooter>
           <Button loading={pending} disabled={!date || !slot} onClick={() => run(() => rescheduleBooking({ bookingId, date, slot }), { onSuccess: () => setOpen(false) })}>
-            Reschedule
+            Save new time
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -117,7 +123,7 @@ export function AddPhotosDialog({ bookingId, kind = "issue", trigger }: { bookin
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger ?? <Button variant="outline"><Camera />Add photos</Button>}</DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>{kind === "before" ? "Before photos" : kind === "after" ? "After photos" : "Add photos"}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{kind === "before" ? "Before photos" : kind === "after" ? "Photos of the finished work" : "Add photos"}</DialogTitle>{kind === "after" && <DialogDescription>Show the finished work clearly. The customer sees these before giving the completion code.</DialogDescription>}</DialogHeader>
         <PhotoPicker files={files} onChange={setFiles} />
         <DialogFooter>
           <Button
@@ -166,12 +172,37 @@ export function CancelDialog({ bookingId }: { bookingId: string }) {
     <NoteTransitionDialog
       bookingId={bookingId}
       to="cancelled"
-      title="Cancel job"
-      description="If a Pro has taken it, they'll be told."
+      title="Cancel booking"
+      description="It's free, because our team hasn't approved it yet. This can't be undone."
       label="Reason"
       placeholder="e.g. Fixed it myself"
       destructive
-      trigger={<Button variant="ghost" className="text-destructive hover:text-destructive"><XCircle />Cancel job</Button>}
+      trigger={<Button variant="ghost" className="text-destructive hover:text-destructive"><XCircle />Cancel booking</Button>}
     />
+  );
+}
+
+/** After approval a cancellation is a request, and our team decides. */
+export function RequestCancellationDialog({ bookingId, paid }: { bookingId: string; paid: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const { pending, run } = useAction();
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button variant="ghost" className="text-destructive hover:text-destructive"><XCircle />Ask us to cancel</Button></DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Ask us to cancel this booking</DialogTitle>
+          <DialogDescription>It&apos;s already approved, so our team has to decide. The booking stays on until they do.{paid ? " They also decide whether the visit charge is refunded." : ""}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label htmlFor="cancel-reason">Why do you need to cancel?</Label>
+          <VoiceTextarea id="cancel-reason" rows={3} value={reason} onValue={setReason} maxLength={500} placeholder="e.g. I have to travel that day" />
+        </div>
+        <DialogFooter>
+          <Button variant="destructive" loading={pending} disabled={reason.trim().length < 5} onClick={() => run(() => requestCancellation({ bookingId, reason }), { onSuccess: () => { setOpen(false); setReason(""); } })}>Send request</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

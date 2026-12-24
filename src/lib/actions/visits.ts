@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authorize } from "@/lib/auth/authorize";
 import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
 import { uuidSchema } from "@/lib/validation/common";
+import { completionCodeSchema, reasonSchema, visitPaymentSchema } from "@/lib/validation/bookings";
 import { rateLimit } from "@/lib/rate-limit";
 
 function refresh() {
@@ -76,4 +77,96 @@ export async function resolveVisitFee(input: unknown): Promise<ActionResult> {
   if (error) return fromDbError(error, "Could not settle the visit charge.");
   refresh();
   return { ok: true, message: { confirm: "Visit charge confirmed.", waive: "Visit charge removed.", refund: "Visit charge refund recorded." }[p.data.action] };
+}
+
+// ---------------------------------------------------------------------------
+// The visit charge, paid by UPI before the Pro sets off
+// ---------------------------------------------------------------------------
+/** The customer says they paid. It counts as paid only once our team finds it in the account. */
+export async function submitVisitPayment(input: unknown): Promise<ActionResult> {
+  const a = await authorize();
+  if (!a.ok) return fail(a.error);
+  const p = visitPaymentSchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  if (!(await rateLimit(`visitpay:${a.ctx.userId}`, 10, 10 * 60_000))) return fail("Too many attempts. Wait a few minutes.");
+  const { error } = await (await createClient()).rpc("submit_visit_payment", { p_booking_id: p.data.bookingId, p_reference: p.data.reference, p_proof_path: p.data.proofPath });
+  if (error) return fromDbError(error, "Could not save this payment.");
+  refresh();
+  return { ok: true, message: "Thanks. We're checking your payment." };
+}
+
+export async function reviewVisitPayment(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["visit_fees.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ id: uuidSchema, received: z.boolean(), note: z.string().trim().max(500).nullish().transform((v) => v || null) })
+    .refine((v) => v.received || v.note, { path: ["note"], message: "Tell the customer what is wrong" }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("review_visit_payment", { p_id: p.data.id, p_received: p.data.received, p_note: p.data.note });
+  if (error) return fromDbError(error, "Could not save this.");
+  refresh();
+  return { ok: true, message: p.data.received ? "Payment confirmed. The Pro can set off." : "Marked as not received. The customer has been told." };
+}
+
+/** Staff decisions on the visit charge itself. Both need a reason and are audited. */
+export async function settleVisitCharge(action: "waive" | "keep", input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["visit_fees.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = reasonSchema(3).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc(action === "waive" ? "waive_visit_charge" : "keep_visit_charge", { p_booking_id: p.data.bookingId, p_note: p.data.reason });
+  if (error) return fromDbError(error, "Could not save this.");
+  refresh();
+  return { ok: true, message: action === "waive" ? "Visit charge removed." : "Visit charge kept. No refund is due." };
+}
+
+/** For a customer who can't use their code. Staff say how they checked. */
+export async function officeConfirmArrival(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["bookings.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = reasonSchema().safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("office_confirm_arrival", { p_booking_id: p.data.bookingId, p_note: p.data.reason });
+  if (error) return fromDbError(error, "Could not confirm the arrival.");
+  refresh();
+  return { ok: true, message: "Arrival confirmed." };
+}
+
+// ---------------------------------------------------------------------------
+// The completion code
+// ---------------------------------------------------------------------------
+export async function confirmCompletion(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ pro: true });
+  if (!a.ok) return fail(a.error);
+  const p = completionCodeSchema.safeParse(input);
+  if (!p.success) return fail("Enter the 6-digit code.");
+  if (!(await rateLimit(`completion:${a.ctx.userId}`, 20, 10 * 60_000))) return fail("Too many attempts. Wait a few minutes.");
+  const { data, error } = await (await createClient()).rpc("confirm_completion", { p_booking_id: p.data.bookingId, p_code: p.data.code });
+  if (error) return fromDbError(error, "Could not check the code.");
+  const r = data as { ok: boolean; message: string };
+  if (!r.ok) return fail(r.message);
+  refresh();
+  return { ok: true, message: r.message };
+}
+
+export async function resendCompletionCode(bookingId: string): Promise<ActionResult> {
+  const a = await authorize();
+  if (!a.ok) return fail(a.error);
+  if (!uuidSchema.safeParse(bookingId).success) return fail("Unknown job.");
+  if (!(await rateLimit(`resend:${a.ctx.userId}`, 10, 10 * 60_000))) return fail("Too many attempts. Wait a few minutes.");
+  const { error } = await (await createClient()).rpc("resend_completion_code", { p_booking_id: bookingId });
+  if (error) return fromDbError(error, "Could not send a new code.");
+  refresh();
+  return { ok: true, message: "New code sent to the customer." };
+}
+
+/** What the platform sent a Pro for their visits. */
+export async function recordProPayout(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["visit_fees.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ proId: uuidSchema, amount: z.coerce.number().positive("Enter the amount").max(1_000_000), reference: z.string().trim().min(4, "Enter the payment reference").max(80), note: z.string().trim().max(300).nullish().transform((v) => v || null) }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("record_pro_payout", { p_pro_id: p.data.proId, p_amount: p.data.amount, p_reference: p.data.reference, p_note: p.data.note });
+  if (error) return fromDbError(error, "Could not record this.");
+  refresh();
+  return { ok: true, message: "Recorded. The Pro has been told." };
 }
