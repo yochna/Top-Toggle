@@ -22,13 +22,13 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :cus, false);
 SELECT public.t_assert(public.visit_charge() = 50, 'charge is 50');
 SELECT public.save_address(NULL, 'Home', 'Vee', '+919850000009', '7 Phase 1', NULL, NULL, 'Hinjewadi', 'Pune', 'MH', '411057', 18.5915, 73.7385, 'gps') AS a \gset
-SELECT public.create_booking(:'a', :'pnt', NULL, 'Paint the balcony wall', 'normal', :'d', '10:00', NULL, 50)->>'id' AS b1 \gset
-SELECT public.create_booking(:'a', :'pnt', NULL, 'Paint the bedroom door', 'normal', :'d', '12:00', NULL, 50)->>'id' AS b2 \gset
-SELECT public.create_booking(:'a', :'pnt', NULL, 'Paint the kitchen shelf', 'normal', :'d', '14:00', NULL, 50)->>'id' AS b3 \gset
+SELECT public.t_book(:'a', :'pnt', NULL, 'Paint the balcony wall', 'normal', :'d', '10:00', NULL, 50)->>'id' AS b1 \gset
+SELECT public.t_book(:'a', :'pnt', NULL, 'Paint the bedroom door', 'normal', :'d', '12:00', NULL, 50)->>'id' AS b2 \gset
+SELECT public.t_book(:'a', :'pnt', NULL, 'Paint the kitchen shelf', 'normal', :'d', '14:00', NULL, 50)->>'id' AS b3 \gset
 
 -- Cancelled before arrival: no charge.
 SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.claim_booking(:'b1'); SELECT public.claim_booking(:'b2'); SELECT public.claim_booking(:'b3');
+SELECT public.t_old_job(:'b1'); SELECT public.t_old_job(:'b2'); SELECT public.t_old_job(:'b3');
 SELECT public.transition_booking(:'b1', 'on_the_way');
 SELECT set_config('request.jwt.claim.sub', :adm, false);
 SELECT public.transition_booking(:'b1', 'cancelled', 'Customer called to cancel');
@@ -88,12 +88,11 @@ SELECT public.t_expect(format('SELECT public.resolve_visit_fee(gen_random_uuid()
 SELECT set_config('request.jwt.claim.sub', :adm, false);
 SELECT id AS f3 FROM public.visit_fees WHERE booking_id = :'b3' \gset
 SELECT public.resolve_visit_fee(:'f3', 'waive', 'Pro was 12 km away', true);
-SELECT public.t_assert((SELECT status = 'open' AND pro_id IS NULL FROM public.bookings WHERE id = :'b3'), 'job back in the pool');
+SELECT public.t_assert((SELECT status = 'open' AND pro_id IS NULL FROM public.bookings WHERE id = :'b3'), 'job back to our team');
 SELECT public.t_expect(format('SELECT public.resolve_visit_fee(%L, ''confirm'', ''changed mind'')', :'f3'), 'P0001', 'waived is final');
-SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b3'), 'P0001', 'false-arrival pro reclaims');
+SELECT public.t_assert((SELECT excluded FROM public.suggest_pros(:'b3') WHERE pro_id = :'p'), 'false-arrival pro is marked for our team');
 SELECT set_config('request.jwt.claim.sub', :pru2, false);
-SELECT public.claim_booking(:'b3'); SELECT public.mark_arrived(:'b3', 18.5915, 73.7385, 10);
+SELECT public.t_old_job(:'b3'); SELECT public.mark_arrived(:'b3', 18.5915, 73.7385, 10);
 RESET ROLE;
 SELECT public.t_assert((SELECT count(*) FROM public.visit_fees WHERE booking_id = :'b3') = 2 AND (SELECT count(*) FROM public.visit_fees WHERE booking_id = :'b3' AND status = 'claimed') = 1, 'genuine visit charged once');
 

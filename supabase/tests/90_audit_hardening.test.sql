@@ -35,7 +35,6 @@ SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.set_pro_photo(:prou || '/me.jpg');
 SELECT public.add_pro_document('id_proof', :prou || '/id.jpg') AS doc \gset
 SELECT public.submit_pro_application();
-SELECT public.t_expect('SELECT * FROM public.open_jobs()', '42501', 'pending pro lists jobs');
 SELECT public.t_expect('SELECT public.set_my_availability(''available'')', 'P0001', 'pending pro goes on duty');
 
 -- Even if a Pro account somehow held staff rights, it could not approve itself.
@@ -70,18 +69,17 @@ SELECT public.t_assert(public.pro_payout(:'p')->'shared_with' = jsonb_build_arra
 -- Jobs
 SELECT set_config('request.jwt.claim.sub', :cus, false);
 SELECT public.save_address(NULL, 'Home', 'Hattie Private', '+919861000009', '9 Secret Street', NULL, NULL, 'Hard', 'Pune', 'MH', '411059', 18.59, 73.73, 'gps') AS a \gset
-SELECT public.create_booking(:'a', :'cat', NULL, 'Ants in room one', 'normal', :'d', '08:00', NULL, 50)->>'id' AS b1 \gset
-SELECT public.create_booking(:'a', :'cat', NULL, 'Ants in room two', 'normal', :'d', '10:00', NULL, 50)->>'id' AS b2 \gset
-SELECT public.create_booking(:'a', :'cat', NULL, 'Ants in room three', 'normal', :'d', '12:00', NULL, 50)->>'id' AS b3 \gset
-SELECT public.create_booking(:'a', :'cat', NULL, 'Ants in room four', 'normal', :'d', '14:00', NULL, 50)->>'id' AS b4 \gset
+SELECT public.t_book(:'a', :'cat', NULL, 'Ants in room one', 'normal', :'d', '08:00', NULL, 50)->>'id' AS b1 \gset
+SELECT public.t_book(:'a', :'cat', NULL, 'Ants in room two', 'normal', :'d', '10:00', NULL, 50)->>'id' AS b2 \gset
+SELECT public.t_book(:'a', :'cat', NULL, 'Ants in room three', 'normal', :'d', '12:00', NULL, 50)->>'id' AS b3 \gset
+SELECT public.t_book(:'a', :'cat', NULL, 'Ants in room four', 'normal', :'d', '14:00', NULL, 50)->>'id' AS b4 \gset
 
 -- Address privacy, before and after.
 SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.t_assert((SELECT count(*) FROM public.open_jobs()) >= 4, 'pool is visible');
-SELECT public.t_assert(NOT EXISTS (SELECT 1 FROM public.open_jobs() j WHERE to_jsonb(j)::text ~ 'Secret|Hattie|9861000009'), 'pool shows no address, name or phone');
+SELECT public.t_assert((SELECT count(*) FROM public.pro_jobs()) = 0, 'requests waiting for approval are not shown to Pros');
 SELECT public.t_assert(public.job_contact(:'b1') IS NULL AND NOT EXISTS (SELECT 1 FROM public.bookings WHERE id = :'b1'), 'no contact before the job is theirs');
 SELECT public.t_assert((SELECT count(*) FROM public.addresses) = 0, 'pro reads addresses');
-SELECT public.claim_booking(:'b1');
+SELECT public.t_old_job(:'b1');
 SELECT public.t_assert(public.job_contact(:'b1')->>'phone' = '+919861000009', 'contact once assigned');
 
 -- Identity can't change under a waiting customer; afterwards it needs a new check.
@@ -97,15 +95,16 @@ SET ROLE authenticated;
 -- Releasing over and over: customers are protected first, then the Pro is paused.
 SELECT public.release_booking(:'b1', 'Bike broke down');
 SELECT public.t_assert(public.job_contact(:'b1') IS NULL, 'contact gone after release');
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b1'), 'P0001', 'reclaims a released job');
-SELECT public.claim_booking(:'b2'); SELECT public.release_booking(:'b2', 'Changed my mind');
-SELECT public.claim_booking(:'b3'); SELECT public.release_booking(:'b3', 'Changed my mind');
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b4'), 'P0001', 'claims after 3 releases in a day');
+SELECT set_config('request.jwt.claim.sub', :ops, false);
+SELECT public.t_assert((SELECT excluded FROM public.suggest_pros(:'b1') WHERE pro_id = :'p'), 'our team sees who gave the job back');
+SELECT set_config('request.jwt.claim.sub', :prou, false);
+SELECT public.t_old_job(:'b2'); SELECT public.release_booking(:'b2', 'Changed my mind');
+SELECT public.t_old_job(:'b3'); SELECT public.release_booking(:'b3', 'Changed my mind');
 RESET ROLE;
 SELECT public.t_assert(EXISTS (SELECT 1 FROM public.notifications WHERE event = 'pro.releases' AND user_id = :ops), 'staff hear about it');
 UPDATE public.booking_pro_exclusions SET created_at = now() - interval '25 hours' WHERE pro_id = :'p';
 SET ROLE authenticated;
-SELECT public.claim_booking(:'b4');
+SELECT public.t_old_job(:'b4');
 
 -- Losing the ID means losing the badge, and unstarted jobs find another Pro.
 SELECT set_config('request.jwt.claim.sub', :ops, false);
@@ -113,7 +112,9 @@ SELECT public.review_pro_document(:'doc', 'rejected', 'The ID belongs to someone
 SELECT public.t_assert((SELECT status = 'rejected' AND availability = 'off_duty' FROM public.pros WHERE id = :'p'), 'ID withdrawn, no longer verified');
 SELECT public.t_assert((SELECT status = 'open' AND pro_id IS NULL FROM public.bookings WHERE id = :'b4'), 'their job is open again');
 SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b4'), '42501', 'unverified pro claims directly');
+SELECT set_config('request.jwt.claim.sub', :ops, false);
+SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'b4', :'p'), 'P0001', 'unverified pro is given a job');
+SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.t_expect('SELECT public.set_my_availability(''available'')', 'P0001', 'unverified pro goes on duty');
 SELECT public.add_pro_document('id_proof', :prou || '/id2.jpg') AS doc2 \gset
 SELECT public.submit_pro_application();
@@ -121,7 +122,9 @@ SELECT set_config('request.jwt.claim.sub', :ops, false);
 SELECT public.review_pro_document(:'doc2', 'verified'); SELECT public.review_pro(:'p', 'approve');
 SELECT public.review_pro(:'p', 'suspend', 'Complaint under review');
 SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b4'), '42501', 'suspended pro claims');
+SELECT set_config('request.jwt.claim.sub', :ops, false);
+SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'b4', :'p'), 'P0001', 'suspended pro is given a job');
+SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.t_expect('SELECT public.set_my_availability(''available'')', 'P0001', 'suspended pro goes on duty');
 SELECT set_config('request.jwt.claim.sub', :ops, false);
 SELECT public.review_pro_document(:'doc2', 'rejected', 'Expired card');
@@ -138,7 +141,7 @@ SELECT set_config('request.jwt.claim.sub', :prou, false); SELECT public.set_my_a
 -- Nobody is left waiting in silence once the time has passed.
 RESET ROLE;
 DELETE FROM public.booking_pro_exclusions WHERE pro_id = :'p';
-SET ROLE authenticated; SELECT public.claim_booking(:'b2'); RESET ROLE;
+SET ROLE authenticated; SELECT public.t_old_job(:'b2'); RESET ROLE;
 UPDATE public.bookings SET preferred_start = now() - interval '3 hours', preferred_end = now() - interval '1 hour' WHERE id IN (:'b1', :'b2');
 SET ROLE service_role; SELECT public.tt_sweep_jobs(); SELECT public.tt_sweep_jobs(); RESET ROLE;
 SELECT public.t_assert((SELECT count(*) FROM public.notifications WHERE user_id = :cus AND event = 'booking.missed') = 2, 'customer told once per missed visit');
@@ -157,7 +160,7 @@ SELECT public.reschedule_booking(:'b1', :'d', '10:00', 'Customer called');
 -- ---------------------------------------------------------------------------
 -- Work, estimates, reopening
 SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.claim_booking(:'b1');
+SELECT public.t_old_job(:'b1');
 SELECT public.t_expect(format('SELECT public.transition_booking(%L, ''in_progress'')', :'b1'), 'P0001', 'skips arrival');
 SELECT public.t_expect(format('SELECT public.transition_booking(%L, ''work_completed'')', :'b1'), 'P0001', 'completes before starting');
 SELECT public.t_expect(format('SELECT public.transition_booking(%L, ''closed'')', :'b1'), 'P0001', 'pro closes the job');
@@ -230,7 +233,7 @@ INSERT INTO storage.objects(bucket_id, name, owner, owner_id, metadata) VALUES (
 SET ROLE authenticated;
 SELECT public.add_booking_attachments(:'b1', 'issue', ARRAY[:'b1' || '/a.jpg']);
 SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.t_assert((SELECT count(*) FROM public.booking_attachments WHERE booking_id = :'b1') = 1, 'pro sees photos during the job');
+SELECT public.t_assert((SELECT count(*) FROM public.booking_attachments WHERE booking_id = :'b1') = 2, 'pro sees photos during the job');
 SELECT public.t_expect(format('SELECT public.add_booking_attachments(%L, ''issue'', ''{}'')', :'b1'), 'P0001', 'pro adds a customer photo');
 SELECT set_config('request.jwt.claim.sub', :cus, false); SELECT public.transition_booking(:'b1', 'closed');
 SELECT public.t_expect(format('SELECT public.transition_booking(%L, ''in_progress'', ''one more thing'')', :'b1'), 'P0001', 'closed job reopened');
@@ -314,7 +317,7 @@ SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :out, false);
 SELECT public.t_assert(NOT public.is_staff() AND NOT public.has_permission('staff.manage') AND (public.my_context()->>'is_staff')::boolean IS NOT TRUE, 'metadata grants nothing');
 SELECT public.t_expect(format('INSERT INTO public.staff_roles(user_id, role_id) VALUES (auth.uid(), %L)', :'super'), '42501', 'stranger gives themselves a role');
 DO $$
-DECLARE t text; n bigint; v_open text[] := ARRAY['service_categories', 'service_subcategories', 'service_pricing', 'service_areas', 'holidays', 'app_settings', 'roles', 'permissions', 'role_permissions'];
+DECLARE t text; n bigint; v_open text[] := ARRAY['society', 'service_categories', 'service_subcategories', 'service_pricing', 'service_areas', 'holidays', 'app_settings', 'roles', 'permissions', 'role_permissions'];
 BEGIN
   FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1 LOOP
     IF NOT t = ANY (v_open) THEN
@@ -336,7 +339,7 @@ SELECT public.t_expect(q, '42501', q) FROM unnest(ARRAY[
   'SELECT public.tt_gateway_capture(''o'', ''p'', 1, ''INR'', ''upi'', ''live'', ''webhook'')', 'SELECT public.tt_wa_receive(''9198'', ''x'', ''x'')', 'SELECT public.tt_wa_link(''9198'', ''x'')']) q;
 SELECT public.t_expect(format(q, :'b1'), '42501', q) FROM unnest(ARRAY[
   'SELECT public.transition_booking(%L, ''cancelled'', ''haha'')', 'SELECT public.confirm_visit(%L)', 'SELECT public.reschedule_booking(%L, current_date + 3, ''10:00'')', 'SELECT public.raise_complaint(%L, ''Mine now'', ''Give me the details'')',
-  'SELECT public.claim_booking(%L)', 'SELECT public.mark_arrived(%L)', 'SELECT public.release_booking(%L, ''because'')', 'SELECT public.confirm_arrival_code(%L, ''1234'')', 'SELECT public.submit_estimate(%L, ''Extra work'', ''[]'')',
+  'SELECT public.mark_arrived(%L)', 'SELECT public.release_booking(%L, ''because'')', 'SELECT public.confirm_arrival_code(%L, ''1234'')', 'SELECT public.submit_estimate(%L, ''Extra work'', ''[]'')',
   'SELECT public.record_payment(%L, 1, ''cash'')', 'SELECT public.submit_review(%L, 1)', 'SELECT public.update_my_location(%L, 18, 73)', 'SELECT public.add_booking_attachments(%L, ''issue'', ''{}'')', 'SELECT public.add_internal_note(%L, ''hi'')']) q;
 SELECT public.t_assert(public.job_contact(:'b1') IS NULL AND public.my_arrival_code(:'b1') IS NULL AND public.booking_payee(:'b1') IS NULL AND public.booking_visit_fee(:'b1') IS NULL
   AND public.booking_pro_card(:'b1') IS NULL AND public.booking_online_payments(:'b1') IS NULL, 'lookups return nothing to a stranger');

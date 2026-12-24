@@ -19,16 +19,16 @@ UPDATE public.pros SET status = 'approved', approved_by = :adm, availability = '
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :cus, false);
 SELECT public.save_address(NULL, 'Home', 'Dee', '+919860000009', '7 Due St', NULL, NULL, 'Dues', 'Pune', 'MH', '411058', 18.59, 73.73, 'gps') AS a \gset
-SELECT public.create_booking(:'a', :'cat', NULL, 'Ants number one', 'normal', :'d', '08:00', NULL, 50)->>'id' AS b0 \gset
-SELECT public.create_booking(:'a', :'cat', NULL, 'Ants number two', 'normal', :'d', '10:00', NULL, 50)->>'id' AS b1 \gset
-SELECT public.create_booking(:'a', :'cat', NULL, 'Ants number three', 'normal', :'d', '12:00', NULL, 50)->>'id' AS b2 \gset
-SELECT public.create_booking(:'a', :'cat', NULL, 'Ants number four', 'normal', :'d', '14:00', NULL, 50)->>'id' AS b3 \gset
+SELECT public.t_book(:'a', :'cat', NULL, 'Ants number one', 'normal', :'d', '08:00', NULL, 50)->>'id' AS b0 \gset
+SELECT public.t_book(:'a', :'cat', NULL, 'Ants number two', 'normal', :'d', '10:00', NULL, 50)->>'id' AS b1 \gset
+SELECT public.t_book(:'a', :'cat', NULL, 'Ants number three', 'normal', :'d', '12:00', NULL, 50)->>'id' AS b2 \gset
+SELECT public.t_book(:'a', :'cat', NULL, 'Ants number four', 'normal', :'d', '14:00', NULL, 50)->>'id' AS b3 \gset
 RESET ROLE;
 -- One visit: claim, arrive, customer confirms, visit charge recorded.
 CREATE FUNCTION public.t_visit(b uuid, cus uuid, pro uuid, ref text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM set_config('request.jwt.claim.sub', pro::text, false);
-  PERFORM public.claim_booking(b); PERFORM public.mark_arrived(b);
+  PERFORM public.t_old_job(b); PERFORM public.mark_arrived(b);
   PERFORM set_config('request.jwt.claim.sub', cus::text, false);
   PERFORM public.confirm_visit(b);
   PERFORM set_config('request.jwt.claim.sub', pro::text, false);
@@ -48,7 +48,7 @@ SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.t_assert(NOT (public.my_platform_dues()->>'blocked')::boolean, 'visits before that are not billed');
 
 -- Payee: right person, right amount, right time.
-SELECT public.claim_booking(:'b1');
+SELECT public.t_old_job(:'b1');
 SELECT public.mark_arrived(:'b1');
 SELECT public.t_assert(public.booking_payee(:'b1') IS NULL, 'nothing to pay before arrival is confirmed');
 SELECT set_config('request.jwt.claim.sub', :cus, false);
@@ -63,7 +63,7 @@ SELECT public.t_assert(public.booking_payee(:'b1') IS NULL, 'visit charge settle
 SELECT public.t_assert((public.my_platform_dues()->>'to_pay')::numeric = 20 AND (public.my_platform_dues()->>'blocked')::boolean, 'Pro owes 20 and is blocked');
 
 -- Blocked from new jobs, free to finish the current one.
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b2'), 'P0001', 'claim with a due');
+SELECT public.t_expect(format('SELECT public.t_old_job(%L)', :'b2'), 'P0001', 'claim with a due');
 SELECT public.transition_booking(:'b1', 'in_progress');
 SELECT public.t_expect('SELECT public.pay_platform_due(''12345'')', 'P0001', 'short reference');
 SELECT public.t_expect('SELECT public.pay_platform_due(''900000000001'')', 'P0001', 'customer''s reference reused');
@@ -80,7 +80,7 @@ SELECT public.t_expect(format('SELECT public.review_due_payment(%L, true)', :'dp
 SELECT set_config('request.jwt.claim.sub', :adm, false);
 SELECT public.review_due_payment(:'dp', false);
 SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b2'), 'P0001', 'claim after a rejected payment');
+SELECT public.t_expect(format('SELECT public.t_old_job(%L)', :'b2'), 'P0001', 'claim after a rejected payment');
 SELECT public.t_expect('SELECT public.pay_platform_due(''800000000001'')', 'P0001', 'rejected reference reused');
 SELECT public.t_assert(NOT (public.pay_platform_due('800000000003')->>'unlocked')::boolean, 'no instant unlock after a rejected payment');
 SELECT id AS dp2 FROM jsonb_to_recordset(public.my_platform_dues()->'payments') AS x(id uuid, status text) WHERE status = 'submitted' \gset
@@ -111,8 +111,8 @@ UPDATE public.app_settings SET business_upi_id = NULL;
 UPDATE public.app_settings SET business_upi_id = 'tapandtoggle@okbank' WHERE id;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :cus, false);
-SELECT public.create_booking(:'a', :'cat', NULL, 'Ants number five', 'normal', :'d'::date + 1, '08:00', NULL, 50)->>'id' AS b4 \gset
-SELECT public.create_booking(:'a', :'cat', NULL, 'Ants number six', 'normal', :'d'::date + 1, '10:00', NULL, 50)->>'id' AS b5 \gset
+SELECT public.t_book(:'a', :'cat', NULL, 'Ants number five', 'normal', :'d'::date + 1, '08:00', NULL, 50)->>'id' AS b4 \gset
+SELECT public.t_book(:'a', :'cat', NULL, 'Ants number six', 'normal', :'d'::date + 1, '10:00', NULL, 50)->>'id' AS b5 \gset
 SELECT public.t_expect('SELECT public.pay_platform_ahead(''700000000009'')', '42501', 'customer pays ahead');
 SELECT public.t_visit(:'b4', :cus, :pru2, NULL);
 SELECT public.t_assert((public.my_platform_dues()->>'to_pay')::numeric = 20 AND (public.my_platform_dues()->>'advance')::numeric = 200, 'pay 20 or 200');

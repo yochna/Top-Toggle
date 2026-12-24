@@ -1,6 +1,6 @@
 -- Estimates & approvals, manual payments (Pro cash/UPI only), receipts,
 -- refunds, reviews, complaints + revisit offer, email queue, reports.
--- Uses helpers t_expect / t_assert from 10_marketplace_flow.
+-- Follows a job that was already under way before the new flow.
 \set ON_ERROR_STOP 1
 SET client_min_messages = warning;
 
@@ -37,9 +37,9 @@ SELECT public.set_my_availability('available');
 -- Customer requests a repair; Pro claims and works.
 SELECT set_config('request.jwt.claim.sub', :cus, false);
 SELECT public.save_address(NULL, 'Home', 'Cust', '+919833333333', 'B-4 Baner Rd', NULL, NULL, 'Baner', 'Pune', 'MH', '411045', 18.561, 73.789, 'map') AS addr \gset
-SELECT (public.create_booking(:'addr', :'carp', NULL, 'Wardrobe door hinge broken', 'normal', :'day2', '12:00', NULL, 50)->>'id') AS b \gset
+SELECT (public.t_book(:'addr', :'carp', NULL, 'Wardrobe door hinge broken', 'normal', :'day2', '12:00', NULL, 50)->>'id') AS b \gset
 SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.claim_booking(:'b');
+SELECT public.t_old_job(:'b');
 SELECT public.t_expect(format('SELECT public.submit_estimate(%L, %L, %L)', :'b', 'Hinges', '[{"kind":"material","description":"Hinge","quantity":2,"unit_price":120}]'), 'P0001', 'estimate before arrival');
 SELECT public.transition_booking(:'b', 'arrived');
 SELECT public.t_expect(format('SELECT public.record_payment(%L, 100, ''cash'')', :'b'), 'P0001', 'pro records payment before completion');
@@ -111,9 +111,7 @@ SELECT public.t_assert((SELECT count(*) FROM public.complaints) = 0, 'outsider s
 SELECT set_config('request.jwt.claim.sub', :sup, false);
 SELECT public.create_revisit((:'cmp'::jsonb->>'id')::uuid, :'day2', '16:00') AS rv \gset
 SELECT public.t_assert((SELECT pricing_type FROM public.bookings WHERE id = (:'rv'::jsonb->>'id')::uuid) = 'free', 'revisit is free');
-SELECT set_config('request.jwt.claim.sub', :prou, false);
-SELECT public.t_assert((SELECT bool_or(is_offer) FROM public.open_jobs() WHERE id = (:'rv'::jsonb->>'id')::uuid), 'revisit offered to original pro');
-SELECT public.claim_booking((:'rv'::jsonb->>'id')::uuid);
+SELECT public.t_assert((SELECT status = 'open' AND flow = 2 AND visit_fee = 0 FROM public.bookings WHERE id = (:'rv'::jsonb->>'id')::uuid), 'revisit waits for our team and costs nothing');
 
 -- Reports & audit: permission-gated.
 SELECT set_config('request.jwt.claim.sub', :prou, false);

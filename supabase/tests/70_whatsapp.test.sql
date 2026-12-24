@@ -12,7 +12,7 @@ SELECT public.create_whatsapp_link_code() AS code \gset
 SELECT a.id AS a FROM public.addresses a LIMIT 1 \gset
 SELECT id AS pnt FROM public.service_categories WHERE slug = 'ac-service' \gset
 SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date + 5) AS d \gset
-SELECT public.create_booking(:'a', :'pnt', NULL, 'Touch up the hallway', 'normal', :'d', '10:00', NULL, 50) AS bk \gset
+SELECT public.t_book(:'a', :'pnt', NULL, 'Touch up the hallway', 'normal', :'d', '10:00', NULL, 50) AS bk \gset
 RESET ROLE; SELECT set_config('request.jwt.claim.sub', '', false); SET ROLE service_role;
 SELECT public.tt_wa_receive('919850000009', 'wamid.1', 'hello');
 SELECT public.tt_wa_receive('919850000009', 'wamid.1', 'hello');

@@ -1,20 +1,7 @@
--- Marketplace: Pro self-service signup, customer isolation, job pool
--- matching, claim race/overlap, release/exclusion, status flow, live location.
+-- Marketplace: Pro self-service signup, customer isolation,
+-- overlap, release/exclusion, status flow, live location.
 \set ON_ERROR_STOP 1
 SET client_min_messages = warning;
-
--- Test helper (throwaway DB): run SQL, expect an error with this SQLSTATE.
-CREATE OR REPLACE FUNCTION public.t_expect(p_sql text, p_code text, p_what text) RETURNS void LANGUAGE plpgsql AS $$
-BEGIN
-  EXECUTE p_sql;
-  RAISE EXCEPTION 'ASSERTION FAILED: % (no error)', p_what USING ERRCODE = 'XX000';
-EXCEPTION WHEN OTHERS THEN
-  IF SQLSTATE = 'XX000' THEN RAISE; END IF;
-  IF SQLSTATE <> p_code THEN RAISE EXCEPTION 'ASSERTION FAILED: % (got % %)', p_what, SQLSTATE, SQLERRM; END IF;
-END $$;
-CREATE OR REPLACE FUNCTION public.t_assert(p_ok boolean, p_what text) RETURNS void LANGUAGE plpgsql AS $$
-BEGIN IF p_ok IS NOT TRUE THEN RAISE EXCEPTION 'ASSERTION FAILED: %', p_what; END IF; END $$;
-GRANT EXECUTE ON FUNCTION public.t_expect(text, text, text), public.t_assert(boolean, text) TO authenticated, anon;
 
 \set adm  '''10000000-0000-0000-0000-000000000001'''
 \set cus1 '''10000000-0000-0000-0000-000000000002'''
@@ -117,54 +104,37 @@ SELECT public.t_assert((SELECT count(*) FROM public.addresses WHERE is_default) 
 SELECT set_config('request.jwt.claim.sub', :cus2, false);
 SELECT public.save_address(NULL, 'Home', 'Cus Two', '+919822222222', '9 East St', NULL, NULL, 'Camp', 'Pune', 'MH', '411001', 18.5150, 73.8800, 'map') AS a2 \gset
 SELECT public.t_assert((SELECT count(*) FROM public.addresses) = 1, 'cus2 sees only own address');
-SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, NULL, %L, ''normal'', %L, ''10:00'', NULL, 50)', :'a1', :'elec', 'Fan broken', :'tmr'), 'P0001', 'book on another user address');
+SELECT public.t_expect(format('SELECT public.t_book(%L, %L, NULL, %L, ''normal'', %L, ''10:00'', NULL, 50)', :'a1', :'elec', 'Fan broken', :'tmr'), 'P0001', 'book on another user address');
 
 -- Customer one posts jobs.
 SELECT set_config('request.jwt.claim.sub', :cus1, false);
-SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, NULL, %L, ''normal'', %L, ''10:00'', NULL, 50)', :'a1c', :'elec', 'Fan broken', :'tmr'), 'P0001', 'unserved pincode');
+SELECT public.t_expect(format('SELECT public.t_book(%L, %L, NULL, %L, ''normal'', %L, ''10:00'', NULL, 50)', :'a1c', :'elec', 'Fan broken', :'tmr'), 'P0001', 'unserved pincode');
 SELECT public.t_expect('INSERT INTO public.bookings(customer_id) VALUES (auth.uid())', '42501', 'direct booking insert');
-SELECT public.create_booking(:'a1', :'elec', :'fan', 'Ceiling fan not spinning', 'normal', :'tmr', '10:00', NULL, 50) AS j1 \gset
+SELECT public.t_book(:'a1', :'elec', :'fan', 'Ceiling fan not spinning', 'normal', :'tmr', '10:00', NULL, 50) AS j1 \gset
 SELECT (:'j1'::jsonb->>'id') AS b1 \gset
-SELECT public.t_assert((:'j1'::jsonb->>'pros_notified')::int = 1, 'only pro1 notified for b1 (got ' || (:'j1'::jsonb->>'pros_notified') || ')');
+SELECT public.t_assert(:'j1'::jsonb->>'reference' ~ '^TT-[0-9]{8}-[0-9]{2,}$', 'new booking reference format');
 SELECT public.t_assert((SELECT status FROM public.bookings WHERE id = :'b1') = 'open', 'b1 open');
 SELECT public.t_assert((SELECT base_amount FROM public.bookings WHERE id = :'b1') = 199, 'pricing snapshot');
-SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, %L, %L, ''normal'', %L, ''10:00'', NULL, 50)', :'a1', :'elec', :'fan', 'Ceiling fan not spinning', :'tmr'), 'P0001', 'duplicate within 10 min');
-SELECT (public.create_booking(:'a1b', :'elec', NULL, 'Switchboard sparking in office', 'normal', :'tmr', '10:00', NULL, 50)->>'id') AS b2 \gset
-SELECT (public.create_booking(:'a1', :'elec', NULL, 'Install new light points', 'normal', :'tmr', '10:00', NULL, 50)->>'id') AS b3 \gset
+SELECT public.t_expect(format('SELECT public.t_book(%L, %L, %L, %L, ''normal'', %L, ''10:00'', NULL, 50)', :'a1', :'elec', :'fan', 'Ceiling fan not spinning', :'tmr'), 'P0001', 'duplicate within 10 min');
+SELECT (public.t_book(:'a1b', :'elec', NULL, 'Switchboard sparking in office', 'normal', :'tmr', '10:00', NULL, 50)->>'id') AS b2 \gset
+SELECT (public.t_book(:'a1', :'elec', NULL, 'Install new light points', 'normal', :'tmr', '10:00', NULL, 50)->>'id') AS b3 \gset
 
 SELECT set_config('request.jwt.claim.sub', :cus2, false);
 SELECT public.t_assert((SELECT count(*) FROM public.bookings) = 0, 'cus2 sees no bookings of cus1');
 SELECT public.t_assert(public.booking_pro_card(:'b1') IS NULL, 'cus2 gets no pro card for cus1 job');
 
 -- ---------------------------------------------------------------------------
--- Pool visibility & matching
+-- Nobody but our team sees a request before it is approved.
 SELECT set_config('request.jwt.claim.sub', :pro1, false);
-SELECT public.t_assert((SELECT count(*) FROM public.open_jobs() WHERE id::text IN (:'b1', :'b3')) = 2 AND (SELECT count(*) FROM public.open_jobs()) = 2, 'pro1 sees b1 and b3 by radius only, got ' || (SELECT count(*) FROM public.open_jobs()));
-SELECT public.t_assert((SELECT count(*) FROM public.bookings) = 0, 'pool listing does not expose booking rows');
-SELECT public.t_assert(public.job_contact(:'b1') IS NULL, 'no contact before claim');
-
-SELECT set_config('request.jwt.claim.sub', :pro2, false);
-SELECT public.t_assert((SELECT array_agg(id::text) FROM public.open_jobs()) = ARRAY[:'b2'], 'pro2 sees only the 411038 job');
-
-SELECT set_config('request.jwt.claim.sub', :pro3, false);
-SELECT public.t_assert((SELECT count(*) FROM public.open_jobs()) = 0, 'plumber sees no electrician jobs');
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b1'), 'P0001', 'unskilled claim');
-
--- Off-duty Pros see nothing and cannot claim.
-SELECT set_config('request.jwt.claim.sub', :pro1, false);
-SELECT public.set_my_availability('off_duty');
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b1'), 'P0001', 'off-duty claim');
-SELECT public.set_my_availability('available');
-
--- Claim: first wins.
-SELECT public.claim_booking(:'b1');
+SELECT public.t_assert((SELECT count(*) FROM public.bookings) = 0 AND (SELECT count(*) FROM public.pro_jobs()) = 0, 'pro sees no open requests');
+SELECT public.t_assert(public.job_contact(:'b1') IS NULL, 'no contact before the job is given');
+SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b1'), '42883', 'taking a job yourself is gone');
+SELECT public.t_old_job(:'b1');
 SELECT public.t_assert((SELECT status FROM public.bookings WHERE id = :'b1') = 'assigned', 'b1 assigned');
-SELECT public.t_assert((public.job_contact(:'b1')->>'phone') = '+919811111111', 'pro gets contact after claim');
--- Same slot overlaps with b1.
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b3'), 'P0001', 'overlapping claim');
+SELECT public.t_assert((public.job_contact(:'b1')->>'phone') = '+919811111111', 'pro gets contact once the job is theirs');
+SELECT public.t_expect(format('SELECT public.t_old_job(%L)', :'b3'), '23P01', 'one Pro, two jobs in one slot');
 SELECT set_config('request.jwt.claim.sub', :pro2, false);
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b1'), 'P0001', 'second claim of taken job');
-SELECT public.claim_booking(:'b2');
+SELECT public.t_old_job(:'b2');
 
 -- Customer sees the Pro card (with phone while live).
 SELECT set_config('request.jwt.claim.sub', :cus1, false);
@@ -175,10 +145,9 @@ SELECT public.t_assert((SELECT count(*) FROM public.pros) = 0, 'customer cannot 
 SELECT set_config('request.jwt.claim.sub', :pro2, false);
 SELECT public.t_expect(format('SELECT public.release_booking(%L, %L)', :'b2', ''), 'P0001', 'release needs reason');
 SELECT public.release_booking(:'b2', 'Too far after all');
-SELECT public.t_assert((SELECT count(*) FROM public.open_jobs()) = 0, 'released job hidden from releasing pro');
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'b2'), 'P0001', 'reclaim after release');
 SELECT set_config('request.jwt.claim.sub', :cus1, false);
 SELECT public.t_assert((SELECT status FROM public.bookings WHERE id = :'b2') = 'open', 'b2 back to open');
+SELECT public.t_assert((SELECT flow FROM public.bookings WHERE id = :'b2') = 2, 'a job given back continues under the new rules');
 
 -- Staff assignment fallback: suggest + assign.
 SELECT set_config('request.jwt.claim.sub', :adm, false);
@@ -222,12 +191,12 @@ SELECT public.t_assert((SELECT jobs_completed FROM public.pros WHERE id = :'p1')
 -- Customer cancel; then pro claims b3 now that b1 is done.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :pro1, false);
-SELECT public.claim_booking(:'b3');
+SELECT public.t_old_job(:'b3');
 SELECT set_config('request.jwt.claim.sub', :cus1, false);
 SELECT public.transition_booking(:'b2', 'cancelled', 'Fixed it myself');
 SELECT public.t_assert((SELECT status FROM public.bookings WHERE id = :'b2') = 'cancelled', 'b2 cancelled');
 
--- Suspension returns assigned jobs to the pool.
+-- Suspension sends assigned jobs back to our team.
 SELECT set_config('request.jwt.claim.sub', :adm, false);
 SELECT public.review_pro(:'p1', 'suspend', 'Paperwork review');
 SELECT public.t_assert((SELECT status FROM public.bookings WHERE id = :'b3') = 'open' AND (SELECT pro_id FROM public.bookings WHERE id = :'b3') IS NULL, 'suspension reopens jobs');

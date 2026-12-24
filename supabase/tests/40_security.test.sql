@@ -64,14 +64,12 @@ RESET ROLE; UPDATE public.pros SET status = 'approved', approved_by = :mgr, avai
 SELECT public.save_address(NULL, 'Home', 'Own', '+919870000001', '1 Own Rd', NULL, NULL, 'Camp', 'Pune', 'MH', '411001', 18.5196, 73.8553, 'gps') AS oa \gset
 
 -- "Something else": quotation only, real description, price never the list price.
-SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, %L, ''help me'', ''normal'', %L, ''10:00'', NULL, 50)', :'oa', :'elec', :'other', :'d3'), 'P0001', 'custom request too short');
-SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, %L, ''Doorbell camera needs wiring'', ''normal'', %L, ''10:00'')', :'oa', :'elec', :'other', :'d3'), 'P0001', 'visit charge not accepted');
-SELECT public.t_expect(format('SELECT public.create_booking(%L, %L, %L, ''Doorbell camera needs wiring'', ''normal'', %L, ''10:00'', NULL, 5)', :'oa', :'elec', :'other', :'d3'), 'P0001', 'visit charge tampered');
-SELECT public.create_booking(:'oa', :'elec', :'other', 'Doorbell camera needs wiring', 'normal', :'d3', '10:00', '44444444-4444-4444-4444-444444444444', 50) AS o1 \gset
+SELECT public.t_expect(format('SELECT public.t_book(%L, %L, %L, ''help me'', ''normal'', %L, ''10:00'', NULL, 50)', :'oa', :'elec', :'other', :'d3'), 'P0001', 'custom request too short');
+SELECT public.t_expect(format('SELECT public.t_book(%L, %L, %L, ''Doorbell camera needs wiring'', ''normal'', %L, ''10:00'')', :'oa', :'elec', :'other', :'d3'), 'P0001', 'visit charge not accepted');
+SELECT public.t_expect(format('SELECT public.t_book(%L, %L, %L, ''Doorbell camera needs wiring'', ''normal'', %L, ''10:00'', NULL, 5)', :'oa', :'elec', :'other', :'d3'), 'P0001', 'visit charge tampered');
+SELECT public.t_book(:'oa', :'elec', :'other', 'Doorbell camera needs wiring', 'normal', :'d3', '10:00', '44444444-4444-4444-4444-444444444444', 50) AS o1 \gset
 SELECT public.t_assert((SELECT pricing_type = 'quotation' AND base_amount = 0 AND visit_fee = 50 FROM public.bookings WHERE id = (:'o1'::jsonb->>'id')::uuid), 'custom request is quote-only');
-SELECT public.t_assert(public.create_booking(:'oa', :'elec', :'other', 'Doorbell camera needs wiring', 'normal', :'d3', '10:00', '44444444-4444-4444-4444-444444444444', 50)->>'id' = :'o1'::jsonb->>'id', 'retry returns the same booking');
-SELECT public.t_assert(NOT EXISTS (SELECT 1 FROM public.open_jobs() WHERE id = (:'o1'::jsonb->>'id')::uuid), 'own job hidden from own pool');
-SELECT public.t_expect(format('SELECT public.claim_booking(%L)', :'o1'::jsonb->>'id'), 'P0001', 'claim own job');
+SELECT public.t_assert(public.t_book(:'oa', :'elec', :'other', 'Doorbell camera needs wiring', 'normal', :'d3', '10:00', '44444444-4444-4444-4444-444444444444', 50)->>'id' = :'o1'::jsonb->>'id', 'retry returns the same booking');
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
 SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'o1'::jsonb->>'id', :'op'), 'P0001', 'staff assigns own job');
 
