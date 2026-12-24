@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
       const { data, error } = await supabase.rpc("report_summary", { p_from: from, p_to: to });
       if (error) throw error;
       const pros = (data as { pros: Record<string, Cell>[] }).pros;
-      rows = [["Pro", "Status", "Claimed", "Released", "Completed", "Avg hours to complete", "Avg rating", "Ratings", "Complaints"],
+      rows = [["Pro", "Status", "Jobs given", "Given back", "Completed", "Avg hours to complete", "Avg rating", "Ratings", "Complaints"],
         ...pros.map((t) => [t.name, t.status, t.claimed, t.released, t.completed, t.avg_hours, t.avg_rating, t.ratings, t.complaints])];
     } else if (type === "jobs") {
       const out: Cell[][] = [];
@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
         }
         if ((data ?? []).length < PAGE) break;
       }
-      rows = [["Reference", "Posted", "Status", "Priority", "Service", "Issue", "Area", "Pincode", "Pro", "Taken by", "Pricing", "Base amount", "Payable", "Paid", "Payment status", "Window start", "Claimed", "Completed", "Closed", "Cancelled", "Cancel reason"], ...out];
+      rows = [["Reference", "Posted", "Status", "Priority", "Service", "Issue", "Area", "Pincode", "Pro", "Chosen by", "Pricing", "Base amount", "Payable", "Paid", "Payment status", "Window start", "Approved", "Completed", "Closed", "Cancelled", "Cancel reason"], ...out];
     } else {
       const out: Cell[][] = [];
       for (let i = 0; i < MAX_ROWS; i += PAGE) {

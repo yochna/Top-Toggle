@@ -23,7 +23,7 @@ export default async function AdminComplaints(props: { searchParams: Promise<{ v
   const rows = await listComplaints(view.statuses);
   return (
     <div className="space-y-5">
-      <PageHeader title="Complaints" description="Raised by customers about a finished job. A revisit goes to the same Pro first." />
+      <PageHeader title="Complaints" description="Raised by customers about a finished job. You choose the Pro for a free revisit." />
       <nav className="flex flex-wrap gap-1.5" aria-label="Filter">
         {VIEWS.map((v) => (
           <Link key={v.key} href={`/admin/complaints?view=${v.key}`} aria-current={v.key === view.key ? "page" : undefined}

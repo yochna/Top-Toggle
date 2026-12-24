@@ -54,6 +54,13 @@ modify or drop v1 tables.
     SELECT p.id FROM public.pros p JOIN public.staff_members s ON s.user_id = p.user_id WHERE p.status <> 'deactivated';
     ```
 
+  - `20261231001100`, `001200` and `001300` (societies, new booking flow, feedback):
+    **apply them and deploy the matching app together**, at a quiet time. The old app can't
+    make bookings on the new schema, and the new app needs it.
+    - Requests still waiting for a Pro move to the new flow and wait for your approval. Jobs a Pro already has finish under the old rules.
+    - **No Pro can be given a new job until a society has approved them**, including Pros
+      staff approved earlier. Do step 4b the same day.
+    - Nothing is deleted.
   - If you have a local `20261230000000_visit_fee_razorpay_whatsapp_primitives.sql`
     from another tool, don't apply it. It isn't in this repository and overlaps
     these migrations.
@@ -113,6 +120,7 @@ modify or drop v1 tables.
   | `NEXT_PUBLIC_MAP_DEFAULT_CENTER` | optional | `lat,lng,zoom` of your city |
   | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional | online payments, step 6 |
   | `WHATSAPP_*` (five) | optional | WhatsApp assistant, step 7 |
+  | `WHATSAPP_TEMPLATE_SERVICE_THANKS` | optional | approved thank-you template, step 7 |
   | `GEMINI_API_KEY` (and `GEMINI_MODEL`) | optional, free | AI answers in the website's help chat. Test it under Admin → Settings. Google's free limits change; past them the chat uses its built-in answers |
   | `ANTHROPIC_API_KEY`, `WHATSAPP_AI_MODEL` | optional | AI replies in the help chat and that assistant |
   | `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` | optional | job emails; without them only in-app notifications go out |
@@ -158,17 +166,26 @@ modify or drop v1 tables.
   the bootstrap script once for each to create their staff membership; the
   script grants super admin, so lower the role afterwards if needed).
 
+### 4b. Societies
+
+- [ ] Admin → Settings: save the UPI ID customers pay the visit charge to. Without it (or Razorpay) nobody can pay, so no Pro can set off.
+- [ ] Admin → Societies: add each society with its pincode.
+- [ ] Each society admin signs up on the site, then you add their email to their society. Use someone who is not a Pro there and not on your staff.
+- [ ] Ask each Pro to open Pro → Societies and apply.
+- [ ] The society admin opens `/society`, goes through the checks and approves.
+- [ ] Admin → Time slots: check that the coming days show free Pros.
+
 ## 5. Before opening to the public
 
 - [ ] Legal: have `/terms` and `/privacy` reviewed by your advisor before
   public launch, especially the privacy contact and liability wording.
 - [ ] Smoke test on production with real accounts (`npm run test:e2e` refuses
   non-local databases by design):
-  1. Sign up as a Pro at `/pro/join`, add basic and payout details. Upload a photo ID and send it. Confirm the pool stays closed until staff verify the account.
-  2. Pro turns on duty.
-  3. Sign up as a customer, add an address in a served pincode, tell us what needs repair.
-  4. Pro takes it from the pool, travels, arrives, enters the customer's arrival code (the ₹50 appears on the bill), works, completes.
-  5. Pro records cash; customer sees the receipt on the job.
+  1. Sign up as a Pro at `/pro/join`, upload a photo ID, apply to a society. Check they are not offered when you approve a booking yet.
+  2. As the society admin, pass the checks and approve them. The Pro turns on duty.
+  3. As a customer, book with a description and a photo. Approve it in Admin → Jobs.
+  4. Pay ₹50 to the business UPI ID and enter the transaction number. Check the Pro can't set off, find the payment in your bank, then confirm it in Admin → Visit charges.
+  5. Pro sets off, enters the arrival code, works, adds a photo, enters the completion code. The customer rates the visit. Record the Pro's payout.
   6. Call the cron route with the bearer secret; expect HTTP 200 with a JSON summary (`email` reads `pending_integration` until Resend keys are set).
 - [ ] Check `/admin/audit` shows the account and setting changes made above.
 - [ ] Delete or suspend the test accounts.
@@ -177,8 +194,10 @@ modify or drop v1 tables.
 
 Apply `20261231000700_mk_visit_payment_and_dues.sql` to switch this on. The code runs without it; the feature stays off until then.
 
-- The customer pays the visit charge to the Pro at the door (UPI QR or cash). Work can't start until arrival is confirmed and the charge is recorded.
-- Save the business UPI ID in Admin → Settings to switch dues on. From then on, a Pro who collected a visit charge must pay the platform share before taking another job. Earlier visits aren't billed.
+**Since `20261231001200` customers pay the visit charge to you before the visit, and you pay Pros their share** (Admin → Payouts to Pros). What follows is only for bookings made before it, and for Pros who still owe you or paid ahead (Payouts → Older dues).
+
+- The customer paid the visit charge to the Pro at the door (UPI QR or cash).
+- A Pro who collected a visit charge must pay the platform share before getting another job.
 - UPI payments to a personal or business UPI ID can't be confirmed automatically. Check each transaction number in Admin → Dues from Pros.
 - Apply `20261231000800_mk_dues_advance.sql` to let Pros pay ten visits ahead with one payment. Unused money shows under "Paid ahead" in Dues from Pros; return it if the Pro leaves, then record it there. It isn't your income until visits use it.
 - A Pro can hold several jobs at once ("Max active jobs per Pro"), so the most they can owe is the share times that number. Set it to 1 to limit it to one visit.
@@ -212,11 +231,19 @@ Do this on a preview deployment with a separate Supabase project first.
   STATUS again, HUMAN, reply from `/admin/whatsapp`, STOP.
 - [ ] Optional AI replies: set `ANTHROPIC_API_KEY` and `WHATSAPP_AI_MODEL`,
   set a spend limit on the key, and try to make it claim something false.
+- [ ] Thank-you after a completed visit: in WhatsApp Manager → Message templates, create one with no
+  variables and submit it for approval. Suggested name `service_thanks`, language English, text:
+
+  > Thank you for choosing Tap & Toggle! We hope your service experience was smooth. If you need assistance again, we're here to help. We appreciate your feedback.
+
+  Once Meta approves it, set `WHATSAPP_TEMPLATE_SERVICE_THANKS` to its name and
+  `WHATSAPP_TEMPLATE_LANGUAGE` to its language code (`en` if empty), and redeploy. Meta charges for template messages.
+  Complete one booking with your own connected number and check it arrives once.
 - [ ] Mention Razorpay, Meta and the AI provider in the reviewed privacy notice.
 
 ## Not available at launch
 
-WhatsApp job updates that we start, reverse geocoding and offline mode are not
+WhatsApp job updates other than the thank-you, reverse geocoding and offline mode are not
 built. Job emails and SMS sign-in need keys or providers (see
 `docs/PROGRESS.md`). The landing page mentions online payment only when live
 keys are set.

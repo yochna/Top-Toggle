@@ -2,16 +2,12 @@ import { Clock } from "lucide-react";
 import { inr } from "@/lib/bookings";
 import type { MyDues } from "@/lib/dues";
 import { UpiPay } from "@/components/billing/upi";
-import { Details } from "@/components/ui/details";
 import { DuesForm, type DueOption } from "./dues-form";
-
-const VISITS_AHEAD = 10; // tt_due_advance() in the database
 
 function options(dues: MyDues): DueOption[] {
   const pay = (amount: number, note: string) => <UpiPay upiId={dues.upi_id!} name={dues.name} amount={amount} note={note} />;
   return [
     ...(dues.to_pay > 0 ? [{ ahead: false, title: `Pay ${inr(dues.to_pay)}`, hint: "For your last visit", pay: pay(dues.to_pay, "Visit share") }] : []),
-    ...(dues.advance > 0 ? [{ ahead: true, title: `Pay ${inr(dues.advance)}`, hint: `For ${VISITS_AHEAD} visits, pay once`, pay: pay(dues.advance, `${VISITS_AHEAD} visits`) }] : []),
   ];
 }
 
@@ -27,7 +23,6 @@ export function DuesCard({ dues }: { dues: MyDues }) {
           </p>
         </div>
         <DuesForm options={options(dues)} />
-        {dues.advance > 0 && <p className="text-xs text-amber-900">If you pay for {VISITS_AHEAD} visits and stop early, we return what you haven&apos;t used.</p>}
       </section>
     );
   }
@@ -42,17 +37,14 @@ export function DuesCard({ dues }: { dues: MyDues }) {
   return null;
 }
 
-/** Money paid ahead, and the way to add some before a visit falls due. */
+/** Money a Pro paid ahead before customers started paying the visit charge to us. */
 export function PaidAhead({ dues }: { dues: MyDues }) {
   return (
     <>
       {dues.balance > 0 && (
         <p className="rounded-2xl border bg-card px-4 py-3 text-sm">
-          <span className="font-medium">{inr(dues.balance)} paid ahead.</span> <span className="text-muted-foreground">{dues.covers > 0 ? `Covers your next ${dues.covers === 1 ? "visit" : `${dues.covers} visits`}. ` : ""}We return what you don&apos;t use if you stop.</span>
+          <span className="font-medium">{inr(dues.balance)} paid ahead.</span> <span className="text-muted-foreground">Customers now pay the visit charge to us, so you don&apos;t need this. Ask us to send it back.</span>
         </p>
-      )}
-      {dues.to_pay <= 0 && dues.advance > 0 && dues.checking <= 0 && dues.upi_id && (
-        <Details title={`Pay for ${VISITS_AHEAD} visits at once`} hint={inr(dues.advance)}><DuesForm options={options(dues)} /></Details>
       )}
     </>
   );

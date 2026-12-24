@@ -57,6 +57,9 @@ if (file) {
       const asked = body.contents[0].parts[0].text, say = (parts, finishReason = "STOP") => json({ candidates: [{ content: { role: "model", parts }, finishReason }] });
       (s.gemini ??= []).push({ url: url.href, body }); save(s);
       if (/crash/.test(asked)) return json({ error: { code: 429, status: "RESOURCE_EXHAUSTED" } }, 429);
+      // Answers about the screen only from the <screen> block, so a test sees whether it was sent.
+      if (/<screen>/.test(asked) && /this image\?/.test(asked)) return say([{ text: /at least one is required/.test(asked) ? "A photo shows our team the problem, so the right Pro comes." : "I don't know." }]);
+      if (/<screen>/.test(asked) && /urgent booking\?/.test(asked)) return say([{ text: /Type: standard/.test(asked) ? "Choose urgent for leaks or sparks. Otherwise a standard visit is fine." : "I don't know." }]);
       if (/my booking/.test(asked)) return say([{ functionCall: { name: "show_my_jobs", args: {} }, thoughtSignature: "x" }]);
       if (/am I paid/.test(asked)) return say([{ text: "Your payment has been received." }]);
       if (/furious/.test(asked)) return say([{ functionCall: { name: "hand_to_person", args: { danger: false } } }]);
