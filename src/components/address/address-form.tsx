@@ -53,7 +53,7 @@ export function AddressForm({ initial, next }: { initial: AddressValues; next?: 
     });
     return () => { live = false; };
   }, [v.pincode]);
-  const set = <K extends keyof AddressValues>(k: K, val: AddressValues[K]) => setV((p) => ({ ...p, [k]: val }));
+  const set = <K extends keyof AddressValues>(k: K, val: AddressValues[K]) => { setV((p) => ({ ...p, [k]: val })); setErrors((e) => (e[k] ? { ...e, [k]: "" } : e)); };
   const point: MapPoint | null = v.lat !== null && v.lng !== null ? { lat: v.lat, lng: v.lng } : null;
 
   function useMyLocation() {
@@ -89,7 +89,7 @@ export function AddressForm({ initial, next }: { initial: AddressValues; next?: 
       const r = await saveAddress(v);
       if (!r.ok) {
         setErrors(r.fieldErrors ?? {});
-        toast.error(r.error);
+        toast.error(Object.values(r.fieldErrors ?? {})[0] ?? r.error);
         return;
       }
       toast.success(r.message);

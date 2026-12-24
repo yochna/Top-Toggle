@@ -41,8 +41,7 @@ export default async function ProHome() {
       <div className="space-y-6">
         <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">Hi {first}</h1>
         {pro.status === "pending" && <AutoRefresh seconds={30} />}
-        <ProStatusCard status={pro.status} note={pro.statusNote} needsId={needsId} />
-        {pro.status === "pending" && !needsId && societyCard}
+        {pro.status === "pending" && !needsId && societyCard ? societyCard : <ProStatusCard status={pro.status} note={pro.statusNote} needsId={needsId} />}
         {active.length > 0 && (
           <section className="space-y-3">
             <h2 className="text-lg font-bold">Jobs to finish</h2>

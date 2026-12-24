@@ -548,9 +548,9 @@ BEGIN
   IF nullif(trim(p_note), '') IS NOT NULL THEN PERFORM public.tt_booking_history(b, b.status, 'assign_note', trim(p_note), false); END IF;
   v_fee := '₹' || trim_scale(b.visit_fee);
   PERFORM public.tt_notify_booking(b.id, 'booking.assigned', 'New job ' || b.reference,
-    'Visit ' || public.tt_fmt_when(b.preferred_start) || '. ' || CASE WHEN v_pay IN ('due', 'checking') THEN 'Wait: we will tell you when the customer''s visit charge is confirmed. Set off only after that.' ELSE 'You can set off when it is time.' END, false, false, true);
+    'Visit ' || CASE WHEN b.priority = 'emergency' THEN 'as soon as possible' ELSE public.tt_fmt_when(b.preferred_start) END || '. ' || CASE WHEN v_pay IN ('due', 'checking') THEN 'Wait: we will tell you when the customer''s visit charge is confirmed. Set off only after that.' ELSE 'You can set off when it is time.' END, false, false, true);
   PERFORM public.tt_notify_booking(b.id, 'booking.assigned', b.reference || CASE WHEN v_pay = 'due' THEN ': approved. Pay ' || v_fee || ' to confirm the visit' ELSE ': your Pro is ' || p.full_name END,
-    p.full_name || ' will visit ' || public.tt_fmt_when(b.preferred_start) || '.' || CASE WHEN v_pay = 'due' THEN ' They set off once your UPI payment is confirmed. From now on, ask us if you need to cancel.' ELSE '' END, true, false, false);
+    p.full_name || ' will visit ' || CASE WHEN b.priority = 'emergency' THEN 'as soon as possible' ELSE public.tt_fmt_when(b.preferred_start) END || '.' || CASE WHEN v_pay = 'due' THEN ' They set off once your UPI payment is confirmed. From now on, ask us if you need to cancel.' ELSE '' END, true, false, false);
   PERFORM public.tt_audit(CASE WHEN v_from = 'open' THEN 'booking.approved' ELSE 'booking.assigned' END, 'bookings', b.id, jsonb_build_object('pro_id', p.id, 'previous_pro_id', v_prev, 'society_id', b.society_id));
 END $$;
 
@@ -984,8 +984,8 @@ BEGIN
   PERFORM public.tt_booking_history(b, v_from,
     CASE WHEN v_from = 'work_completed' AND p_to = 'in_progress' THEN 'reopened' WHEN p_to = 'closed' AND b.flow = 2 THEN 'closed_by_office' ELSE 'status_change' END, p_note);
   -- The completion code has its own message.
-  PERFORM public.tt_notify_booking(b.id, 'booking.' || p_to::text, b.reference || ': ' || lower(public.tt_status_label(p_to)),
-    coalesce(nullif(v_note, ''), public.tt_status_label(p_to)),
+  PERFORM public.tt_notify_booking(b.id, 'booking.' || p_to::text, b.reference || ': ' || public.tt_status_label(p_to),
+    coalesce(nullif(v_note, ''), CASE WHEN p_to = 'on_the_way' AND b.flow = 2 THEN 'Share your arrival code only when they are at your door.' ELSE 'Open the booking for details.' END),
     NOT (b.flow = 2 AND p_to = 'work_completed'), v_cust OR p_to IN ('cancelled', 'closed'), p_to IN ('cancelled', 'closed', 'in_progress'));
   PERFORM public.tt_audit('booking.status_changed', 'bookings', b.id, jsonb_build_object('from', v_from, 'to', p_to, 'note', p_note));
 END $$;

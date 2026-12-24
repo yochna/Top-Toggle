@@ -32,7 +32,7 @@ try {
   await page.goto("/");
   await page.getByRole("button", { name: "Open help chat" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Visit charge" }).click();
-  await page.getByText(/paid to the Pro when they reach your door/).waitFor();
+  await page.getByText(/₹50.*UPI/s).first().waitFor();
   await shot("60-help-visitor");
   const ask = (body, headers = {}) => fetch(`${APP}/api/help`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
   assert((await ask({ topic: "prices" }, { "sec-fetch-site": "cross-site" })).status === 403, "another site can't use the help chat");
@@ -63,13 +63,21 @@ try {
   await page.getByRole("dialog").getByRole("button", { name: "Where is my Pro?" }).click();
   await page.getByText("You haven't booked anything yet.").waitFor();
   await page.getByRole("dialog").getByRole("button", { name: "Talk to a person" }).last().click();
-  await page.getByPlaceholder("Message to our team").fill("Please call me about my kitchen tap");
-  await page.getByRole("button", { name: "Send to our team" }).click();
+  assert(!(await page.getByRole("dialog").getByRole("link", { name: /call/i }).count()) && !(await page.getByRole("dialog").locator('a[href^="tel:"]:not([href="tel:112"])').count()), "there is no Call option in the help chat");
+  await page.getByPlaceholder("Message to our team").fill("Please help me with my kitchen tap");
+  await page.getByRole("dialog").getByRole("button", { name: "Send to our team" }).click();
   await page.getByText(/Our team has your message/).waitFor();
   await shot("62-help-person");
-  const told = must(await admin.from("notifications").select("title, body").eq("user_id", staffId).eq("event", "help.requested"));
-  assert(told.length === 1 && told[0].title.startsWith("Isha Alert") && told[0].body.startsWith("Please call me about my kitchen tap"), "staff get the customer's message");
+  const saved = must(await admin.from("site_feedback").select("reference, message, kind").eq("user_id", id).single());
+  assert(saved.kind === "support" && saved.message.startsWith("Please help me with my kitchen tap"), "the request is saved for our team");
+  assert(await page.getByText(new RegExp(saved.reference)).count(), "and the customer gets its reference");
+  assert(await until(async () => must(await admin.from("notifications").select("id").eq("user_id", staffId).eq("event", "feedback.received")).length === 1), "our team is told");
 
+  // The assistant knows which screen of the booking form is open.
+  const screen = { screen: "booking", step: "issue", service: "Electrician", issue: "Fan not working", description: "", photos: 0, urgent: false, urgentAvailable: true, when: null, missing: ["Add a photo"] };
+  const onStep = async (message, context = screen) => (await (await ask({ message, context })).json()).text;
+  assert(/photo/i.test(await onStep("Why am I being asked for this image?")), "asked on the photo step, it explains the photo");
+  assert(/urgent/i.test(await onStep("Do I need an urgent booking?")) && !/guarantee|within \d+ min/i.test(await onStep("Do I need an urgent booking?")), "it helps decide on urgent without promising a time");
   if (FAKE && process.env.GEMINI_API_KEY && !process.env.WHATSAPP_AI_MODEL) {
     const chat = (message, history = []) => page.evaluate((b) => fetch("/api/help", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), { message, history });
     const sent = () => JSON.parse(readFileSync(FAKE, "utf8")).gemini;
@@ -80,7 +88,7 @@ try {
     assert(/haven't booked/.test((await chat("what about my booking")).text), "job questions are answered by our own code");
     assert(!/received/.test((await chat("am I paid")).text), "a claim it can't know is withheld");
     assert(/visit charge|₹50/.test((await chat("crash: what is the visit charge")).text), "past the free limit the built-in answers take over");
-    assert(/Our team has your message/.test((await chat("I am furious")).text), "it can pass the chat to our team");
+    assert(/48–72 hours|our team/i.test((await chat("I am furious")).text), "it can pass the chat to our team");
   }
   if (FAKE) {
     const pushes = () => JSON.parse(readFileSync(FAKE, "utf8")).pushes ?? [];
@@ -93,7 +101,7 @@ try {
     await page.goto("/app/notifications");
     await page.getByRole("button", { name: "Mark all read" }).waitFor();
     await notify(id, "Second alert", "/app/jobs", "push2");
-    await page.evaluate(() => fetch("/api/help", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ person: "Second question" }) }));
+    await page.evaluate(() => fetch("/api/help", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ person: "Second question about my tap" }) }));
     const mine = await until(() => { const l = pushes().filter((p) => p.path.endsWith(`ok-${run}`)); return l.length >= 2 ? l : null; });
     const open = (p) => JSON.parse(require("http_ece").decrypt(Buffer.from(p.body, "base64"), { version: "aes128gcm", privateKey: phone, authSecret: auth.toString("base64url") }).toString());
     const got = mine.map(open);

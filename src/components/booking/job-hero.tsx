@@ -26,7 +26,7 @@ export function JobHero({ icon, title, when, place, priority, job, visitFee = 0,
       {!off && (
         <div className="bg-black/15 px-5 pb-4 pt-3.5">
           <div className="flex gap-1" aria-hidden>{stages.map((s, i) => <span key={s.key} className={cn("h-1.5 flex-1 rounded-full", i < at || job.status === "closed" ? "bg-brand-leaf" : i === at ? "bg-brand-spark" : "bg-white/20")} />)}</div>
-          <p className="mt-2 flex justify-between gap-3 text-sm"><span className="font-semibold">{pro ? label : stages[at]?.label}</span><span className="shrink-0 text-white/75">Step {at + 1} of {stages.length}</span></p>
+          <p className="mt-2 flex justify-between gap-3 text-sm"><span className="font-semibold">{pro ? label : stages[at]?.label}</span>{at >= 0 && <span className="shrink-0 text-white/75">Step {at + 1} of {stages.length}</span>}</p>
         </div>
       )}
     </header>

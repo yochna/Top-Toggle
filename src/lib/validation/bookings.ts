@@ -34,7 +34,8 @@ export const addressSchema = z
     contactPhone: phoneSchema,
     flatNo: z.string().trim().min(1, "Enter your flat or house number").max(40),
     building: z.string().trim().min(1, "Enter your building name or number").max(100),
-    societyId: uuidSchema.nullish().transform((v) => v || null),
+    // The form sends "" for "My society isn't listed".
+    societyId: z.union([uuidSchema, z.literal("")]).nullish().transform((v) => v || null),
     line2: opt(200),
     landmark: opt(120),
     area: z.string().trim().min(2, "Area or locality").max(80),

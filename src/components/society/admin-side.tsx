@@ -82,7 +82,7 @@ export function SocietyDocuments({ documents, canReview }: { documents: SocietyP
       <ul className="divide-y rounded-xl border text-sm">
         {documents.map((d) => (
           <li key={d.id} className="flex flex-wrap items-center gap-2 px-3.5 py-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
               <p className="flex flex-wrap items-center gap-2 font-medium"><FileText className="h-4 w-4 text-muted-foreground" aria-hidden />{DOCUMENT_KIND_LABEL[d.kind] ?? d.kind}<Badge tone={DOCUMENT_STATE[d.state][1]}>{DOCUMENT_STATE[d.state][0]}</Badge></p>
               <p className="text-xs text-muted-foreground">Uploaded {fmtDateTime(d.created_at)}{d.note ? `. ${d.note}` : ""}</p>
             </div>

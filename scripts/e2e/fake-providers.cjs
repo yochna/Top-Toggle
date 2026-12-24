@@ -31,8 +31,10 @@ if (file) {
     return req;
   };
   const real = globalThis.fetch;
-  const load = () => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return { orders: {}, payments: {}, refunds: {}, sent: [] }; } };
-  const save = (s) => fs.writeFileSync(file, JSON.stringify(s));
+  const read = (f, empty) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return empty; } };
+  // Payments "made by the customer" come from the test in a file of their own, so neither side overwrites the other.
+  const load = () => { const s = read(file, { orders: {}, payments: {}, refunds: {}, sent: [] }); s.payments = { ...read(`${file}.paid`, {}), ...s.payments }; return s; };
+  const save = (s) => { fs.writeFileSync(`${file}.app`, JSON.stringify(s)); fs.renameSync(`${file}.app`, file); };
   const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
   const id = (p) => `${p}_${randomUUID().replace(/-/g, "").slice(0, 14)}`;
   const fake = async (input, init) => {
@@ -71,7 +73,7 @@ if (file) {
     }
     if (url.host === "graph.facebook.com" && !init?.body) return json({ display_phone_number: "+91 98765 00000", verified_name: "Test" });
     if (url.host === "graph.facebook.com") {
-      const m = { id: `wamid.${randomUUID()}`, to: body.to, body: body.text?.body };
+      const m = { id: `wamid.${randomUUID()}`, to: body.to, body: body.text?.body ?? `template:${body.template?.name}` };
       s.sent.push(m); save(s);
       return json({ messages: [{ id: m.id }] });
     }

@@ -38,7 +38,7 @@ export function HelpChat() {
           className={cn(
             "fixed right-4 z-20 inline-flex h-12 items-center gap-2 rounded-full bg-primary px-3.5 text-sm font-semibold text-white shadow-raised transition-colors hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 sm:right-6 sm:px-4",
             // The signed-in app has a tab bar along the bottom at every width.
-            pathname.startsWith("/app") ? "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]" : "bottom-6",
+            /^\/(app|society)(\/|$)/.test(pathname) ? "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]" : "bottom-6",
           )}
         >
           <MessageCircle className="h-5 w-5" aria-hidden />
