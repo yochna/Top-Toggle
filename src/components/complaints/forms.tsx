@@ -120,7 +120,7 @@ export function RevisitDialog({ complaintId, slots }: { complaintId: string; slo
           <Button loading={pending} disabled={!date || !slot}
             onClick={() => run(() => createRevisit({ complaintId, date, slot }), {
               refresh: false,
-              onSuccess: (r) => { setOpen(false); if (r.ok && r.data) { toast.message("Revisit booked. Now choose the Pro who goes."); router.push(`/admin/jobs/${r.data.id}`); } },
+              onSuccess: (r) => { setOpen(false); if (r.ok && r.data) { toast.message("Revisit booked. Approve it to send a Pro."); router.push(`/admin/jobs/${r.data.id}`); } },
             })}>
             Book revisit
           </Button>

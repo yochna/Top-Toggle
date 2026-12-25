@@ -19,7 +19,7 @@ Supabase; it does not mean a feature is production-ready.
 | Visit charge | ₹50, or ₹150 for urgent, fixed by the database. Paid by UPI after approval and confirmed by Razorpay or staff before the Pro can set off; a screenshot is never proof. The split (₹20/₹30, urgent ₹100/₹50) lives in a private table; staff record what they send Pros under Payouts | `test:db` 50, 92, `test:e2e` |
 | Online payments (Razorpay) | Server-made orders, checkout signature + API check, signed webhooks, reconciliation, refunds, bank disputes shown to staff | `test:db` 60, 90, `npm test`, `test:e2e` against a stand-in; **never run against Razorpay** |
 | WhatsApp assistant | Signed webhook, account linking by one-time code, menu, optional AI with an output check, YES before any action, staff inbox | `test:db` 70, `npm test`, `test:e2e` against a stand-in; **never run against Meta or Anthropic** |
-| Staff console `/admin` | Dashboard, jobs (filters, assign with suggestions, notes, cancel), Pro accounts (suspend/reinstate, payout details), customers, complaints + free revisit, payments (record, change payable, refund, void), services and pricing, service areas, settings and holidays, team roles, notifications, reports + CSV, audit log | `test:db` 20, 30, `test:e2e`; other pages checked in a browser, no automated test |
+| Staff console `/admin` | Dashboard, jobs (filters, approve or reject, "find another Pro", notes, cancel), Pro accounts (suspend/reinstate, payout details), customers, complaints + free revisit, payments (record, change payable, refund, void), services and pricing, service areas, settings and holidays, team roles, notifications, reports + CSV, audit log | `test:db` 20, 30, `test:e2e`; other pages checked in a browser, no automated test |
 | Audit | Job and money RPCs log to `audit_logs`; config tables edited directly (settings, holidays, areas, catalogue, pricing, staff, roles) are logged by trigger with changed fields | `test:db` 30 |
 | Privacy | Address and phone only for the assigned Pro while the job is active; job photos close to the Pro with the job; Pro payout IDs only for finance and approvers; staff views of jobs, customers, Pros, ID documents, chats and exports are logged | `test:db` 10, 90, `test:e2e` |
 | Missed visits | Customer and staff are told when a visit time passes; the customer can pick a new time | `test:db` 90, `test:e2e` |
@@ -53,12 +53,12 @@ Each promise on `/` and what enforces it:
 
 | Claim | Enforced by |
 |---|---|
-| Society-approved Pros: linked to a participating society and approved before any job | `assign_booking` needs an active approval by a society (`tt_pro_cleared`); every required item in `verification_items` must pass and the photo ID must be opened and accepted first. An admin can't approve themselves. |
+| Society-approved Pros: linked to a participating society and approved before any job | `tt_eligible_pros` and `assign_booking` need an active approval by a society (`tt_pro_cleared`); every required item in `verification_items` must pass and the photo ID must be opened and accepted first. An admin can't approve themselves. |
 | The list of checks | Read from `verification_items`. Done by the society's own admin; the page says they are not police or government checks. |
 | Visit charge shown before booking, paid by UPI after approval | `create_booking` refuses unless the caller accepted the current amount; `transition_booking` refuses `on_the_way` until it is paid or waived. |
 | Set prices shown while booking and saved with the job | `create_booking` snapshots the active price onto the booking. Staff can still change the payable amount with a reason (audited). |
 | Nothing extra without your yes | An estimate moves the job to `awaiting_approval`; the customer decides in the app, or staff record the customer's decision with a mandatory note. The Pro can't approve it. |
-| Address private to our team and the chosen Pro | `job_contact` returns address and phone to the assigned Pro while the job is active. |
+| Address private to our team and the assigned Pro | `job_contact` returns address and phone to the assigned Pro while the job is active. |
 | Cancel free until we approve | `transition_booking` lets a customer cancel only while `open`; later it is `request_cancellation`, decided by staff. |
 | Pay after the work, receipt in the app; online only when live keys are set | `record_payment` (Pro: cash/UPI only), `tt_gateway_capture` (service role, verified results only), `payment_receipts`. |
 | Rate every visit, complain from the job page, free revisit | `submit_review`, `raise_complaint`, `create_revisit` (support role). |
@@ -76,6 +76,37 @@ app-store badges or round-the-clock support are shown, because none exist yet.
 
 If behaviour changes, update the claim in `src/app/(marketing)/page.tsx` in
 the same change.
+
+## How a Pro is selected
+
+Migration `20261231001400_mk_auto_assign.sql`. Tested in `supabase/tests/96_auto_assign.test.sql`, `scripts/db-race-test.mjs` and `scripts/e2e/marketplace.mjs`.
+
+**Who may approve:** staff with `bookings.assign`. Nobody, the owner included, can name a Pro: `assign_booking` can no longer be called by a signed-in user.
+
+**Who is eligible** (`tt_eligible_pros`). The Pro must:
+
+1. have an approved account and be on duty;
+2. do this service;
+3. serve this address;
+4. be approved by the booking's society, with every required check passed and the photo ID accepted. If the address has no listed society, an approval by any participating society counts;
+5. be free at that time, with travel time and leave counted. For urgent: free now;
+6. not be the customer, and not have had this job taken away before.
+
+**Who gets it:** the first of these after sorting by fewest jobs in hand, nearest, best rated, longest since their last job. Same order as the old "Best match" list.
+
+**What happens**
+
+| Step | Result |
+|---|---|
+| Customer sends a request | Goes to the approval list. If nobody is eligible, the job page says so and the team's alert says so |
+| Staff approve (`approve_booking`) | Each candidate is locked and checked again. If one has just become busy, the next is tried |
+| A Pro was found | Booking is Approved. Customer and Pro are told. Only now does the customer see the Pro |
+| Nobody was found | Booking stays a request. Nothing is confirmed or charged. The customer is told and can wait, change the time or cancel free |
+| Somebody becomes free later | The team is alerted once. They still have to approve: nothing is approved by itself |
+| The Pro can't come, before setting off (`change_booking_pro`) | The next eligible Pro gets it. With nobody free, nothing changes |
+| The job is taken back later, given up, or moved to a new time | Back to the approval list |
+
+**Closed society:** staff can allow a Pro of another society, with a reason. The customer is told and can cancel free. This is the only exception to rule 4.
 
 ## Business rules agreed before launch
 

@@ -7,6 +7,7 @@ import { ServiceArt } from "@/components/service-art";
 import { HowItWorks } from "@/components/ui/how-it-works";
 import { currentVisitCharges } from "@/lib/visit-fee";
 import { inr } from "@/lib/bookings";
+import { TrustNote } from "@/components/booking/trust-note";
 import { JobCard } from "@/components/booking/job-card";
 
 export const metadata = { title: "Home" };
@@ -47,6 +48,7 @@ export default async function CustomerHome() {
         {home && !home.served && (
           <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">We don&apos;t cover pincode {home.pincode} yet, so you can&apos;t book there.</p>
         )}
+        <TrustNote society={home?.society ?? null} className="mt-5" />
         <ul className="mt-5 grid grid-cols-2 gap-3">
           {cats.map((c) => (
             <li key={c.id}>
@@ -62,7 +64,7 @@ export default async function CustomerHome() {
       {active.length === 0 && (
         <HowItWorks steps={[
           "Describe the problem, add a photo and choose a time.",
-          "Our team checks it and picks a society-approved Pro.",
+          "Our team approves it, and it goes to a society-approved Pro who is free.",
           charges.standard > 0 ? `Pay the ${inr(charges.standard)} visit charge by UPI. Then your Pro sets off.` : "Your Pro sets off at the time you chose.",
           "You approve any extra work, and give a code only when you're happy.",
         ]} />

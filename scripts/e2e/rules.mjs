@@ -7,7 +7,7 @@
 import { createRequire } from "node:module";
 import { APP, admin, assert, launch, resetRateLimits, until } from "./lib.mjs";
 import { createUser, login, userClient } from "./lib-seed.mjs";
-import { addressArgs, arrive, book, finish, freeSlots, makeStaff, must, payVisit, proApplies, requireLocal, societyApproves, statusIs } from "./lib-flow.mjs";
+import { addressArgs, arrive, book, finish, freeSlots, giveTo, tryGive, makeStaff, must, payVisit, proApplies, requireLocal, societyApproves, statusIs } from "./lib-flow.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 requireLocal();
@@ -38,7 +38,7 @@ for (const w of ["pro", "pro2"]) must(await api[w].rpc("set_my_availability", { 
 const address = must(await api.cust.rpc("save_address", { ...addressArgs(pincode), p_society_id: one }));
 const slots = await freeSlots(api.cust, cat, address);
 const request = (k) => book(api.cust, { address, category: cat, sub: subs[k % subs.length], text: `Rule job number ${k}`, ...slots[k * 3], fee: 50, society: one });
-const give = async (id, p) => must(await api.owner.rpc("assign_booking", { p_booking_id: id, p_pro_id: p.id, p_note: null }));
+const give = (id, p) => giveTo(api.owner, id, p.id);
 const row = async (id) => must(await admin.from("bookings").select("*").eq("id", id).single());
 
 const browser = await launch(chromium);
@@ -95,7 +95,7 @@ try {
   await snap(staff, "phone-decide");
   await staff.getByRole("dialog").getByRole("button", { name: "Change the number" }).click();
   assert(await until(async () => must(await admin.from("pros").select("phone").eq("id", pro.id).single()).phone === newPhone), "staff change it after checking");
-  assert((await api.owner.rpc("assign_booking", { p_booking_id: await request(2), p_pro_id: pro.id, p_note: null })).error, "no new jobs until the society has called the new number");
+  assert((await tryGive(api.owner, await request(2), pro.id)).error, "no new jobs until the society has called the new number");
   await arrive(api.pro, api.cust, next);
   assert((await row(next)).status === "arrived", "the visit that was already promised goes on");
 
@@ -125,13 +125,13 @@ try {
   await staff.goto(`${APP}/admin/jobs/${moved}`);
   await staff.getByRole("heading", { name: `Oak ${run} has closed` }).waitFor();
   await snap(staff, "society-closed");
-  assert((await api.owner.rpc("assign_booking", { p_booking_id: moved, p_pro_id: pro2.id, p_note: null })).error, "no Pro can be given it yet");
+  assert((await tryGive(api.owner, moved, pro2.id)).error, "no Pro can be given it yet");
   await staff.getByRole("button", { name: "Allow another society's Pro" }).click();
   await staff.getByLabel("Reason").fill("Customer agreed by phone");
   await staff.getByRole("dialog").getByRole("button", { name: "Allow another society's Pro" }).click();
   await staff.getByText("which has closed. A Pro from another society was allowed").waitFor();
   await give(moved, pro2);
-  assert((await row(moved)).original_society_id === one, "after the decision a Pro from an open society can be chosen, and the original society is kept");
+  assert((await row(moved)).original_society_id === one, "after the decision a Pro from an open society can get it, and the original society is kept");
   await cust.goto(`${APP}/app/notifications`);
   await cust.locator("main").getByText("a Pro from another society").first().waitFor();
   assert(true, "the customer is told");

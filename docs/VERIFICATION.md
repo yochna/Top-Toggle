@@ -28,7 +28,7 @@ Severity is what a remaining limit could cost. "Blocks" says whether it stops a 
 | Society closes | `tt_society_closed` | D94, E rules | Pass | | | No |
 | New checks, promised visits | `tt_visit_concern`, `recheck_since` | D94, E rules | Pass | | | No |
 | Phone change during a job | `request_phone_change`, `decide_phone_change` | D94, E rules | Pass | New number is checked by a call, not a code | Medium | Owner decides |
-| Staff review, eligible Pros only | `assign_booking` | D92, E marketplace, R | Pass | | | No |
+| Staff review, eligible Pros only | `approve_booking`, `tt_eligible_pros` | D92, D96, E marketplace, R | Pass | | | No |
 | Today first, then history | `app/admin/jobs` | E bookings | Pass | | | No |
 | Staff can't decide on their own booking | `tt_not_own`, money triggers | D94 | Pass | Two low-risk gaps: own feedback status, resending own completion code | Low | No |
 | Audit log | `tt_audit` | D30, 94 | Pass | | | No |

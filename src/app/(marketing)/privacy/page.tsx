@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2 className="text-lg font-semibold">Who can see it</h2>
-          <p className="mt-1">Your name, address and phone are shown only to our team and to the Pro we choose for your visit, while the job is active. Society admins see the Pros in their own society, their documents, and how many jobs they did there; they don&apos;t see your name, phone or address. Our operations and support staff see what they need for their role, and we keep a record when they open a job or customer. Customers see a Pro&apos;s name, photo, rating and, during an active job, their phone number.</p>
+          <p className="mt-1">Your name, address and phone are shown only to our team and to the Pro who gets your visit, while the job is active. Society admins see the Pros in their own society, their documents, and how many jobs they did there; they don&apos;t see your name, phone or address. Our operations and support staff see what they need for their role, and we keep a record when they open a job or customer. Customers see a Pro&apos;s name, photo, rating and, during an active job, their phone number.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Services we use</h2>

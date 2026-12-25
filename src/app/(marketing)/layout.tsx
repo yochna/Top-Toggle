@@ -30,6 +30,8 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
               <p className="font-semibold">For Pros</p>
               <Link href="/pro/join" className={`block ${link}`}>Join as a Pro</Link>
               <Link href="/pro" className={`block ${link}`}>Pro sign in</Link>
+              <p className="pt-3 font-semibold">For societies</p>
+              <Link href="/society" className={`block ${link}`}>Society Admin Login</Link>
             </nav>
             <nav aria-label="Help" className="space-y-3 text-sm">
               <p className="font-semibold">Help</p>

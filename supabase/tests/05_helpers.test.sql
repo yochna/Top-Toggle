@@ -44,5 +44,9 @@ BEGIN
   UPDATE public.bookings SET flow = 1, status = 'assigned', pro_id = p, claimed_at = now(), assigned_by = NULL, visit_payment_status = 'not_due' WHERE id = p_booking AND status = 'open';
   IF NOT FOUND THEN RAISE EXCEPTION 'not open' USING ERRCODE = 'P0001'; END IF;
 END $$;
+-- Gives a job to one particular Pro, with every check assign_booking makes. No
+-- browser can do this: approve_booking picks the Pro (see 96_auto_assign).
+CREATE FUNCTION public.t_give(p_booking uuid, p_pro uuid) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$ SELECT public.assign_booking(p_booking, p_pro); $$;
+GRANT EXECUTE ON FUNCTION public.t_give(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.t_expect(text, text, text), public.t_refuse(text, text, text), public.t_assert(boolean, text), public.t_as(uuid) TO authenticated, anon;
 GRANT EXECUTE ON FUNCTION public.t_book(uuid, uuid, uuid, text, public.booking_priority, date, time, uuid, numeric, uuid), public.t_old_job(uuid) TO authenticated;

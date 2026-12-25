@@ -1,3 +1,5 @@
+import { Building2 } from "lucide-react";
+import { publicEnv } from "@/lib/env";
 import { requireStaff } from "@/lib/auth/context";
 import { listAdminSocieties, listCheckItems } from "@/lib/societies";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +13,8 @@ export default async function Societies() {
   const [societies, checks] = await Promise.all([listAdminSocieties(), listCheckItems()]);
   return (
     <div className="max-w-5xl space-y-8">
-      <PageHeader title="Societies" description="Each society has its own admin who checks and approves Pros. Only approved Pros can be given jobs." actions={<SocietyDialog />} />
+      <PageHeader title="Societies" description="Each society has its own admin who checks and approves Pros. Only Pros approved for a society can get its jobs." actions={<SocietyDialog />} />
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-secondary px-4 py-3 text-sm"><Building2 className="h-4 w-4 text-primary" aria-hidden /><span className="font-semibold">Society Admin Login:</span><span className="break-all">{publicEnv.appUrl()}/society</span><span className="text-muted-foreground">Send this to the admins you add below.</span></p>
       {societies.length === 0 ? <EmptyState title="No societies yet" description="Add the first one and give it an admin. Until a society approves a Pro, no booking can be approved." /> : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {societies.map((s) => (

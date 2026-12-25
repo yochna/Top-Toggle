@@ -8,7 +8,7 @@ import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
 import { uuidSchema } from "@/lib/validation/common";
 import {
   addressSchema,
-  assignSchema,
+  approveSchema,
   createBookingSchema,
   locationSchema,
   reasonSchema,
@@ -220,15 +220,34 @@ export async function updateLocation(input: unknown): Promise<ActionResult> {
 // ---------------------------------------------------------------------------
 // Staff
 // ---------------------------------------------------------------------------
-export async function assignBooking(input: unknown): Promise<ActionResult> {
+type Outcome = { assigned: boolean; pro?: string } | null;
+
+/** Our team says yes. The database picks the Pro, and nothing is confirmed without one. */
+export async function approveBooking(input: unknown): Promise<ActionResult> {
   const a = await authorize({ anyOf: ["bookings.assign"] });
   if (!a.ok) return fail(a.error);
-  const p = assignSchema.safeParse(input);
+  const p = approveSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
-  const { error } = await (await createClient()).rpc("assign_booking", { p_booking_id: p.data.bookingId, p_pro_id: p.data.proId, p_note: p.data.note });
+  const { data, error } = await (await createClient()).rpc("approve_booking", { p_booking_id: p.data.bookingId, p_note: p.data.note });
   if (error) return fromDbError(error, "Could not approve this.");
   refresh(p.data.bookingId);
-  return { ok: true, message: "Approved. The Pro and the customer have been told." };
+  const r = data as Outcome;
+  if (!r?.assigned) return fail("Not confirmed: no approved Pro is free for this request. It stays in the list, and the customer has been told.");
+  return { ok: true, message: `Approved. ${r.pro} got the job, and the customer has been told.` };
+}
+
+/** The approved Pro can't come. The database finds the next one. */
+export async function changeBookingPro(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["bookings.assign"] });
+  if (!a.ok) return fail(a.error);
+  const p = reasonSchema().safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { data, error } = await (await createClient()).rpc("change_booking_pro", { p_booking_id: p.data.bookingId, p_reason: p.data.reason });
+  if (error) return fromDbError(error, "Could not change the Pro.");
+  refresh(p.data.bookingId);
+  const r = data as Outcome;
+  if (!r?.assigned) return fail("No other approved Pro is free at that time, so nothing has changed. Agree a new time with the customer.");
+  return { ok: true, message: `${r.pro} has the job now. Everyone has been told.` };
 }
 
 /** Opening a request marks it as being looked at, so the customer can see that. */

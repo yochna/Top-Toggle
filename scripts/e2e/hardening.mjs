@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { APP, admin, assert, latestLink, resetRateLimits, until, launch } from "./lib.mjs";
 import { createUser, login, userClient } from "./lib-seed.mjs";
-import { addressArgs, afterPhoto, arrive, book, freeSlots, payVisit, societyApproves } from "./lib-flow.mjs";
+import { addressArgs, afterPhoto, arrive, book, freeSlots, payVisit, societyApproves, tryGive } from "./lib-flow.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(process.env.NEXT_PUBLIC_SUPABASE_URL || "")) {
@@ -75,17 +75,19 @@ const slots = await freeSlots(cust, cat, address);
 // Three separate problems: the same one twice in a row is refused as a double tap.
 const post = (i, text) => book(cust, { address, category: cat, sub: subs[i], text, ...slots[i], fee: visitFee });
 const [j1, j2, j3] = [await post(0, "Fan one is very loud"), await post(1, "Fan two is very loud"), await post(2, "Fan three is very loud")];
-const assign = (id, n) => api.ops.rpc("assign_booking", { p_booking_id: id, p_pro_id: ids[`${n}Id`], p_note: null });
+const assign = (id, n) => tryGive(api.ops, id, ids[`${n}Id`]);
+const approve = (c, id) => c.rpc("approve_booking", { p_booking_id: id, p_note: null });
 const job = async (id) => must(await admin.from("bookings").select("status, pro_id").eq("id", id).single());
 
 // Privacy before and after, and who may approve.
 for (const n of ["pro1", "pro2"]) await refused(api[n].from("bookings").select("address").eq("id", j1), "a Pro can't read a waiting request");
 assert((await api.pro1.rpc("claim_booking", { p_booking_id: j1 })).error, "or take one");
-await refused(api.pro1.rpc("assign_booking", { p_booking_id: j1, p_pro_id: ids.pro1Id, p_note: null }), "or approve one for themselves");
-await refused(cust.rpc("assign_booking", { p_booking_id: j1, p_pro_id: ids.pro1Id, p_note: null }), "nor can the customer");
-await refused(api.sadmin.rpc("assign_booking", { p_booking_id: j1, p_pro_id: ids.pro1Id, p_note: null }), "nor a society admin");
-const race = await Promise.all([assign(j1, "pro1"), assign(j1, "pro2")]);
-assert(race.filter((r) => !r.error).length >= 1, "two of our team approve at once");
+await refused(approve(api.pro1, j1), "or approve one for themselves");
+await refused(approve(cust, j1), "nor can the customer");
+await refused(approve(api.sadmin, j1), "nor a society admin");
+await refused(api.ops.rpc("assign_booking", { p_booking_id: j1, p_pro_id: ids.pro1Id, p_note: null }), "and our own team can't pick the Pro");
+const race = await Promise.all([approve(api.ops, j1), approve(api.ops, j1)]);
+assert(race.filter((r) => !r.error && r.data.assigned).length === 1, "two of our team approve at once: one approval counts");
 const win = must(await admin.from("bookings").select("pro_id").eq("id", j1).single()).pro_id === ids.pro1Id ? "pro1" : "pro2", lose = win === "pro1" ? "pro2" : "pro1";
 assert(must(await api[win].rpc("job_contact", { p_booking_id: j1 }))?.phone === "+919812345678", "that Pro gets the contact");
 assert(must(await api[lose].rpc("job_contact", { p_booking_id: j1 })) === null, "the other Pro doesn't");

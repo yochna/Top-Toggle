@@ -140,7 +140,7 @@ export async function takeBackBooking(input: unknown): Promise<ActionResult> {
   const { error } = await (await createClient()).rpc("take_back_booking", { p_booking_id: p.data.bookingId, p_reason: p.data.reason });
   if (error) return fromDbError(error, "Could not take the job back.");
   refresh();
-  return { ok: true, message: "Taken back. Now choose another Pro." };
+  return { ok: true, message: "Taken back. Approve it again to give it to another approved Pro." };
 }
 
 /** The society of a waiting booking has closed: our team agrees that another society's Pro may take it. */
@@ -152,7 +152,7 @@ export async function approveSocietyChange(input: unknown): Promise<ActionResult
   const { error } = await (await createClient()).rpc("approve_society_change", { p_booking_id: p.data.bookingId, p_reason: p.data.reason });
   if (error) return fromDbError(error, "Could not save this.");
   refresh();
-  return { ok: true, message: "Approved. The customer has been told. Now choose a Pro." };
+  return { ok: true, message: "Approved. The customer has been told. Now approve or reject the request." };
 }
 
 /** Whether a second Pro on the same booking is paid too. The customer is never charged again. */

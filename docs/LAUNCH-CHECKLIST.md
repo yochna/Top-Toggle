@@ -164,7 +164,7 @@ legal texts. The "Ask" column says who can tell you whether a rule applies to yo
 
 | What | Where in Admin | How often |
 |---|---|---|
-| Approve requests, choose a Pro | Jobs | Within 15 minutes (the alert time) |
+| Approve or reject requests | Jobs | Within 15 minutes (the alert time) |
 | Match visit charges with the bank | Visit charges | Several times a day; Pros wait for it |
 | Late or failed visits, no-shows | Jobs and Notifications | All day |
 | Complaints | Complaints | Same day, aim for within 48 hours |

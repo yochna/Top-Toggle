@@ -31,18 +31,18 @@ const PRO_STEPS = [
   { title: "Tell us what you do", body: "Your skills, your base location and how far you'll travel." },
   { title: "Send your photo ID", body: "Only the people who check you can open it." },
   { title: "Get approved by a society", body: "Apply to a society you work with. Its admin goes through a checklist and approves you, or tells you why not." },
-  { title: "Go on duty", body: "Our team gives you visits that match your trade and area. You see the address, the problem and the time before you set off." },
+  { title: "Go on duty", body: "You get visits that match your trade, area and society. You see the address, the problem and the time before you set off." },
 ];
 
 /* Answers describe what the app actually does; keep them in step with it. */
 const faq = (visit: string, urgent: string | null, online: boolean) => [
   {
     q: "Who comes to my home?",
-    a: "An independent Pro who has been checked and approved by the admin of a participating society. A Pro who isn't approved can't be given a job. Once yours is chosen you see their name, photo, society and rating, and their phone number while the job is active. We don't run police or government background checks.",
+    a: "An independent Pro who has been checked and approved by the admin of a participating society. Only Pros approved for your society are eligible to receive your request. If your society isn't listed, the Pro must be approved by another participating society. Once a Pro has your job you see their name, photo, society and rating, and their phone number while the job is active. We don't run police or government background checks.",
   },
   {
     q: "What happens after I send a request?",
-    a: "Our team reads it, looks at your photos and chooses a Pro. You get an alert when it's approved. You then pay the visit charge, and the Pro sets off for the time you picked. The job page shows every step.",
+    a: "Our team reads it, looks at your photos, and approves or rejects it. An approved request goes to a free Pro approved for your society. If nobody is free, we tell you and nothing is confirmed. You get an alert either way. You then pay the visit charge, and the Pro sets off for the time you picked. The job page shows every step.",
   },
   {
     q: "How is the price decided?",
@@ -135,7 +135,7 @@ export default async function LandingPage() {
   const whatsapp = waMeLink(dispatchWhatsAppNumber(), "Hi Tap & Toggle, I have a question.");
   const steps = [
     { title: "Send your request", body: "Pick the service, describe the problem, add a photo and choose a time. You see the price first, and sending it is free." },
-    { title: "We approve it and choose a Pro", body: `Only a society-approved Pro can be chosen. You then pay the ${charge ? `${inr(charge)} ` : ""}visit charge by UPI, and they set off once it's confirmed.` },
+    { title: "We approve it, a society-approved Pro gets it", body: `Only Pros approved for your society are eligible. You then pay the ${charge ? `${inr(charge)} ` : ""}visit charge by UPI, and they set off once it's confirmed.` },
     { title: "Check the Pro at your door", body: "Give the arrival code when they're there. If more work is needed, you approve the estimate first." },
     { title: "Confirm the finished work", body: "The Pro adds photos. You check the work and give the completion code. Then you pay for the work and rate it." },
   ];
@@ -228,6 +228,11 @@ export default async function LandingPage() {
             </Stagger>
           )}
 
+          <Reveal className="mt-6 flex items-center gap-4 rounded-[1.75rem] border bg-white p-5 sm:p-6">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-mint text-brand-deep"><ShieldCheck className="h-6 w-6" aria-hidden /></span>
+            <p className="text-[15px] leading-relaxed text-brand-muted"><span className="block text-lg font-extrabold tracking-[-0.02em] text-brand-navy">Every service, same rule</span>Only Pros approved for your society are eligible to receive your service request. <Link href="/#trust" className="font-semibold text-brand-deep underline underline-offset-4">How Pros are approved</Link></p>
+          </Reveal>
+
           {/* Coverage: asks the database */}
           <Reveal className="mt-6 grid items-center gap-6 rounded-[1.75rem] bg-brand-mint p-6 sm:p-8 lg:grid-cols-[1fr_1fr] lg:gap-14">
             <div className="flex items-start gap-4">
@@ -296,7 +301,7 @@ export default async function LandingPage() {
           <div className={`${WRAP} grid gap-12 py-14 lg:grid-cols-[1fr_1.25fr] lg:gap-20 lg:py-20`}>
             <Reveal>
               <h2 className="text-balance text-[2.3rem] font-extrabold leading-[1.05] tracking-[-0.04em] text-white sm:text-5xl">Get steady work near you.</h2>
-              <p className="mt-5 max-w-[42ch] text-lg leading-relaxed text-white/75">Get approved by a society, go on duty, and our team sends you visits in your trade and area. The visit charge is collected before you travel.</p>
+              <p className="mt-5 max-w-[42ch] text-lg leading-relaxed text-white/75">Get approved by a society, go on duty, and get visits in your trade and area. The visit charge is collected before you travel.</p>
               <Button asChild size="xl" variant="secondary" className="mt-8"><Link href="/pro/join">Apply as a Pro<ArrowRight /></Link></Button>
             </Reveal>
             <Stagger as="ol" className="grid gap-x-10 gap-y-9 sm:grid-cols-2">

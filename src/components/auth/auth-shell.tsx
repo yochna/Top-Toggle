@@ -31,7 +31,7 @@ export function AuthShell({ title, subtitle, children, footer }: {
         <div className="p-12">
           <p className="max-w-[12ch] text-[2.75rem] font-extrabold leading-[1.02] tracking-[-0.045em]">Book. Track. Pay. Hassle-free.</p>
           <ul className="mt-7 space-y-3 font-medium text-white/90">
-            {["ID-checked Pros", "Prices shown first", "Free to book"].map((t) => <li key={t} className="flex items-center gap-2.5"><Check className="h-5 w-5 text-brand-leaf" strokeWidth={3} aria-hidden />{t}</li>)}
+            {["Society-approved Pros", "Prices shown first", "Free to book"].map((t) => <li key={t} className="flex items-center gap-2.5"><Check className="h-5 w-5 text-brand-leaf" strokeWidth={3} aria-hidden />{t}</li>)}
           </ul>
         </div>
       </aside>

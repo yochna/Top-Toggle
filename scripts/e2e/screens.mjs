@@ -6,7 +6,7 @@
 import { createRequire } from "node:module";
 import { APP, admin, assert, launch, resetRateLimits } from "./lib.mjs";
 import { createUser, login, userClient } from "./lib-seed.mjs";
-import { addressArgs, arrive, book, finish, freeSlots, makeStaff, must, payVisit, proApplies, requireLocal, societyApproves } from "./lib-flow.mjs";
+import { addressArgs, arrive, book, finish, freeSlots, giveTo, makeStaff, must, payVisit, proApplies, requireLocal, societyApproves } from "./lib-flow.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 requireLocal();
@@ -31,7 +31,7 @@ must(await api.pro.rpc("set_my_availability", { p_availability: "available" }));
 const address = must(await api.cust.rpc("save_address", addressArgs(pincode)));
 const slots = await freeSlots(api.cust, cat, address);
 const make = (i, text) => book(api.cust, { address, category: cat, sub: subs[i / 3], text, ...slots[i], fee: 50 });
-const give = async (id) => must(await api.owner.rpc("assign_booking", { p_booking_id: id, p_pro_id: pro.id, p_note: null }));
+const give = (id) => giveTo(api.owner, id, pro.id);
 const done = await make(0, "Kitchen tap drips all night");
 await give(done); await payVisit(api.cust, api.owner, done); await arrive(api.pro, api.cust, done); await finish(api.pro, api.cust, done);
 must(await api.cust.rpc("submit_review", { p_booking_id: done, p_rating: 3, p_comment: "Good work but came late" }));
@@ -93,7 +93,7 @@ try {
     crawl("pro", "/pro", under("/pro", "/receipts"), size, [`/pro/jobs/${going}`, `/pro/jobs/${done}`]),
     crawl("newpro", "/pro", under("/pro"), size),
     crawl("sadmin", "/society", under("/society"), size),
-    crawl("owner", "/admin", under("/admin", "/receipts"), size, [`/admin/jobs/${going}`, `/admin/jobs/${done}`, "/not-staff"]),
+    crawl("owner", "/admin", under("/admin", "/receipts"), size, [`/admin/jobs/${going}`, `/admin/jobs/${done}`, "/not-staff", "/not-society"]),
   ]));
   for (const [k, v] of Object.entries(seen)) console.log(`  ${k}px: ${v.length} pages`);
   assert(!problems.length, `every page loads, fits and names its controls${problems.length ? `\n${[...new Set(problems)].join("\n")}` : ""}`);

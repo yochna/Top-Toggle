@@ -5,12 +5,13 @@ type Visit = { status: string; can_enter_code?: boolean } | null;
 type Due = number | null | undefined;
 
 /** What the customer should do now, and what happens next. `visit` matters only on bookings made before codes and prepayment. */
-export function customerNextStep(p: Progress, visitFee: number, visit: Visit, visitDue?: Due): Step | null {
+export function customerNextStep(p: Progress, visitFee: number, visit: Visit, visitDue?: Due, noPro = false): Step | null {
   switch (p.status) {
     case "open":
+      if (noPro) return { title: "No approved Pro is free yet", body: `Your booking isn't confirmed${p.visit_payment_status === "paid" ? ". Your visit charge stays paid" : " and you haven't been charged"}. We'll alert you if that changes. You can wait, choose another time or cancel free.` };
       return p.review_started_at
-        ? { title: "Our team is checking your request", body: "They're choosing a society-approved Pro who is free. We'll alert you when it's approved." }
-        : { title: "We have your request", body: "Our team will check it and choose your Pro. There's nothing to pay yet." };
+        ? { title: "Our team is checking your request", body: "Once they approve it, it goes to a society-approved Pro who is free. We'll alert you." }
+        : { title: "We have your request", body: "Our team approves or rejects each request. It's confirmed only once a society-approved Pro has it. There's nothing to pay yet." };
     case "assigned":
       if (p.flow !== 1 && p.visit_payment_status === "due") return { title: `Pay ${inr(visitFee)} to confirm your visit`, body: "Your booking is approved. Your Pro sets off once we've confirmed this payment." };
       if (p.flow !== 1 && p.visit_payment_status === "checking") return { title: "We're checking your payment", body: "Our team looks for your UPI number in our account. We'll alert you once it's confirmed." };

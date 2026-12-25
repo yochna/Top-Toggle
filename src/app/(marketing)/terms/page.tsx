@@ -10,7 +10,7 @@ export default function TermsPage() {
       <div className="mt-8 space-y-6 text-[15px] leading-7">
         <section>
           <h2 className="text-lg font-semibold">The service</h2>
-          <p className="mt-1">Tap &amp; Toggle connects customers who need home repairs with independent service professionals (&ldquo;Pros&rdquo;). Before a Pro can be given a job, the admin of a participating society checks and approves them. Our team reviews each request and chooses the Pro. That Pro carries out the work.</p>
+          <p className="mt-1">Tap &amp; Toggle connects customers who need home repairs with independent service professionals (&ldquo;Pros&rdquo;). Before a Pro can be given a job, the admin of a participating society checks and approves them. Our team approves or rejects each request. An approved request goes automatically to an available Pro approved by your society, or by another participating society if yours isn&apos;t listed or has stopped working with us. A booking is confirmed only when a Pro has been assigned. That Pro carries out the work.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Your account</h2>

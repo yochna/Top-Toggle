@@ -111,6 +111,6 @@ export async function requireCustomer(): Promise<AppContext> {
 /** Society admin gate. Which societies they manage always comes from the database. */
 export async function requireSocietyAdmin(): Promise<AppContext> {
   const ctx = await requireUser();
-  if (!ctx.societies.length) redirect(homePathFor(ctx));
+  if (!ctx.societies.length) redirect("/not-society");
   return ctx;
 }

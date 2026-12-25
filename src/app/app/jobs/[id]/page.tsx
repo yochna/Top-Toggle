@@ -6,7 +6,7 @@ import { PhoneAlertsPrompt } from "@/components/notifications/phone-alerts";
 import { HelpButton } from "@/components/help/help-button";
 import { requireCustomer } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
-import { addressLines, getBookingDetail, getCancellationRequest, getCompletionCode, getHistory, getProCard, getRatingDue, getVisitPayment, stageTimes } from "@/lib/booking-detail";
+import { addressLines, getBookingDetail, getCancellationRequest, getCompletionCode, getHistory, getOutlook, getProCard, getRatingDue, getVisitPayment, stageTimes } from "@/lib/booking-detail";
 import { uuidSchema } from "@/lib/validation/common";
 import { isPast, todayIn } from "@/lib/utils";
 import { LIVE_STATUSES, fmtDateTime, fmtWindow, inr, priceLine, VISIT_PAYMENT_LABEL } from "@/lib/bookings";
@@ -18,6 +18,7 @@ import { LiveTracker } from "@/components/booking/live-tracker";
 import { NextStep, customerNextStep } from "@/components/booking/next-step";
 import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { ProCardView } from "@/components/booking/pro-card";
+import { TrustNote } from "@/components/booking/trust-note";
 import { PhotoGrid } from "@/components/booking/photo-grid";
 import { getArrivalCode, getVisitFee } from "@/lib/visit-fee";
 import { dispatchWhatsAppNumber, waMeLink } from "@/lib/waLinks";
@@ -52,7 +53,7 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
   const live = LIVE_STATUSES.includes(b.status);
   const finishing = b.status === "work_completed";
   const supabase = await createClient();
-  const [history, pro, estimates, ledger, review, fee, code, completion, visit, request, payee, online, ratingDue, { data: complaint }] = await Promise.all([
+  const [history, pro, estimates, ledger, review, fee, code, completion, visit, request, payee, online, ratingDue, outlook, society, { data: complaint }] = await Promise.all([
     getHistory(b.id),
     b.proId ? getProCard(b.id) : null,
     getEstimates(b.id),
@@ -66,6 +67,8 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
     b.proId ? getPayee(b.id) : null,
     ["assigned", "work_completed", "closed", "cancelled"].includes(b.status) ? getOnlinePayments(b.id) : null,
     waiting && !old ? getRatingDue(b.id) : null,
+    open && !missed ? getOutlook(b.id) : null,
+    active && (b.originalSocietyId ?? b.societyId) ? supabase.from("society").select("name").eq("id", (b.originalSocietyId ?? b.societyId)!).maybeSingle().then((r) => r.data?.name ?? null) : null,
     supabase.from("complaints").select("id, reference, status").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const pendingEstimate = estimates.find((e) => e.status === "pending");
@@ -108,7 +111,7 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
         </ReviewForm>
       )}
 
-      <NextStep step={missed || (ratingDue && payNow) ? null : customerNextStep(b.progress, b.visitFee, old ? fee : null, payee?.kind === "visit" ? payee.amount : null)}>
+      <NextStep step={missed || (ratingDue && payNow) ? null : customerNextStep(b.progress, b.visitFee, old ? fee : null, payee?.kind === "visit" ? payee.amount : null, outlook?.ready === false)}>
         {payNow && !missed && !ratingDue && visit && (
           <div className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
             <p className="flex items-baseline justify-between gap-3"><span className="text-sm text-muted-foreground">{chargeName}</span><span className="font-display text-3xl font-extrabold tabular-nums">{inr(visit.amount)}</span></p>
@@ -154,6 +157,7 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
       )}
 
       {pro && <ProCardView pro={pro} live={live} />}
+      {active && !old && !finishing && <TrustNote society={society} moved={!!b.originalSocietyId} stage={pro ? "given" : "waiting"} />}
       {b.status === "on_the_way" && <LiveTracker bookingId={b.id} home={home} />}
 
       {active && <section className="rounded-2xl border bg-card p-5"><h2 className="mb-4 font-display text-lg font-bold">Progress</h2><Tracker job={b.progress} visitFee={b.visitFee} times={stageTimes(b, history)} /></section>}

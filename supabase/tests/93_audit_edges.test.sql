@@ -37,7 +37,7 @@ END $$;
 -- Approved and paid, ready for the Pro to set off.
 CREATE FUNCTION pg_temp.ready(p_booking uuid, p_pro uuid, p_staff uuid, p_ref text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM public.t_as(p_staff); PERFORM public.assign_booking(p_booking, p_pro);
+  PERFORM public.t_as(p_staff); PERFORM public.t_give(p_booking, p_pro);
   PERFORM public.record_payment(p_booking, (SELECT visit_fee FROM public.bookings WHERE id = p_booking), 'upi', p_ref);
 END $$;
 
@@ -82,9 +82,9 @@ SELECT public.t_expect(format('SELECT public.confirm_arrival_code(%L, %L)', :'b'
 SELECT public.t_as(:cus);
 SELECT public.t_assert(EXISTS (SELECT 1 FROM public.booking_status_history WHERE booking_id = :'b' AND event = 'released') AND NOT EXISTS (SELECT 1 FROM public.booking_status_history WHERE booking_id = :'b' AND note LIKE '%switched off%'), 'customer sees what happened, not the internal reason');
 SELECT public.t_as(:adm);
-SELECT public.t_refuse(format('SELECT public.assign_booking(%L, %L)', :'b', :'p2'), 'time has passed', 'approved for a time that is over');
+SELECT public.t_refuse(format('SELECT public.t_give(%L, %L)', :'b', :'p2'), 'time has passed', 'approved for a time that is over');
 SELECT public.reschedule_booking(:'b', :'d', '10:00');
-SELECT public.assign_booking(:'b', :'p2');
+SELECT public.t_give(:'b', :'p2');
 SELECT public.t_assert((SELECT visit_payment_status = 'paid' FROM public.bookings WHERE id = :'b'), 'nobody pays twice');
 
 -- 2. Taken back in the middle of the work: the next Pro brings their own proof.
@@ -101,7 +101,7 @@ SELECT public.t_as(:adm); SELECT public.review_pro(:'p2', 'suspend', 'Complaint'
 RESET ROLE;
 DELETE FROM public.booking_pro_exclusions WHERE booking_id = :'b';
 SET ROLE authenticated;
-SELECT public.t_as(:adm); SELECT public.assign_booking(:'b', :'p1');
+SELECT public.t_as(:adm); SELECT public.t_give(:'b', :'p1');
 SELECT public.t_as(:u1); SELECT public.transition_booking(:'b', 'on_the_way');
 SELECT public.t_as(:adm); SELECT public.office_confirm_arrival(:'b', 'Customer confirmed by phone');
 SELECT public.t_as(:u1); SELECT public.transition_booking(:'b', 'in_progress');
@@ -131,7 +131,7 @@ SELECT public.t_as(:cus); SELECT public.submit_review(:'b', 5);
 -- 4. Online money that arrives late
 SELECT public.t_as(:cus);
 SELECT public.t_book(:'a', :'cat', NULL, 'Lights flicker at night', 'normal', :'d', '17:00', NULL, 50, :'s1')->>'id' AS g \gset
-SELECT public.t_as(:adm); SELECT public.assign_booking(:'g', :'p2');
+SELECT public.t_as(:adm); SELECT public.t_give(:'g', :'p2');
 RESET ROLE; SELECT set_config('request.jwt.claim.sub', '', false); SET ROLE service_role;
 SELECT public.tt_gateway_prepare_order(:cus, :'g', 'test') AS o \gset
 SELECT public.tt_gateway_attach_order((:'o'::jsonb->>'id')::uuid, 'order_LATE');
@@ -153,7 +153,7 @@ SELECT public.t_assert((SELECT body FROM public.notifications WHERE user_id = :c
 -- And the same after a cancellation.
 SET ROLE authenticated;
 SELECT public.t_as(:cus); SELECT public.t_book(:'a', :'cat', NULL, 'Lights flicker at noon', 'normal', :'d', '17:00', NULL, 50, :'s1')->>'id' AS g2 \gset
-SELECT public.t_as(:adm); SELECT public.assign_booking(:'g2', :'p2');
+SELECT public.t_as(:adm); SELECT public.t_give(:'g2', :'p2');
 RESET ROLE; SELECT set_config('request.jwt.claim.sub', '', false); SET ROLE service_role;
 SELECT public.tt_gateway_prepare_order(:cus, :'g2', 'test') AS o \gset
 SELECT public.tt_gateway_attach_order((:'o'::jsonb->>'id')::uuid, 'order_LATE2');
@@ -163,7 +163,7 @@ SELECT public.t_assert((SELECT status = 'cancelled' AND visit_payment_status = '
 -- A payment still being checked is not "you have not been charged".
 SET ROLE authenticated;
 SELECT public.t_as(:cus); SELECT public.t_book(:'a', :'cat', NULL, 'Lights flicker all day', 'normal', :'d', '17:00', NULL, 50, :'s1')->>'id' AS g3 \gset
-SELECT public.t_as(:adm); SELECT public.assign_booking(:'g3', :'p2');
+SELECT public.t_as(:adm); SELECT public.t_give(:'g3', :'p2');
 SELECT public.t_as(:cus); SELECT public.submit_visit_payment(:'g3', '930000000003');
 SELECT public.t_as(:u2); SELECT public.release_booking(:'g3', 'My bike broke down');
 SELECT public.t_as(:adm); SELECT public.reject_booking(:'g3', 'No Pro is available after all');
@@ -177,8 +177,8 @@ SELECT public.t_assert((SELECT visit_payment_status FROM public.bookings WHERE i
 SELECT public.t_as(:own);
 SELECT public.save_address(NULL, 'Home', 'Owner', '+919893000013', '', NULL, NULL, 'Edge', 'Pune', 'MH', '411063', NULL, NULL, 'none', true, '9', 'Edge One', :'s1') AS a3 \gset
 SELECT public.t_book(:'a3', :'cat', NULL, 'Doorbell does not ring', 'normal', :'d', '12:00', NULL, 50, :'s1')->>'id' AS w \gset
-SELECT public.t_refuse(format('SELECT public.assign_booking(%L, %L)', :'w', :'p2'), 'your own job', 'approves own booking');
-SELECT public.t_as(:adm); SELECT public.assign_booking(:'w', :'p2');
+SELECT public.t_refuse(format('SELECT public.t_give(%L, %L)', :'w', :'p2'), 'your own job', 'approves own booking');
+SELECT public.t_as(:adm); SELECT public.t_give(:'w', :'p2');
 SELECT public.t_as(:own);
 SELECT public.t_refuse(format('SELECT public.record_payment(%L, 50, ''upi'', ''930000000009'')', :'w'), 'your own job', 'records own payment');
 SELECT public.t_refuse(format('SELECT public.waive_visit_charge(%L, ''My own'')', :'w'), 'your own job', 'waives own charge');
@@ -196,16 +196,16 @@ RESET ROLE; UPDATE public.society_pros SET status = 'approved' WHERE pro_id = :'
 -- A new check stops new jobs until it is done, but not a visit already promised.
 SELECT public.t_as(:adm); SELECT public.save_verification_item(NULL, 'Edge uniform check', 'Wears one', true, true, 200);
 SELECT public.t_as(:cus); SELECT public.t_book(:'a', :'cat', NULL, 'Fuse box needs a look', 'normal', :'d'::date + 1, '10:00', NULL, 50, :'s1')->>'id' AS n \gset
-SELECT public.t_as(:adm); SELECT public.t_refuse(format('SELECT public.assign_booking(%L, %L)', :'n', :'p2'), 'not approved by Edge One', 'given a job with a check missing');
+SELECT public.t_as(:adm); SELECT public.t_refuse(format('SELECT public.t_give(%L, %L)', :'n', :'p2'), 'not approved by Edge One', 'given a job with a check missing');
 SELECT public.save_verification_item('edge_uniform_check', 'Edge uniform check', 'Wears one', false, false, 200);
-SELECT public.assign_booking(:'n', :'p2');
+SELECT public.t_give(:'n', :'p2');
 
 -- The society is switched off: visits its Pros hadn't started come back to our
 -- team, unchanged, and nobody gets them without a decision (94 has the rest).
 SELECT public.save_society(:'s1', 'Edge One', 'Edge', 'Pune', '411063', NULL, false);
 SELECT public.t_assert((SELECT count(*) FROM public.bookings WHERE id IN (:'w', :'n') AND status = 'open' AND pro_id IS NULL AND society_id = :'s1') = 2, 'the bookings changed on their own');
 SELECT public.t_assert((SELECT visit_payment_status FROM public.bookings WHERE id = :'w') = 'paid', 'money is kept');
-SELECT public.t_refuse(format('SELECT public.assign_booking(%L, %L)', :'n', :'p2'), 'has closed', 'approval from a closed society');
+SELECT public.t_refuse(format('SELECT public.t_give(%L, %L)', :'n', :'p2'), 'has closed', 'approval from a closed society');
 SELECT public.t_as(:sad); SELECT public.t_expect(format('SELECT public.society_overview(%L)', :'s1'), '42501', 'admin of a closed society');
 SELECT public.t_as(:adm); SELECT public.save_society(:'s1', 'Edge One', 'Edge', 'Pune', '411063', NULL, true);
 

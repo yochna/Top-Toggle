@@ -39,7 +39,7 @@ const AFTER: Record<BookingContext["step"], string> = {
   issue: "Next is your address, then the time. You check everything before you send it.",
   where: "Next you choose a time. Then you check everything and send your request.",
   when: "Next you check everything and send your request.",
-  review: "You send the request and our team reviews it. If they approve it, they choose a Pro and you pay the visit charge by UPI. The Pro sets off after we've checked that payment.",
+  review: "You send the request and our team reviews it. If they approve it, it goes to a free society-approved Pro and you pay the visit charge by UPI. The Pro sets off after we've checked that payment.",
 };
 
 export function describeScreen(c: BookingContext, clean: (s: string) => string = (s) => s): string {
@@ -92,14 +92,14 @@ export function answerScreen(question: string, c: BookingContext, f: Facts): Hel
   const text = (() => {
     switch (ask) {
       case "image": return `A photo lets our team see the problem and send the right Pro with the right tools.${c.photos ? ` You've added ${c.photos}, so this part is done.` : " Take one of the problem itself. Leave people and documents out of it."}`;
-      case "flat": return "The Pro needs your flat and building to find your door. Only our team and the Pro we choose for you can see them.";
+      case "flat": return "The Pro needs your flat and building to find your door. Only our team and the Pro who gets your job can see them.";
       case "urgent":
         if (!c.urgentAvailable) return `${c.service ?? "This service"} has no urgent booking. Pick the earliest time that suits you. If anyone is in danger, call 112.`;
         return `Choose urgent only if it can't wait for a normal time, like water you can't stop. The visit charge is then ${rs(f.urgent)} instead of ${rs(f.standard)}. Our team is alerted at once, but we can't promise that a Pro is free. If anyone is in danger, call 112.`;
       case "right":
         if (!c.service) return guess ? `From what you wrote, ${guess} looks closest.` : "Choose a service first and I can check it with you.";
         if (guess && guess !== c.service) return `What you wrote sounds more like ${guess} than ${c.service}. You can go back and change it.`;
-        return guess ? `Yes, ${c.service} fits what you described.` : `You picked ${c.service}${c.issue ? ` for “${c.issue}”` : ""}. Describe the problem in a few words. Our team checks it before a Pro is chosen.`;
+        return guess ? `Yes, ${c.service} fits what you described.` : `You picked ${c.service}${c.issue ? ` for “${c.issue}”` : ""}. Describe the problem in a few words. Our team checks it before it goes to a Pro.`;
       case "stuck": return need ?? "Everything on this step looks filled in. If the button still doesn't work, reload the page or send our team a message.";
       case "next": return [need, AFTER[c.step]].filter(Boolean).join(" ");
       case "cancel": return "You can cancel it yourself, free, until our team approves the request. After that you can ask us to cancel, and our team decides.";
@@ -118,7 +118,7 @@ export function answerScreen(question: string, c: BookingContext, f: Facts): Hel
 export function nextFor(b: ChatBooking): string {
   const pay = b.visit_charge?.status;
   switch (b.status) {
-    case "open": return "Our team is checking your request. You'll get an alert when it's approved. You can still cancel it yourself.";
+    case "open": return "Our team is checking your request. It's confirmed once it's approved and a society-approved Pro has it. You'll get an alert when it's approved. You can still cancel it yourself.";
     case "assigned":
       if (b.rate_first) return `Your request is approved. First rate your last visit (${b.rate_first}) at the top of this page. It takes a few seconds. ${pay === "due" ? "Then you can pay the visit charge." : "Then your Pro can set off."}`;
       if (pay === "due") return `Your request is approved. Pay the visit charge by UPI on this page and enter the UPI reference. The Pro sets off after we've checked it.`;

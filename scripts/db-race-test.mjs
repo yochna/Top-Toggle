@@ -86,7 +86,7 @@ check(seats.filter((x) => x.ok).length === 2 && seats.every((x) => x.ok || /full
 const near = await Promise.all(cust.map((_, i) => attempt(req(i, 11, i % 2 ? "10:00" : "11:00", "Ants near the door"))));
 check(near.filter((x) => x.ok).length === 2, `neighbouring slots share the same Pros (${near.filter((x) => x.ok).length})`);
 const [w1, w2] = seats.filter((x) => x.ok).map((x) => last(x.out));
-const given = await Promise.all([w1, w2, w1, w2].map((j) => attempt(`${as(adm)} SELECT assign_booking('${j}', '${p1}')`)));
+const given = await Promise.all([w1, w2, w1, w2].map((j) => attempt(`${as(adm)} SELECT t_give('${j}', '${p1}')`)));
 check(sql(`SELECT count(*) FROM bookings WHERE pro_id = '${p1}' AND status = 'assigned'`) === "1" && given.every((x) => !/deadlock/.test(x.err)), "one Pro is never given two visits at one time");
 const mine = sql(`SELECT id FROM bookings WHERE pro_id = '${p1}' AND status = 'assigned'`), owner = sql(`SELECT customer_id FROM bookings WHERE id = '${mine}'`);
 const sent = await Promise.all(Array.from({ length: 6 }, (_, i) => attempt(`${as(owner)} SELECT submit_visit_payment('${mine}', '90000000000${i}')`)));
@@ -114,13 +114,31 @@ check(payouts.filter((x) => x.ok).length === 1, "a Pro's share is paid out once"
 
 // Approve against cancel against the sweeper: one clear result.
 const j4 = last(sql(req(2, 12, "10:00", "Ants near the lift")));
-const cancelled = await Promise.all([attempt(`${as(cust[2])} SELECT transition_booking('${j4}', 'cancelled', 'Changed my mind')`), attempt(`${as(adm)} SELECT assign_booking('${j4}', '${p2}')`), attempt("SET ROLE service_role; SELECT tt_sweep_jobs()")]);
+const cancelled = await Promise.all([attempt(`${as(cust[2])} SELECT transition_booking('${j4}', 'cancelled', 'Changed my mind')`), attempt(`${as(adm)} SELECT t_give('${j4}', '${p2}')`), attempt("SET ROLE service_role; SELECT tt_sweep_jobs()")]);
 const end = sql(`SELECT status || '/' || (pro_id IS NOT NULL) FROM bookings WHERE id = '${j4}'`);
 check(cancelled[0].ok !== cancelled[1].ok && end === (cancelled[0].ok ? "cancelled/false" : "assigned/true") && cancelled.every((x) => !/deadlock/.test(x.err)), `cancel against approval ends in one state (${end})`);
+// Our team approves and the system picks. Many clicks, two requests, two Pros.
+const pair = await Promise.all([4, 5].map(async (i) => last((await attempt(req(i, 14, "10:00", "Ants near the stairs"))).out)));
+const clicks = await Promise.all(Array.from({ length: N }, (_, i) => attempt(`${as(adm)} SELECT approve_booking('${pair[i % 2]}')->>'assigned'`)));
+check(clicks.filter((x) => x.ok && last(x.out) === "true").length === 2 && clicks.every((x) => x.ok || /not waiting for approval/.test(x.err)), `two requests approved ${N} times at once are approved once each`);
+check(sql(`SELECT count(DISTINCT pro_id) || '/' || count(*) FROM bookings WHERE id IN ('${pair.join("','")}') AND status = 'assigned'`) === "2/2", "and each gets a Pro of its own");
+check(sql(`SELECT count(*) FROM notifications WHERE entity_id IN ('${pair.join("','")}') AND event = 'booking.assigned' AND user_id IN ('${pros[0]}', '${pros[1]}')`) === "2", "each Pro is told once");
+// Three urgent requests, two Pros: somebody has to be told no.
+sql(`UPDATE service_categories SET allow_emergency = true WHERE id = '${cat}'`);
+const hurry = [6, 7, 8].map((i) => last(sql(`${as(cust[i])} SELECT t_book('${addrs[i]}', '${cat}', NULL, 'Wasps in the room now', 'emergency', NULL, NULL, NULL, 150, '${soc}')->>'id'`)));
+const yes = await Promise.all(hurry.map((j) => attempt(`${as(adm)} SELECT approve_booking('${j}')->>'assigned'`)));
+check(yes.every((x) => x.ok) && yes.filter((x) => last(x.out) === "true").length === 2 && sql(`SELECT count(*) FROM bookings WHERE id IN ('${hurry.join("','")}') AND status = 'open' AND pro_id IS NULL AND approved_at IS NULL`) === "1", "three urgent requests, two free Pros: two confirmed, one still waiting");
+// Approve against the Pro going off duty, and against cancelling.
+const j6 = last(sql(req(9, 14, "16:00", "Ants near the roof")));
+sql(`UPDATE pros SET availability = 'off_duty' WHERE id = '${p2}'`);
+const off = await Promise.all([attempt(`${as(adm)} SELECT approve_booking('${j6}')->>'assigned'`), attempt(`UPDATE pros SET availability = 'off_duty' WHERE id = '${p1}'`), attempt(`${as(cust[9])} SELECT transition_booking('${j6}', 'cancelled', 'Changed my mind')`)]);
+check(["assigned/true", "open/false", "cancelled/false"].includes(sql(`SELECT status || '/' || (pro_id IS NOT NULL) FROM bookings WHERE id = '${j6}'`)) && off.every((x) => !/deadlock/.test(x.err)), "approve, off duty and cancel at once end in one clear state");
+sql(`UPDATE pros SET availability = 'available' WHERE id IN ('${p1}', '${p2}'); UPDATE bookings SET status = 'cancelled', cancel_reason = 'test over', cancelled_at = now() WHERE id IN ('${hurry.join("','")}', '${pair.join("','")}', '${j6}') AND status <> 'cancelled'`);
+
 // Losing society approval while being given a job.
 const j5 = last(sql(req(3, 13, "10:00", "Ants near the gate")));
 const m2 = sql(`SELECT id FROM society_pros WHERE pro_id = '${p2}'`);
-const pull = await Promise.all([attempt(`${as(adm)} SELECT assign_booking('${j5}', '${p2}')`), attempt(`${as(adm)} SELECT society_decide('${m2}', 'suspend', 'Resident complaint')`)]);
+const pull = await Promise.all([attempt(`${as(adm)} SELECT t_give('${j5}', '${p2}')`), attempt(`${as(adm)} SELECT society_decide('${m2}', 'suspend', 'Resident complaint')`)]);
 check(pull[1].ok && sql(`SELECT count(*) FROM bookings WHERE pro_id = '${p2}' AND status = 'assigned'`) === "0" && pull.every((x) => !/deadlock/.test(x.err)), "a Pro who loses approval keeps no waiting job");
 
 // A second Pro's share, decided and paid by several people at once.

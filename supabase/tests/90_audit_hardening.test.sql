@@ -113,7 +113,7 @@ SELECT public.t_assert((SELECT status = 'rejected' AND availability = 'off_duty'
 SELECT public.t_assert((SELECT status = 'open' AND pro_id IS NULL FROM public.bookings WHERE id = :'b4'), 'their job is open again');
 SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT set_config('request.jwt.claim.sub', :ops, false);
-SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'b4', :'p'), 'P0001', 'unverified pro is given a job');
+SELECT public.t_expect(format('SELECT public.t_give(%L, %L)', :'b4', :'p'), 'P0001', 'unverified pro is given a job');
 SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.t_expect('SELECT public.set_my_availability(''available'')', 'P0001', 'unverified pro goes on duty');
 SELECT public.add_pro_document('id_proof', :prou || '/id2.jpg') AS doc2 \gset
@@ -123,7 +123,7 @@ SELECT public.review_pro_document(:'doc2', 'verified'); SELECT public.review_pro
 SELECT public.review_pro(:'p', 'suspend', 'Complaint under review');
 SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT set_config('request.jwt.claim.sub', :ops, false);
-SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'b4', :'p'), 'P0001', 'suspended pro is given a job');
+SELECT public.t_expect(format('SELECT public.t_give(%L, %L)', :'b4', :'p'), 'P0001', 'suspended pro is given a job');
 SELECT set_config('request.jwt.claim.sub', :prou, false);
 SELECT public.t_expect('SELECT public.set_my_availability(''available'')', 'P0001', 'suspended pro goes on duty');
 SELECT set_config('request.jwt.claim.sub', :ops, false);
@@ -264,7 +264,7 @@ SELECT public.t_expect(format('SELECT public.set_amount_payable(%L, 0, ''goodwil
 SELECT set_config('request.jwt.claim.sub', :ops, false);
 SELECT public.t_expect(format('SELECT public.record_refund(%L, 50, ''goodwill'')', :'b1'), '42501', 'operations refunds');
 SELECT set_config('request.jwt.claim.sub', :fin, false);
-SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'b3', :'p'), '42501', 'finance assigns jobs');
+SELECT public.t_expect(format('SELECT public.t_give(%L, %L)', :'b3', :'p'), '42501', 'finance assigns jobs');
 SELECT public.t_expect(format('SELECT public.review_pro(%L, ''suspend'', ''because'')', :'p'), '42501', 'finance suspends a Pro');
 SELECT public.t_assert((SELECT count(*) FROM public.pro_documents) = 0, 'finance reads ID documents');
 SELECT public.t_expect(format('SELECT public.record_refund(%L, 251, ''too much'')', :'b1'), 'P0001', 'refund above what was paid');

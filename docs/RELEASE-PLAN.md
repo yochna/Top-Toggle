@@ -89,6 +89,19 @@ Do this right before the release, after telling your team to stop working in Adm
 
 The real push is a step in part H.
 
+### Next release: automatic Pro selection
+
+`20261231001400_mk_auto_assign` is **not applied to the live database yet**. It replaces functions only. No table changes and no rows change.
+
+1. Take the backup (part B).
+2. Preview: only `20261231001400_mk_auto_assign.sql` may be listed. Then push it.
+3. Publish the matching app straight after. In between, the old Approve button shows an error; everything else works.
+4. To go back to the old app, give it back its button in the Supabase SQL editor, then redeploy the previous Vercel deployment:
+
+   ```sql
+   GRANT EXECUTE ON FUNCTION public.assign_booking(uuid, uuid, text) TO authenticated;
+   ```
+
 ## D. Environment variables and secrets
 
 Vercel → Settings → Environment Variables → **Production**. Set these before the release; the full list is in DEPLOY step 3.
@@ -168,7 +181,7 @@ Use your own accounts and a real ₹50.
 
 1. Home page, sign-in and Admin open, on a phone too.
 2. Customer books with a description and a photo. The ID looks like `TT-20261225-01`.
-3. Admin approves and chooses a Pro. The Pro can't set off yet.
+3. Admin approves. The system gives it to an eligible Pro, who can't set off yet.
 4. Customer pays ₹50 and enters the UPI number. Admin finds it in the bank and confirms it.
 5. Pro sets off. A wrong arrival code is refused, the right one works.
 6. Pro can't finish without a photo. After the photo, the completion code closes the job.

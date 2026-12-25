@@ -71,7 +71,7 @@ SELECT public.t_book(:'oa', :'elec', :'other', 'Doorbell camera needs wiring', '
 SELECT public.t_assert((SELECT pricing_type = 'quotation' AND base_amount = 0 AND visit_fee = 50 FROM public.bookings WHERE id = (:'o1'::jsonb->>'id')::uuid), 'custom request is quote-only');
 SELECT public.t_assert(public.t_book(:'oa', :'elec', :'other', 'Doorbell camera needs wiring', 'normal', :'d3', '10:00', '44444444-4444-4444-4444-444444444444', 50)->>'id' = :'o1'::jsonb->>'id', 'retry returns the same booking');
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', false);
-SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'o1'::jsonb->>'id', :'op'), 'P0001', 'staff assigns own job');
+SELECT public.t_expect(format('SELECT public.t_give(%L, %L)', :'o1'::jsonb->>'id', :'op'), 'P0001', 'staff assigns own job');
 
 -- Re-verification, deactivation.
 SELECT set_config('request.jwt.claim.sub', :own, false);

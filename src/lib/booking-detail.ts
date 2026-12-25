@@ -17,6 +17,14 @@ export type AddressSnapshot = {
   pincode?: string;
 };
 
+/** Can any approved Pro take this booking as things stand? NULL when that doesn't matter any more, or can't be read. */
+export async function getOutlook(bookingId: string): Promise<{ ready: boolean; eligible?: number } | null> {
+  const { data, error } = await (await createClient()).rpc("booking_outlook", { p_booking_id: bookingId });
+  // Only a hint on the screen. The database decides again when somebody approves.
+  if (error) console.error("[booking] outlook", error.message);
+  return (data as { ready: boolean; eligible?: number } | null) ?? null;
+}
+
 export type ProCard = {
   id: string;
   name: string;

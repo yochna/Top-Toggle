@@ -101,7 +101,7 @@ export function RescheduleDialog({ bookingId, today, trigger }: { bookingId: str
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Choose a new time</DialogTitle>
-          <DialogDescription>Our team approves the new time and confirms who is coming.</DialogDescription>
+          <DialogDescription>Our team approves the new time, and you&apos;re told who is coming.</DialogDescription>
         </DialogHeader>
         {slots ? <SlotPicker slots={slots} date={date} slot={slot} onChange={(d, s) => { setDate(d); setSlot(s); }} /> : <Skeleton className="h-40 w-full" />}
         <DialogFooter>

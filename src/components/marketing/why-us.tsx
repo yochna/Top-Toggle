@@ -58,7 +58,7 @@ export function WhyUs({ charge, bill, heading, wrap }: { charge: number | null; 
 
           <StaggerItem as="div" className={`${CARD} bg-brand-plate`}>
             <h3 className={H3}>Your address stays private</h3>
-            <p className="mt-2 leading-relaxed text-brand-muted">It isn&apos;t shown to other Pros. Only our team and the Pro chosen for your visit can see it.</p>
+            <p className="mt-2 leading-relaxed text-brand-muted">It isn&apos;t shown to other Pros. Only our team and the Pro who gets your visit can see it.</p>
             <ul className="mt-auto space-y-2 pt-6 text-[15px] font-medium">
               <li className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3"><MapPin className="h-[18px] w-[18px] text-brand-green" aria-hidden />Your chosen Pro<span className="ml-auto text-sm text-brand-green">Sees it</span></li>
               <li className="flex items-center gap-3 rounded-2xl bg-white/60 px-4 py-3 text-brand-muted"><EyeOff className="h-[18px] w-[18px]" aria-hidden />Everyone else<Lock className="ml-auto h-4 w-4" aria-hidden /><span className="sr-only">Can&apos;t see it</span></li>
@@ -83,7 +83,7 @@ const ROLES = [
   { who: "You", does: "Say what's wrong, pick a time and approve the cost." },
   { who: "The Pro", does: "Comes to your home, does the repair and is paid for the work." },
   { who: "The society", does: "Has its own admin who checks a Pro and approves them, or says no." },
-  { who: "Tap & Toggle", does: "Reviews every request, chooses the Pro, sets the listed prices, keeps the record and steps in if something goes wrong." },
+  { who: "Tap & Toggle", does: "Approves or rejects every request, sends approved ones to an eligible society-approved Pro, sets the listed prices, keeps the record and steps in if something goes wrong." },
 ];
 
 /** Who we are: a marketplace, said plainly. */

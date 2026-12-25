@@ -7,7 +7,7 @@
 import { createRequire } from "node:module";
 import { APP, admin, assert, resetRateLimits, until, launch } from "./lib.mjs";
 import { createUser, login, userClient } from "./lib-seed.mjs";
-import { FAKE, addressArgs, arrive, book, fake, finish, freeSlots, hmac, makeStaff, must, payVisit, photoFile, proApplies, requireLocal, societyApproves, standInCheckout, statusIs, tryBook, upiNumber } from "./lib-flow.mjs";
+import { FAKE, addressArgs, arrive, book, fake, finish, freeSlots, giveTo, hmac, makeStaff, must, payVisit, photoFile, proApplies, requireLocal, societyApproves, standInCheckout, statusIs, tryBook, upiNumber } from "./lib-flow.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 requireLocal();
@@ -29,7 +29,7 @@ await societyApproves(api.sadmin, must(await api.pro.rpc("apply_to_society", { p
 must(await api.pro.rpc("set_my_availability", { p_availability: "available" }));
 const [address, address2] = await Promise.all(["cust", "second"].map(async (n) => must(await api[n].rpc("save_address", addressArgs(pincode)))));
 const row = async (id) => must(await admin.from("bookings").select("status, visit_fee, visit_payment_status, reference").eq("id", id).single());
-const assign = async (id) => must(await api.owner.rpc("assign_booking", { p_booking_id: id, p_pro_id: proId, p_note: null }));
+const assign = (id) => giveTo(api.owner, id, proId);
 
 const browser = await launch(chromium);
 const errors = [];
@@ -64,9 +64,9 @@ try {
   // --- Rejected by our team ------------------------------------------------------
   const no = await book(api.cust, { ...base, ...slots[1] });
   await owner.goto(`/admin/jobs/${no}`);
-  await owner.getByRole("button", { name: "Don't accept" }).click();
+  await owner.getByRole("button", { name: "Reject request" }).click();
   await owner.getByRole("dialog").getByRole("textbox").fill("We don't repair this kind of tap yet");
-  await owner.getByRole("dialog").getByRole("button", { name: "Don't accept" }).click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Reject request" }).click();
   await statusIs(no, "cancelled");
   await cust.goto(`/app/jobs/${no}`);
   await cust.getByText("We couldn't accept this request").waitFor();
@@ -209,7 +209,7 @@ try {
 
   // --- The admin's day -----------------------------------------------------------
   const ref = (await row(hot)).reference;
-  const listed = async (q) => { await owner.goto(`/admin/jobs?${q}`); await owner.getByRole("status").first().waitFor(); return (await owner.locator("main").innerText()).includes(ref); };
+  const listed = async (q) => { await owner.goto(`/admin/jobs?${q}`); await owner.getByRole("status").filter({ hasText: /^\d+ jobs?$/ }).waitFor(); return (await owner.locator("main").innerText()).includes(ref); };
   await owner.goto("/admin/jobs"); await snap(owner, "admin-jobs");
   assert(await listed(`q=${pincode}`), "today is what the admin sees first");
   assert(!(await listed(`day=yesterday&q=${pincode}`)), "yesterday doesn't include it");

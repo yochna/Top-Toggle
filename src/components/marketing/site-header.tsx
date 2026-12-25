@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Menu } from "lucide-react";
+import { Building2, Menu } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -38,6 +38,7 @@ export function SiteHeader() {
               <div className="grid gap-3">
                 <Button asChild size="lg"><Link href="/app/book">Book a repair</Link></Button>
                 <Button asChild size="lg" variant="outline"><Link href="/login">Sign in</Link></Button>
+                <Button asChild size="lg" variant="ghost"><Link href="/society"><Building2 />Society Admin Login</Link></Button>
               </div>
             </DialogContent>
           </Dialog>

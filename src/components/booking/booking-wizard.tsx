@@ -17,6 +17,7 @@ import { fmtSlot, inr, MIN_DESCRIPTION, slotLength } from "@/lib/bookings";
 import { createBooking, getSlots } from "@/lib/actions/bookings";
 import { BookingPhotos, type SavedPhoto } from "./photo-picker";
 import { SlotPicker, type SlotRow } from "./slot-picker";
+import { TrustNote } from "./trust-note";
 
 import type { RepeatBooking } from "@/lib/book-link";
 import type { CatalogueCategory } from "@/lib/catalogue";
@@ -327,6 +328,7 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
               );
             })}
           </ul>
+          {address && usable(address) && <TrustNote society={address.societyName} />}
           <Button asChild size="lg" variant={addresses.length ? "outline" : "default"} className="w-full">
             <Link href={`/app/addresses/new?next=${encodeURIComponent(nextUrl)}`}><Plus />{addresses.length ? "Use a different address" : "Add your address"}</Link>
           </Button>
@@ -381,11 +383,13 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
           </dl>
           {!whenOk && <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">That time was just taken. <button type="button" onClick={() => go("when")} className="font-semibold underline">Choose another time</button></p>}
 
+          <TrustNote society={address?.societyName ?? null} stage="waiting" />
+
           <div className="rounded-2xl bg-secondary p-5">
             <h2 className="font-display text-lg font-bold">Nothing to pay now</h2>
             <ol className="mt-4 space-y-4 text-sm">
               {([
-                ["Our team checks your request", "We choose a society-approved Pro who is free."],
+                ["Our team approves or rejects your request", "Once approved, it goes to a society-approved Pro who is free. If nobody is free, we tell you and nothing is confirmed."],
                 charge > 0 ? [`You pay the ${inr(charge)} ${isUrgent ? "urgent" : "visit"} charge by UPI`, "Only after we approve. Your Pro sets off once the payment is confirmed."] : null,
                 ["Your Pro looks at the problem", priceText ? `Listed price: ${priceText}. Extra work needs your approval first.` : "You get an estimate and decide before any work starts."],
               ].filter(Boolean) as [string, string][]).map(([t, d], i) => (

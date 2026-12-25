@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { APP, admin, assert, launch, resetRateLimits } from "./lib.mjs";
 import { createUser, login, userClient } from "./lib-seed.mjs";
-import { PNG, addressArgs, arrive, book, finish, freeSlots, makeStaff, must, payVisit, proApplies, requireLocal, societyApproves, statusIs, upiNumber } from "./lib-flow.mjs";
+import { PNG, addressArgs, arrive, book, finish, freeSlots, giveTo, tryGive, makeStaff, must, payVisit, proApplies, requireLocal, societyApproves, statusIs, upiNumber } from "./lib-flow.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 requireLocal();
@@ -75,7 +75,7 @@ const everything = async () => JSON.stringify(await Promise.all([
 ].map(async (q) => must(await q))));
 const calls = (id) => [
   ["transition_booking", { p_booking_id: id, p_to: "cancelled", p_note: "x" }], ["transition_booking", { p_booking_id: id, p_to: "on_the_way" }], ["transition_booking", { p_booking_id: id, p_to: "work_completed" }],
-  ["assign_booking", { p_booking_id: id, p_pro_id: pro2.id, p_note: null }], ["reject_booking", { p_booking_id: id, p_reason: "not wanted" }], ["release_booking", { p_booking_id: id, p_reason: "not wanted" }], ["take_back_booking", { p_booking_id: id, p_reason: "not wanted" }],
+  ["assign_booking", { p_booking_id: id, p_pro_id: pro2.id, p_note: null }], ["approve_booking", { p_booking_id: id, p_note: null }], ["change_booking_pro", { p_booking_id: id, p_reason: "not wanted" }], ["booking_outlook", { p_booking_id: id }], ["reject_booking", { p_booking_id: id, p_reason: "not wanted" }], ["release_booking", { p_booking_id: id, p_reason: "not wanted" }], ["take_back_booking", { p_booking_id: id, p_reason: "not wanted" }],
   ["reschedule_booking", { p_booking_id: id, p_date: slots[3].day, p_slot: slots[3].slot, p_note: null }], ["request_cancellation", { p_booking_id: id, p_reason: "not wanted" }],
   ["my_arrival_code", { p_booking_id: id }], ["my_completion_code", { p_booking_id: id }], ["confirm_arrival_code", { p_booking_id: id, p_code: "1234" }], ["confirm_completion", { p_booking_id: id, p_code: "123456" }], ["office_confirm_arrival", { p_booking_id: id, p_note: "I was there" }], ["resend_completion_code", { p_booking_id: id }],
   ["submit_visit_payment", { p_booking_id: id, p_reference: upiNumber(), p_proof_path: null }], ["waive_visit_charge", { p_booking_id: id, p_note: "free" }], ["set_amount_payable", { p_booking_id: id, p_amount: 1, p_reason: "cheap" }], ["record_payment", { p_booking_id: id, p_amount: 1, p_method: "cash", p_reference: null, p_paid_at: null, p_notes: null }], ["record_refund", { p_booking_id: id, p_amount: 50, p_reason: "refund", p_reference: upiNumber() }],
@@ -99,9 +99,10 @@ const nobodyElse = async (stage) => {
   assert(before === (await everything()), `${stage}: nothing about the job changed`);
 };
 await nobodyElse("waiting for approval");
-for (const [fn, args] of [["assign_booking", { p_booking_id: job, p_pro_id: pro.id, p_note: null }], ["waive_visit_charge", { p_booking_id: job, p_note: "free" }], ["take_back_booking", { p_booking_id: job, p_reason: "not wanted" }], ["office_confirm_arrival", { p_booking_id: job, p_note: "they came" }]]) assert((await api.cust.rpc(fn, args)).error, `the customer can't call ${fn} on their own booking`);
+for (const [fn, args] of [["assign_booking", { p_booking_id: job, p_pro_id: pro.id, p_note: null }], ["approve_booking", { p_booking_id: job, p_note: null }], ["change_booking_pro", { p_booking_id: job, p_reason: "someone else" }], ["waive_visit_charge", { p_booking_id: job, p_note: "free" }], ["take_back_booking", { p_booking_id: job, p_reason: "not wanted" }], ["office_confirm_arrival", { p_booking_id: job, p_note: "they came" }]]) assert((await api.cust.rpc(fn, args)).error, `the customer can't call ${fn} on their own booking`);
 
-must(await api.owner.rpc("assign_booking", { p_booking_id: job, p_pro_id: pro.id, p_note: null }));
+assert((await api.owner.rpc("assign_booking", { p_booking_id: job, p_pro_id: pro.id, p_note: null })).error?.code === "42501", "even the owner can't pick the Pro, through the API either");
+await giveTo(api.owner, job, pro.id);
 assert((await api.pro.rpc("transition_booking", { p_booking_id: job, p_to: "on_the_way" })).error, "the Pro can't set off before the visit charge is confirmed");
 must(await api.cust.rpc("submit_visit_payment", { p_booking_id: job, p_reference: upiNumber(), p_proof_path: null }));
 const { id: claim } = must(await admin.from("visit_payments").select("id").eq("booking_id", job).single());
@@ -142,7 +143,7 @@ try {
   assert(must(await admin.from("bookings").select("visit_payment_status").eq("id", job).single()).visit_payment_status === "paid", "what the customer paid stays paid");
   assert((await api.pro.rpc("transition_booking", { p_booking_id: job, p_to: "on_the_way" })).error && refused(await api.pro.rpc("job_contact", { p_booking_id: job })), "the first Pro loses the job and the customer's contact");
   assert(!JSON.stringify(must(await api.cust.from("booking_status_history").select("*").eq("booking_id", job))).includes("not answering"), "the customer never sees our note about the Pro");
-  must(await api.owner.rpc("assign_booking", { p_booking_id: job, p_pro_id: pro2.id, p_note: null }));
+  await giveTo(api.owner, job, pro2.id);
   await arrive(api.pro2, api.cust, job);
   await finish(api.pro2, api.cust, job);
   assert(await statusIs(job, "closed"), "another Pro finishes it without a second charge");
@@ -152,8 +153,8 @@ try {
   must(await api.cust.rpc("submit_review", { p_booking_id: job, p_rating: 4, p_comment: null }));
   must(await api.sadmin.rpc("society_decide", { p_membership_id: member, p_action: "suspend", p_reason: "Residents complained" }));
   const next = await book(api.cust, { ...jobArgs, ...slots[5] });
-  assert((await api.owner.rpc("assign_booking", { p_booking_id: next, p_pro_id: pro.id, p_note: null })).error, "a Pro whose approval was taken back can't be given a job, even by our team");
-  must(await api.owner.rpc("assign_booking", { p_booking_id: next, p_pro_id: pro2.id, p_note: null }));
+  assert((await tryGive(api.owner, next, pro.id)).error, "a Pro whose approval was taken back can't be given a job, even by our team");
+  await giveTo(api.owner, next, pro2.id);
   await payVisit(api.cust, api.owner, next);
   assert(!errors.length, `no page errors ${errors.join(" | ")}`);
   console.log("Access e2e: ok");

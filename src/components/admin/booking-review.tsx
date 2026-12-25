@@ -27,7 +27,7 @@ export function MarkReviewing({ bookingId }: { bookingId: string }) {
 
 /** A button that asks for a reason before it does anything. */
 export function ReasonDialog({ label, title, desc, placeholder, action, variant = "outline", danger, min = 5, size = "default" }: {
-  label: string; title: string; desc: string; placeholder: string; action: (reason: string) => Promise<ActionResult>; variant?: "outline" | "default" | "ghost"; danger?: boolean; min?: number; size?: "default" | "sm";
+  label: string; title: string; desc: string; placeholder: string; action: (reason: string) => Promise<ActionResult>; variant?: "outline" | "default" | "ghost"; danger?: boolean; min?: number; size?: "default" | "sm" | "lg";
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -44,19 +44,19 @@ export function ReasonDialog({ label, title, desc, placeholder, action, variant 
   );
 }
 
-export const RejectRequest = ({ bookingId }: { bookingId: string }) => (
-  <ReasonDialog label="Don't accept" title="Don't accept this request" desc="The customer sees your reason. If they already paid the visit charge, it is marked for a refund." placeholder="For example: we don't cover this kind of work yet" danger action={(reason) => rejectBooking({ bookingId, reason })} />
+export const RejectRequest = ({ bookingId, size }: { bookingId: string; size?: "lg" }) => (
+  <ReasonDialog size={size} label="Reject request" title="Reject this request" desc="The customer sees your reason. If they already paid the visit charge, it is marked for a refund." placeholder="For example: we don't cover this kind of work yet" danger action={(reason) => rejectBooking({ bookingId, reason })} />
 );
 export const OfficeArrival = ({ bookingId }: { bookingId: string }) => (
   <ReasonDialog label="Confirm arrival without a code" title="Confirm the Pro has arrived" desc="Only after you have spoken to the customer. Write how you checked. This is kept in the audit log." placeholder="For example: called the customer, they said the Pro is at the door" size="sm" action={(reason) => officeConfirmArrival({ bookingId, reason })} />
 );
-/** After a Pro has set off, "Change Pro" no longer works: they may be at the door. This takes the job back first. */
+/** After a Pro has set off, "Find another Pro" no longer works: they may be at the door. This takes the job back first. */
 export const TakeBack = ({ bookingId, name }: { bookingId: string; name: string }) => (
-  <ReasonDialog label="Take the job back" title={`Take this job back from ${name}`} desc="Call them first. The customer is told that we are choosing another Pro, and what they paid stays paid. If the Pro's arrival was confirmed, they keep their share. Only staff see your reason." placeholder="For example: has not arrived and doesn't answer" size="sm" action={(reason) => takeBackBooking({ bookingId, reason })} />
+  <ReasonDialog label="Take the job back" title={`Take this job back from ${name}`} desc="Call them first. The customer is told that we are finding another Pro, and what they paid stays paid. The job then waits for approval again. If the Pro's arrival was confirmed, they keep their share. Only staff see your reason." placeholder="For example: has not arrived and doesn't answer" size="sm" action={(reason) => takeBackBooking({ bookingId, reason })} />
 );
 
 export const SocietyChange = ({ bookingId }: { bookingId: string }) => (
-  <ReasonDialog label="Allow another society's Pro" title="Allow a Pro from another society" desc="Ask the customer first if you can. They are told about the change, and can still cancel free. You can then choose only Pros who are approved by an open society and serve this address." placeholder="For example: customer agreed by phone" variant="default" action={(reason) => approveSocietyChange({ bookingId, reason })} />
+  <ReasonDialog label="Allow another society's Pro" title="Allow a Pro from another society" desc="Ask the customer first if you can. They are told about the change, and can still cancel free. You then approve the request as usual, and it can go only to a Pro who is approved by an open society and serves this address." placeholder="For example: customer agreed by phone" variant="default" action={(reason) => approveSocietyChange({ bookingId, reason })} />
 );
 export function ExtraShare({ id, pro, amount }: { id: string; pro: string; amount: string }) {
   const { pending, run } = useAction();

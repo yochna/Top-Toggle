@@ -39,7 +39,7 @@ export default async function AdminHome(props: { searchParams: Promise<{ denied?
 
   const todo = ([
     [c.urgent, `urgent job${c.urgent === 1 ? "" : "s"} open`, "Check that someone is on the way", "/admin/jobs?day=all&show=urgent", Siren, true],
-    [c.late, `request${c.late === 1 ? "" : "s"} waiting more than ${c.alertMinutes} min`, "Approve and choose a Pro", "/admin/jobs?day=all&show=pending", AlertTriangle, true],
+    [c.late, `request${c.late === 1 ? "" : "s"} waiting more than ${c.alertMinutes} min`, "Approve or reject them", "/admin/jobs?day=all&show=pending", AlertTriangle, true],
     [c.payments, `visit payment${c.payments === 1 ? "" : "s"} to check`, "The Pro can't set off until you confirm", "/admin/visit-charges", BadgeIndianRupee, true],
     [c.missed, `visit${c.missed === 1 ? "" : "s"} past ${c.missed === 1 ? "its" : "their"} time`, "Nobody set off. Call the customer.", "/admin/jobs?day=all&show=approved", CalendarX, true],
     [c.cancels, `cancellation request${c.cancels === 1 ? "" : "s"}`, "Decide and reply to the customer", "/admin/jobs?day=all&show=cancel-requests", XCircle, false],

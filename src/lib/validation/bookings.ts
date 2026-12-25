@@ -57,7 +57,7 @@ export const transitionSchema = z.object({
 
 export const rescheduleSchema = z.object({ bookingId: uuidSchema, date, slot, note: opt(500) });
 
-export const assignSchema = z.object({ bookingId: uuidSchema, proId: uuidSchema, note: opt(500) });
+export const approveSchema = z.object({ bookingId: uuidSchema, note: opt(500) });
 
 export const releaseSchema = z.object({ bookingId: uuidSchema, reason: z.string().trim().min(3, "Tell the customer and our team why").max(500) });
 

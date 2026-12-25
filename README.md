@@ -71,7 +71,7 @@ grants roles in **Team & roles** (`/admin/team`).
 ## How a booking runs
 
 1. The customer picks a service, describes the problem, adds a photo, an address and a time slot (or urgent), and sends the request. Until staff approve it, they can cancel free.
-2. Staff approve it by choosing an eligible Pro. After that the customer can only ask to cancel; staff decide, and on any refund.
+2. Staff approve or reject it. On approval the database gives it to an eligible society-approved Pro; nobody picks one by hand (see "How a Pro is selected" in docs/PROGRESS.md). With nobody eligible, nothing is confirmed and the customer is told. After an approval the customer can only ask to cancel; staff decide, and on any refund.
 3. The customer pays ₹50 by UPI (₹150 if urgent, instead of the ₹50). The Pro can't set off until the payment is confirmed: by Razorpay's servers, or by staff who found the transaction number in the bank.
 4. At the door the customer reads out a 4-digit arrival code, which the Pro enters.
 5. Extra work needs an estimate the customer approves.

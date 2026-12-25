@@ -140,15 +140,15 @@ SELECT public.t_assert(NOT EXISTS (SELECT 1 FROM public.booking_slots(current_da
 
 -- ---------------------------------------------------------------------------
 -- Approval
-SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'b', :'p1'), '42501', 'customer assigns');
-SELECT public.t_as(:sa1); SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'b', :'p1'), '42501', 'society admin assigns');
-SELECT public.t_as(:pr1); SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'b', :'p1'), '42501', 'pro assigns themselves');
+SELECT public.t_expect(format('SELECT public.t_give(%L, %L)', :'b', :'p1'), '42501', 'customer assigns');
+SELECT public.t_as(:sa1); SELECT public.t_expect(format('SELECT public.t_give(%L, %L)', :'b', :'p1'), '42501', 'society admin assigns');
+SELECT public.t_as(:pr1); SELECT public.t_expect(format('SELECT public.t_give(%L, %L)', :'b', :'p1'), '42501', 'pro assigns themselves');
 SELECT public.t_as(:adm);
 SELECT public.start_booking_review(:'b'); SELECT public.start_booking_review(:'b');
-SELECT public.t_refuse(format('SELECT public.assign_booking(%L, %L)', :'b', :'p2'), 'not approved by Green Park', 'Pro without society approval');
+SELECT public.t_refuse(format('SELECT public.t_give(%L, %L)', :'b', :'p2'), 'not approved by Green Park', 'Pro without society approval');
 SELECT public.t_assert((SELECT cleared FROM public.suggest_pros(:'b') WHERE pro_id = :'p1') AND NOT (SELECT cleared FROM public.suggest_pros(:'b') WHERE pro_id = :'p2'), 'list marks who is cleared');
 SELECT public.t_assert((SELECT waiting FROM public.slot_capacity(:'d') WHERE slot = '10:00') = 1, 'capacity shows the waiting request');
-SELECT public.assign_booking(:'b', :'p1');
+SELECT public.t_give(:'b', :'p1');
 SELECT public.t_assert((SELECT status = 'assigned' AND approved_at IS NOT NULL AND review_started_at IS NOT NULL AND visit_payment_status = 'due' FROM public.bookings WHERE id = :'b'), 'approved, payment due');
 
 -- No visit before the money.
@@ -316,7 +316,7 @@ SELECT public.reject_booking(:'b3', 'We do not do this work');
 SELECT public.t_assert((SELECT status = 'cancelled' AND rejected_at IS NOT NULL FROM public.bookings WHERE id = :'b3'), 'rejected');
 SELECT public.t_as(:cus);
 SELECT public.t_book(:'a', :'cat', NULL, 'Water everywhere, please hurry', 'emergency', NULL, NULL, NULL, 150, :'s1')->>'id' AS u \gset
-SELECT public.t_as(:adm); SELECT public.assign_booking(:'u', :'p1');
+SELECT public.t_as(:adm); SELECT public.t_give(:'u', :'p1');
 SELECT public.t_as(:cus); SELECT public.t_assert((public.booking_visit_payment(:'u')->>'amount')::numeric = 150, 'urgent is 150');
 SELECT public.t_refuse(format('SELECT public.submit_visit_payment(%L, ''123456789014'')', :'u'), 'already been used', 'one transfer for two jobs');
 SELECT public.submit_visit_payment(:'u', '223456789014');
@@ -331,7 +331,7 @@ SELECT public.t_book(:'a', :'cat', NULL, 'Water everywhere, once more', 'emergen
 RESET ROLE;
 SELECT public.t_assert((SELECT (platform_paise, pro_paise, is_urgent) = (10000, 5000, true) FROM public.booking_fee_splits WHERE booking_id = :'u2'), 'urgent split 100 + 50');
 SET ROLE authenticated;
-SELECT public.t_as(:adm); SELECT public.assign_booking(:'u2', :'p1');
+SELECT public.t_as(:adm); SELECT public.t_give(:'u2', :'p1');
 
 -- A payment that was wrong stops the visit again; a waiver lets it go ahead.
 SELECT public.record_payment(:'u2', 150, 'upi', '323456789014');
@@ -346,19 +346,19 @@ SELECT public.t_as(:sa1);
 SELECT public.t_refuse(format('SELECT public.society_decide(%L, ''suspend'', ''Resident complaint'')', :'m1'), 'job in progress', 'suspends mid-visit');
 SELECT public.t_as(:adm); SELECT public.transition_booking(:'u2', 'cancelled', 'Test over');
 SELECT public.t_as(:cus); SELECT public.t_book(:'a', :'cat', NULL, 'Shower head is broken', 'normal', :'d', '16:00', NULL, 50, :'s1')->>'id' AS b4 \gset
-SELECT public.t_as(:adm); SELECT public.assign_booking(:'b4', :'p1');
+SELECT public.t_as(:adm); SELECT public.t_give(:'b4', :'p1');
 SELECT public.t_as(:sa1);
 SELECT public.society_decide(:'m1', 'suspend', 'Resident complaint');
 SELECT public.t_as(:adm);
 SELECT public.t_assert((SELECT status = 'open' AND pro_id IS NULL AND visit_payment_status = 'not_due' FROM public.bookings WHERE id = :'b4'), 'job goes back to our team');
-SELECT public.t_refuse(format('SELECT public.assign_booking(%L, %L)', :'b4', :'p1'), 'not approved by', 'suspended Pro is given a job');
+SELECT public.t_refuse(format('SELECT public.t_give(%L, %L)', :'b4', :'p1'), 'not approved by', 'suspended Pro is given a job');
 SELECT public.t_as(:sa1); SELECT public.society_decide(:'m1', 'reinstate');
 -- A new photo or name means the society checks again.
 SELECT public.t_as(:pr1);
 SELECT public.save_pro_profile('Renamed Pro', '+919892000001', NULL, 5, ARRAY[:'cat']::uuid[], 'Flow', '411061', NULL, NULL, 10, NULL, 'flow1@upi');
 SELECT public.t_assert(NOT (public.my_societies()->>'cleared')::boolean AND public.my_societies()->'memberships'->0->>'status' = 'pending', 'new name needs a new society check');
 SELECT public.t_as(:adm); SELECT public.review_pro(:'p1', 'approve');
-SELECT public.t_refuse(format('SELECT public.assign_booking(%L, %L)', :'b4', :'p1'), 'not approved by', 'our approval does not replace the society''s');
+SELECT public.t_refuse(format('SELECT public.t_give(%L, %L)', :'b4', :'p1'), 'not approved by', 'our approval does not replace the society''s');
 
 SELECT public.t_as(:cus);
 SELECT public.t_assert((public.my_bookings('all', 2)->>'total')::int = 6 AND jsonb_array_length(public.my_bookings('all', 2, 0)->'rows') = 2 AND (public.my_bookings('completed')->'rows'->0->>'rating')::int = 3

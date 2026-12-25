@@ -152,8 +152,8 @@ SELECT public.t_assert((SELECT flow FROM public.bookings WHERE id = :'b2') = 2, 
 -- Staff assignment fallback: suggest + assign.
 SELECT set_config('request.jwt.claim.sub', :adm, false);
 SELECT public.t_assert(EXISTS (SELECT 1 FROM public.suggest_pros(:'b3') s WHERE s.pro_id = :'p1'), 'suggest pro1 for b3');
-SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'b3', :'p3'), 'P0001', 'assign unskilled pro');
-SELECT public.t_expect(format('SELECT public.assign_booking(%L, %L)', :'b3', :'p1'), 'P0001', 'assign overlapping slot');
+SELECT public.t_expect(format('SELECT public.t_give(%L, %L)', :'b3', :'p3'), 'P0001', 'assign unskilled pro');
+SELECT public.t_expect(format('SELECT public.t_give(%L, %L)', :'b3', :'p1'), 'P0001', 'assign overlapping slot');
 
 -- ---------------------------------------------------------------------------
 -- Status flow & live location

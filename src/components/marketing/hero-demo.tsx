@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  */
 const STEPS = [
   { label: "Request sent", line: "You describe the problem, add a photo and pick a time." },
-  { label: "Approved", line: "Our team approves it and chooses a society-approved Pro." },
+  { label: "Approved", line: "Our team approves it, and a society-approved Pro gets the job." },
   { label: "On the way", line: "The Pro sets off once your visit charge is confirmed." },
   { label: "Working", line: "You gave the arrival code at the door. Extra work needs your yes first." },
   { label: "Completed", line: "You checked the work and gave the completion code. Now rate the visit." },

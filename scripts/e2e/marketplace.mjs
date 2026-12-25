@@ -5,7 +5,7 @@
  *
  *   Pro applies with a photo ID → a society admin works through the checks and
  *   approves → customer books with a description and photo → our team approves
- *   and chooses the Pro → ₹50 by UPI, checked by our team → arrival code →
+ *   and the system picks the Pro → ₹50 by UPI, checked by our team → arrival code →
  *   estimate approved → photos of the work → completion code → rating → work
  *   paid online (stand-in gateway) → refund → book again → WhatsApp.
  *
@@ -21,7 +21,7 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import { APP, admin, assert, resetRateLimits, until, launch } from "./lib.mjs";
 import { createUser, login, userClient } from "./lib-seed.mjs";
-import { FAKE, book, fake, freeSlots, hmac, makeStaff, must, photoFile, requireLocal, standInCheckout, statusIs, tryBook, upiNumber } from "./lib-flow.mjs";
+import { FAKE, book, fake, freeSlots, hmac, makeStaff, must, photoFile, requireLocal, standInCheckout, statusIs, tryBook, tryGive, upiNumber } from "./lib-flow.mjs";
 
 requireLocal();
 const run = Date.now().toString(36);
@@ -203,14 +203,29 @@ try {
   // --- Our team approves and picks the Pro ---------------------------------
   assert(!(await strangerApi.from("bookings").select("id").eq("id", jobId)).data?.length, "another customer can't read the job");
   assert((await proApi.rpc("claim_booking", { p_booking_id: jobId })).error && !(await proApi.from("bookings").select("id").eq("id", jobId)).data?.length, "a Pro can't see or take a request themselves");
-  assert((await staffApi.rpc("assign_booking", { p_booking_id: jobId, p_pro_id: rivalProId, p_note: null })).error, "a Pro no society has approved can't be given the job, even by our team");
+  assert((await staffApi.rpc("assign_booking", { p_booking_id: jobId, p_pro_id: proId, p_note: null })).error?.code === "42501", "our team can't pick a Pro by hand");
+  must(await proApi.rpc("set_my_availability", { p_availability: "off_duty" }));
+  assert((await tryGive(staffApi, jobId, rivalProId)).error?.code === "NO_PRO" && (await bookingOf(jobId)).status === "open", "a Pro no society has approved never gets the job, even if they are the only one left");
   await staff.goto("/admin");
   await snap(staff, "admin-home");
   await staff.goto(`/admin/jobs/${jobId}`);
-  await staff.getByRole("radiogroup", { name: "Choose a Pro" }).getByText("Ravi Patil").click();
+  await staff.getByText("No approved Pro is free").first().waitFor();
+  assert(!(await staff.getByRole("radio").count()), "the approval screen has no Pro to pick");
+  await snap(staff, "admin-nobody-free");
+  await staff.getByRole("button", { name: "Check again and approve" }).click();
+  await staff.getByText("Not confirmed: no approved Pro is free").first().waitFor();
+  assert((await bookingOf(jobId)).status === "open", "approving with nobody free confirms nothing");
+  await cust.goto(`/app/jobs/${jobId}`);
+  await cust.getByRole("heading", { name: "No approved Pro is free yet" }).waitFor();
+  assert(!(await cust.getByRole("link", { name: /Pay ₹50/ }).count()), "the customer is told it isn't confirmed, and isn't asked to pay");
+  await snap(cust, "nobody-free");
+  must(await proApi.rpc("set_my_availability", { p_availability: "available" }));
+  await staff.reload();
+  await staff.getByText("1 approved Pro can take this").waitFor();
+  await staff.getByLabel("Note to the Pro (optional)").fill("Gate 2, ask for Asha");
   await snap(staff, "admin-approve");
-  await staff.getByRole("button", { name: "Approve and send Ravi" }).click();
-  assert(await statusIs(jobId, "assigned") && (await bookingOf(jobId)).pro_id === proId, "our team approves and chooses the Pro");
+  await staff.getByRole("button", { name: "Approve request" }).click();
+  assert(await statusIs(jobId, "assigned") && (await bookingOf(jobId)).pro_id === proId, "our team approves, and the system gives it to the eligible Pro");
   assert((await custApi.rpc("transition_booking", { p_booking_id: jobId, p_to: "cancelled", p_note: "Changed my mind" })).error, "after approval the customer can't cancel on their own");
 
   // --- ₹50 by UPI, checked before the Pro sets off -------------------------
@@ -390,7 +405,31 @@ try {
   await sadmin.goto("/admin/jobs");
   assert(new URL(sadmin.url()).pathname !== "/admin/jobs", "a society admin can't open our console");
   await cust.goto("/society");
-  assert(new URL(cust.url()).pathname !== "/society", "a customer can't open a society's page");
+  await snap(cust, "not-society");
+  assert(new URL(cust.url()).pathname === "/not-society", "a customer can't open a society's page, and is told why");
+  await pro.goto("/society");
+  assert(new URL(pro.url()).pathname === "/not-society", "nor can a Pro");
+  // Society Admin Login: a visible link, and the account decides what opens.
+  await anon.goto("/");
+  await anon.getByRole("contentinfo").getByRole("link", { name: "Society Admin Login" }).click();
+  await anon.getByRole("heading", { name: "Society Admin Login" }).waitFor();
+  assert(new URL(anon.url()).search === "?next=%2Fsociety", "the footer link opens the society sign-in");
+  await snap(anon, "society-login");
+  await anon.goto("/login");
+  await anon.getByRole("link", { name: /Society Admin Login/ }).click();
+  await anon.getByRole("heading", { name: "Society Admin Login" }).waitFor();
+  await anon.fill("#email", mail("cust"));
+  await anon.fill("#password", pw);
+  await anon.getByRole("button", { name: "Sign in", exact: true }).click();
+  await anon.waitForURL("**/not-society");
+  assert(true, "a customer who signs in there gets no society access");
+  await anon.getByRole("button", { name: "Sign in with another account" }).click();
+  await anon.waitForURL(/\/login\?next/);
+  await anon.fill("#email", mail("sadmin"));
+  await anon.fill("#password", pw);
+  await anon.getByRole("button", { name: "Sign in", exact: true }).click();
+  await anon.waitForURL("**/society");
+  assert(true, "the society's admin lands on their society");
   await Promise.all([staff.goto("/admin/payments"), cust.goto("/app/account")]);
   await snap(staff, "admin-payments");
 

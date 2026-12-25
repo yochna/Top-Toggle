@@ -62,6 +62,24 @@ export async function freeSlots(api, category, address, from = 4) {
   return must(await api.rpc("booking_slots", { p_from: day, p_days: 9, p_category_id: category, p_address_id: address })).filter((s) => s.available).map((s) => ({ day: s.day, slot: s.slot.slice(0, 5) }));
 }
 
+/**
+ * Staff can't name a Pro, so a test that needs a certain one keeps the others off this
+ * booking while it is approved. The approval itself is the real one, with every rule:
+ * if that Pro may not have the job, nobody gets it and this returns an error.
+ */
+export async function tryGive(staffApi, bookingId, proId) {
+  const had = must(await admin.from("booking_pro_exclusions").select("pro_id").eq("booking_id", bookingId)).map((x) => x.pro_id);
+  const others = must(await admin.from("pros").select("id").eq("status", "approved").neq("id", proId)).map((x) => x.id).filter((x) => !had.includes(x));
+  if (others.length) must(await admin.from("booking_pro_exclusions").upsert(others.map((pro_id) => ({ booking_id: bookingId, pro_id, reason: "e2e" })), { ignoreDuplicates: true }));
+  const res = await staffApi.rpc("approve_booking", { p_booking_id: bookingId, p_note: null });
+  must(await admin.from("booking_pro_exclusions").delete().eq("booking_id", bookingId).eq("reason", "e2e"));
+  if (res.error) return res;
+  if (!res.data.assigned) return { data: null, error: Object.assign(new Error("No eligible Pro"), { code: "NO_PRO" }) };
+  if (res.data.pro_id !== proId) throw new Error("The job went to a Pro who was kept off it");
+  return res;
+}
+export const giveTo = async (staffApi, bookingId, proId) => must(await tryGive(staffApi, bookingId, proId));
+
 /** The customer says they paid, and finance finds the money. */
 export async function payVisit(customerApi, financeApi, bookingId) {
   must(await customerApi.rpc("submit_visit_payment", { p_booking_id: bookingId, p_reference: upiNumber(), p_proof_path: null }));

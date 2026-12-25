@@ -159,6 +159,12 @@ export async function switchAccount() {
   redirect("/login?next=/admin");
 }
 
+/** The same for Society Admin Login. */
+export async function switchToSocietyAccount() {
+  await (await createClient()).auth.signOut();
+  redirect("/login?next=/society");
+}
+
 export async function signOut() {
   await (await createClient()).auth.signOut();
   redirect("/login");
