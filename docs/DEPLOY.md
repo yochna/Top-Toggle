@@ -5,6 +5,8 @@ each step says how to check it.
 
 **Releasing the booking upgrade? Follow [RELEASE-PLAN.md](RELEASE-PLAN.md).** This page has the details behind it.
 
+**Accounts, keys, costs and business steps: [LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md).**
+
 Checked already: `npm run build` succeeds, and the
 service-role key, `CRON_SECRET` and `RESEND_API_KEY` do not appear in the
 browser bundle (`.next/static`).

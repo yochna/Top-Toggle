@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { publicEnv } from "@/lib/env";
 import { ChevronRight, Star, Users } from "lucide-react";
 import { requireSocietyAdmin } from "@/lib/auth/context";
 import { getSocietyOverview, MEMBERSHIP, proPhotoUrl, type MembershipStatus } from "@/lib/societies";
@@ -73,7 +74,7 @@ export default async function SocietyHome(props: { searchParams: Promise<{ socie
       )}
       {o.invites.length > 0 && (
         <section className="space-y-3">
-          <div><h2 className="text-lg font-bold">Added by you, not signed up yet</h2><p className="text-sm text-muted-foreground">They need to sign up at {(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/^https?:\/\//, "") || "our site"} with this phone number or email, then accept.</p></div>
+          <div><h2 className="text-lg font-bold">Added by you, not signed up yet</h2><p className="text-sm text-muted-foreground">They need to sign up at {publicEnv.appUrl().replace(/^https?:\/\//, "")} with this phone number or email, then accept.</p></div>
           <ul className="divide-y rounded-2xl border bg-card text-sm">
             {o.invites.map((i) => <li key={i.id} className="flex items-center gap-3 px-4 py-3"><span className="min-w-0 flex-1"><span className="font-medium">{i.name}</span><span className="block text-muted-foreground">{i.phone}, added {fmtDate(i.created_at)}</span></span><CancelInvite id={i.id} /></li>)}
           </ul>
