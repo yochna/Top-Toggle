@@ -3,6 +3,8 @@
 How to take the review branch live, in order. **Nothing here has been done yet.**
 Details for each service are in [DEPLOY.md](DEPLOY.md).
 
+What was checked, requirement by requirement, is in [VERIFICATION.md](VERIFICATION.md).
+
 **This is not production-ready until part A is finished.** So far every outside
 service (Razorpay, WhatsApp, Gemini, Resend email, phone alerts) has only been
 tested against stand-ins on a local copy.
@@ -23,7 +25,7 @@ Supabase tool through `node` because the folder name contains `&`, which breaks 
    node node_modules\supabase\dist\supabase.js db push --remote
    ```
 
-3. **Vercel → Settings → Environment Variables:** add the variables from part D for **Preview** only, with the *staging* Supabase URL and keys. Then redeploy the review branch. A preview without this uses the live database with the wrong code, so don't open one before.
+3. **Vercel → Settings → Environment Variables:** add the variables from part D for **Preview** only, with the *staging* Supabase URL and keys. Then redeploy the review branch. **Vercel builds a preview of this branch by itself on every push, so one already exists.** If your live Supabase values are also set for Preview, that preview is new code on the live database. Don't open or share it. Check Settings → Environment Variables now and untick **Preview** for the live values.
 4. In staging Supabase → Authentication → URL Configuration, add the preview address.
 5. **Do every test below and write down the result.**
 
@@ -38,7 +40,7 @@ Supabase tool through `node` because the folder name contains `&`, which breaks 
 | Phone alerts on one Android and one iPhone | An alert shows with the site closed |
 | Microphone on Android Chrome and iPhone Safari (description and low rating) | The words appear and can be edited |
 | Camera upload and location on a real phone | Photo shows on the job; the customer sees the Pro move |
-| Restore of the backup from part B into another empty project | Your bookings and users are there |
+| Restore of the backup from part B into another empty project, following part J | Your bookings and users are there, a new sign-up works, and a job photo can be uploaded |
 
 Go on only when all rows pass, or when you decide to launch without that service and leave its keys empty.
 
@@ -54,11 +56,12 @@ Do this right before the release, after telling your team to stop working in Adm
    ```
 
    ```powershell
-   node node_modules\supabase\dist\supabase.js db dump --remote --data-only --use-copy -f backup-data.sql
+   node node_modules\supabase\dist\supabase.js db dump --remote --data-only -f backup-data.sql
    ```
 
 3. Check that both files are bigger than 0 KB and that `backup-data.sql` mentions `bookings` and `users`. Copy them somewhere safe. They hold customer data, so never commit or share them.
-4. These files don't include uploaded photos and IDs. The release doesn't touch those.
+4. Write down the commit that is live (`0653f00` before this release). The restore needs it: these files hold your data, but **not** the photo and ID access rules, the sign-up trigger or the 5-minute job. Those come back from the migrations.
+5. The files also don't include uploaded photos and IDs. The release doesn't touch those.
 
 ## C. Supabase migration order
 
@@ -185,8 +188,38 @@ Watch Vercel → Logs and Admin → Notifications for the first day.
 | A migration failed (step 3) | Nothing from that file was saved. **If `001200` hasn't been applied**, the old site keeps working: don't merge, fix the cause, push again. **If `001200` was applied and `001300` failed**, bookings are off until it is fixed, so fix and push at once, or restore |
 | The Vercel build failed after the database update | The old site stays up but can't take bookings. Fix the build and push again |
 | The new site has a bad bug, database is fine | Fix it and deploy again. Vercel's "Instant Rollback" alone doesn't help: the old app can't book on the new database |
-| Something is badly wrong **before** customers use the new flow | Go back fully: restore the backup, then Vercel → Deployments → previous one → Promote |
+| Something is badly wrong **before** customers use the new flow | Go back fully: restore the backup (below), then put the previous version back on Vercel with the new project's keys |
 | Something is badly wrong **after** real bookings were made | Don't restore: you would lose them. Take a new backup, then fix forward |
 | Razorpay, WhatsApp, email or Gemini misbehaves | Remove its keys in Vercel and redeploy. The app goes on without it. Direct UPI still works |
 
-**Restoring:** load `backup-schema.sql`, then `backup-data.sql`, into a **new** Supabase project and point the Vercel variables at it. Keep the damaged project until you have checked everything. Photos and IDs stay in the old project and must be copied over. If your Supabase plan has daily backups, Dashboard → Database → Backups is easier. Practise this once in staging (last row in part A): it has not been rehearsed.
+### Restoring
+
+Rehearsed on a local Supabase with today's live structure and test data: every table, permission, trigger, file rule and job matched, sign-up worked, and the release then applied on top. Not yet done on supabase.com, so do it once in staging.
+
+Always restore into a **new, empty** Supabase project. Keep the damaged one until everything is checked.
+
+1. Get the code at the commit you wrote down in part B, in a separate folder, and link that folder to the new project.
+2. Build the structure with its migrations:
+
+   ```powershell
+   node node_modules\supabase\dist\supabase.js db push --remote
+   ```
+
+3. Clear the starting rows, which are also in the backup. The file is in the release branch. It stops by itself if the project has any user or booking:
+
+   ```powershell
+   node node_modules\supabase\dist\supabase.js db query --remote -f supabase\recovery\empty-new-project.sql
+   ```
+
+4. Load the data. This needs `psql` (from the PostgreSQL installer) and the new project's connection string from Supabase → Connect:
+
+   ```powershell
+   psql "YOUR_NEW_PROJECT_CONNECTION_STRING" -v ON_ERROR_STOP=1 --single-transaction -f backup-data.sql
+   ```
+
+5. Put the new project's URL and keys in Vercel, redeploy the matching version, and set up Authentication again (part G). Everybody has to sign in again; passwords keep working.
+6. Copy the uploaded files across from the old project's Storage. The backup only has their names.
+
+`backup-schema.sql` is for reference. Don't build a project from it: photos and new sign-ups wouldn't work.
+
+If your Supabase plan has daily backups, Dashboard → Database → Backups is easier.

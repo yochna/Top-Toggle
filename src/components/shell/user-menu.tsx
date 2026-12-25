@@ -28,9 +28,9 @@ export function UserMenu({ user, compact }: { user: ShellUser; compact?: boolean
     <DropdownMenu>
       <DropdownMenuTrigger
         className="flex items-center gap-2 rounded-full p-0.5 pr-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-2"
-        aria-label="Account menu"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
+        <span className="sr-only">Account menu</span>
+        <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
           {initials(user.name)}
         </span>
         {!compact && <span className="hidden max-w-[10rem] truncate text-sm font-medium sm:block">{user.name}</span>}

@@ -135,6 +135,7 @@ const signedIn = async (n) => { const p = await open(); await login(p, mail(n), 
 try {
   const headers = (await fetch(`${APP}/login`)).headers;
   assert(/frame-ancestors 'none'/.test(headers.get("content-security-policy")) && headers.get("x-content-type-options") === "nosniff" && !headers.get("x-powered-by"), "security headers are sent");
+  assert(["microphone", "geolocation", "camera"].every((f) => headers.get("permissions-policy").includes(`${f}=(self)`)), "our own pages may use the microphone, location and camera");
   const [custPage, supPage, finPage] = await Promise.all([signedIn("flakycust"), signedIn("support"), signedIn("finance")]);
 
   // Links made by somebody else.

@@ -30,7 +30,7 @@ try {
 
   // A visitor: free answers without an account.
   await page.goto("/");
-  await page.getByRole("button", { name: "Open help chat" }).click();
+  await page.getByRole("button", { name: "Need help? Open the chat" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Visit charge" }).click();
   await page.getByText(/₹50.*UPI/s).first().waitFor();
   await shot("60-help-visitor");
@@ -59,7 +59,7 @@ try {
 
   // Help as a customer.
   await page.goto("/app");
-  await page.getByRole("button", { name: "Open help chat" }).click();
+  await page.getByRole("button", { name: "Need help? Open the chat" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Where is my Pro?" }).click();
   await page.getByText("You haven't booked anything yet.").waitFor();
   await page.getByRole("dialog").getByRole("button", { name: "Talk to a person" }).last().click();

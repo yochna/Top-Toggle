@@ -24,7 +24,7 @@ export default async function AdminTeam() {
   return (
     <div className="space-y-6">
       <PageHeader title="Team & roles" description="Staff use this console. Each role grants a set of permissions; the database enforces them." />
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div tabIndex={0} role="region" aria-label="Team" className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr><th className="px-4 py-2.5 font-medium">Person</th>{(roles.data ?? []).map((r) => <th key={r.id} className="px-4 py-2.5 text-center font-medium">{r.name}</th>)}<th /></tr>
@@ -52,7 +52,7 @@ export default async function AdminTeam() {
         <p className="text-muted-foreground">
           New staff are added from a trusted machine with the service-role key, so this page can&apos;t create staff accounts:
         </p>
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-muted px-3 py-2 text-xs">npm run bootstrap:admin -- person@example.com &quot;Full Name&quot;</pre>
+        <pre tabIndex={0} className="mt-2 overflow-x-auto rounded-lg bg-muted px-3 py-2 text-xs">npm run bootstrap:admin -- person@example.com &quot;Full Name&quot;</pre>
         <p className="mt-2 text-muted-foreground">That makes them a super admin. Adjust their roles above afterwards. Staff accounts can&apos;t also be Pros.</p>
       </section>
       <section className="space-y-3">

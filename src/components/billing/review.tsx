@@ -12,7 +12,7 @@ import { LOW_RATING } from "@/lib/bookings";
 
 export function Stars({ rating, size = "h-4 w-4" }: { rating: number; size?: string }) {
   return (
-    <span className="inline-flex gap-0.5" aria-label={`${rating} out of 5`}>
+    <span className="inline-flex gap-0.5" role="img" aria-label={`${rating} out of 5`}>
       {[1, 2, 3, 4, 5].map((n) => <Star key={n} className={cn(size, n <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40")} />)}
     </span>
   );

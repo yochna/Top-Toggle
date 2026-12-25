@@ -21,7 +21,7 @@ export default async function AdminCustomers(props: { searchParams: Promise<{ q?
         <Input name="q" defaultValue={q} placeholder="Name, email or phone" aria-label="Search customers" />
         <Button type="submit" variant="outline">Search</Button>
       </form>
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div tabIndex={0} role="region" aria-label="Customers" className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr><th className="px-4 py-2.5 font-medium">Name</th><th className="px-4 py-2.5 font-medium">Contact</th><th className="px-4 py-2.5 font-medium">Addresses</th><th className="px-4 py-2.5 font-medium">Jobs</th><th className="px-4 py-2.5 font-medium">Joined</th></tr>

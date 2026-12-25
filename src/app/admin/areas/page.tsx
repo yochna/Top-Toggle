@@ -13,7 +13,7 @@ export default async function AdminAreas() {
   return (
     <div className="space-y-5">
       <PageHeader title="Service areas" description="Pincodes where customers can request repairs. Pros choose their own travel area; a job only reaches Pros whose area covers it." actions={<AreaForm />} />
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div tabIndex={0} role="region" aria-label="Service areas" className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr><th className="px-4 py-2.5 font-medium">Pincode</th><th className="px-4 py-2.5 font-medium">Area</th><th className="px-4 py-2.5 font-medium">City</th><th className="px-4 py-2.5 font-medium">Status</th><th /></tr>

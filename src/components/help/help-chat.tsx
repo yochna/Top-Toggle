@@ -34,7 +34,7 @@ export function HelpChat() {
         <button
           type="button"
           onClick={openHelp}
-          aria-label="Open help chat"
+          aria-label="Need help? Open the chat"
           className={cn(
             "fixed right-4 z-20 inline-flex h-12 items-center gap-2 rounded-full bg-primary px-3.5 text-sm font-semibold text-white shadow-raised transition-colors hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 sm:right-6 sm:px-4",
             // The signed-in app has a tab bar along the bottom at every width.

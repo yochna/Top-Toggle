@@ -113,7 +113,7 @@ export default async function ReportsPage(props: { searchParams: Promise<{ range
       </div>
 
       <Panel title="Pro performance" action={exportLink("pros", "Export Pros CSV")}>
-        <div className="overflow-x-auto">
+        <div tabIndex={0} role="region" aria-label="Report" className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b text-left text-xs text-muted-foreground">
               <tr><th className="py-2 pr-4 font-medium">Pro</th><th className="py-2 pr-4 text-right font-medium">Jobs</th><th className="py-2 pr-4 text-right font-medium">Given back</th><th className="py-2 pr-4 text-right font-medium">Completed</th><th className="py-2 pr-4 text-right font-medium">Avg. hours</th><th className="py-2 pr-4 text-right font-medium">Rating</th><th className="py-2 text-right font-medium">Complaints</th></tr>

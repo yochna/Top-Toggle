@@ -76,7 +76,7 @@ export default async function PaymentsPage(props: { searchParams: Promise<{ view
           <ul className="mt-2 space-y-1">{(disputes.data ?? []).map((d) => {
             const order = one(d.gateway_payments as unknown as { gateway_orders: unknown } | { gateway_orders: unknown }[] | null)?.gateway_orders;
             const booking = one(order as { booking_id: string } | { booking_id: string }[] | null)?.booking_id;
-            return <li key={d.gateway_dispute_id}>{booking ? <Link className="underline" href={`/admin/jobs/${booking}`}>{inr(d.amount_paise / 100)}</Link> : inr(d.amount_paise / 100)}, {d.status.replace("_", " ")}{d.respond_by && !["won", "lost", "closed"].includes(d.status) ? `, answer by ${fmtDate(d.respond_by)}` : ""} <span className="opacity-70">{d.gateway_payment_id}</span></li>;
+            return <li key={d.gateway_dispute_id}>{booking ? <Link className="underline" href={`/admin/jobs/${booking}`}>{inr(d.amount_paise / 100)}</Link> : inr(d.amount_paise / 100)}, {d.status.replace("_", " ")}{d.respond_by && !["won", "lost", "closed"].includes(d.status) ? `, answer by ${fmtDate(d.respond_by)}` : ""} <span>{d.gateway_payment_id}</span></li>;
           })}</ul>
         </section>
       )}
@@ -92,7 +92,7 @@ export default async function PaymentsPage(props: { searchParams: Promise<{ view
             className={cn("rounded-full border px-3 py-1 text-sm", v.key === view.key ? "border-primary bg-secondary font-medium" : "bg-card hover:border-primary/40")}>{v.label}</Link>
         ))}
       </nav>
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div tabIndex={0} role="region" aria-label="Payments" className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr><th className="px-4 py-2.5 font-medium">Job</th><th className="px-4 py-2.5 font-medium">Area</th><th className="px-4 py-2.5 font-medium">Pro</th><th className="px-4 py-2.5 text-right font-medium">Amount</th><th className="px-4 py-2.5 text-right font-medium">Paid</th><th className="px-4 py-2.5 text-right font-medium">Balance</th><th className="px-4 py-2.5 font-medium">Status</th><th className="px-4 py-2.5 font-medium">Updated</th></tr>

@@ -67,7 +67,7 @@ export function NotificationList({ rows }: { rows: NotificationRow[] }) {
                 <li key={n.id}>
                   <button
                     type="button"
-                    className={cn("flex w-full gap-3 px-4 py-3.5 text-left hover:bg-muted/60", n.read_at && "opacity-70")}
+                    className="flex w-full gap-3 px-4 py-3.5 text-left hover:bg-muted/60"
                     onClick={() => start(async () => {
                       if (!n.read_at) { await markNotificationsRead([n.id]); recheckAlerts(); }
                       if (n.link) router.push(n.link);

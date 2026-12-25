@@ -30,7 +30,7 @@ export default async function AdminComplaints(props: { searchParams: Promise<{ v
             className={cn("rounded-full border px-3 py-1 text-sm", v.key === view.key ? "border-primary bg-secondary font-medium" : "bg-card hover:border-primary/40")}>{v.label}</Link>
         ))}
       </nav>
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div tabIndex={0} role="region" aria-label="Complaints" className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr><th className="px-4 py-2.5 font-medium">Reference</th><th className="px-4 py-2.5 font-medium">Subject</th><th className="px-4 py-2.5 font-medium">Job</th><th className="px-4 py-2.5 font-medium">Status</th><th className="px-4 py-2.5 font-medium">Raised</th><th className="px-4 py-2.5 font-medium">Updated</th></tr>

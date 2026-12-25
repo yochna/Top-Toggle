@@ -57,7 +57,7 @@ export default async function Insights(props: { searchParams: Promise<{ range?: 
 
       <Panel title="By service" note="All the numbers the suggestions use">
         {cats.length ? (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Figures" className="overflow-x-auto">
             <table className="w-full min-w-[46rem] text-sm">
               <thead className="border-b text-left text-muted-foreground"><tr>{["Service", "Requests", "Before", "Urgent", "Cancelled", "Approved Pros", "Low ratings", "Complaints", "Estimates refused", ...(d.revenue === null ? [] : ["Collected"])].map((h, i) => <th key={h} className={`py-2 pr-4 font-medium ${i ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
               <tbody className="divide-y tabular-nums">

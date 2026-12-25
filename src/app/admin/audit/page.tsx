@@ -59,7 +59,7 @@ export default async function AuditPage(props: { searchParams: Promise<SP> }) {
         <button className="h-9 rounded-md border px-3 font-medium hover:bg-muted">Filter</button>
         <Link href="/admin/audit" className="h-9 px-2 leading-9 text-muted-foreground hover:underline">Clear</Link>
       </form>
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div tabIndex={0} role="region" aria-label="Audit log" className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr><th className="px-4 py-2.5">When</th><th className="px-4 py-2.5">Who</th><th className="px-4 py-2.5">Action</th><th className="px-4 py-2.5">Entity</th><th className="px-4 py-2.5">Details</th></tr>
