@@ -10,7 +10,7 @@ export const MEMBERSHIP: Record<MembershipStatus, readonly [string, "amber" | "g
 };
 export const SOCIETY_EVENT: Record<string, string> = {
   applied: "Applied", accepted_invite: "Accepted the invite and applied", approve: "Approved", reject: "Not approved", suspend: "Approval paused", reinstate: "Approval restored", revoke: "Approval withdrawn",
-  reopen: "Checks started again", check_verified: "Check passed", check_rejected: "Check failed", check_pending: "Check cleared", back_to_pending: "Back to being checked",
+  reopen: "Checks started again", check_verified: "Check passed", check_rejected: "Check failed", check_pending: "Check cleared", back_to_pending: "Back to being checked", new_check: "New check to do",
 };
 
 export type MySocieties = {
@@ -35,7 +35,7 @@ export type SocietyProDetail = {
 };
 export type AdminSociety = { id: string; name: string; area: string; city: string; pincode: string; address: string | null; is_active: boolean; approved: number; pending: number; jobs: number; admins: { name: string | null; email: string }[] };
 export type ProSocieties = { cleared: boolean; memberships: { id: string; name: string; status: MembershipStatus; reason: string | null; decided_at: string | null; left: string[] }[] };
-export type CheckItem = { key: string; label: string; help: string; is_required: boolean; is_active: boolean; display_order: number };
+export type CheckItem = { key: string; label: string; help: string; is_required: boolean; is_active: boolean; is_critical: boolean; display_order: number };
 
 async function read<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await (await createClient()).rpc(fn, args);
@@ -63,7 +63,7 @@ export async function listSocieties(): Promise<{ id: string; name: string; area:
   return data ?? [];
 }
 export async function listCheckItems(): Promise<CheckItem[]> {
-  const { data, error } = await (await createClient()).from("verification_items").select("key, label, help, is_required, is_active, display_order").order("display_order");
+  const { data, error } = await (await createClient()).from("verification_items").select("key, label, help, is_required, is_active, is_critical, display_order").order("display_order");
   if (error) throw new Error(error.message);
   return data ?? [];
 }

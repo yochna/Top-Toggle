@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { authorize } from "@/lib/auth/authorize";
 import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
-import { uuidSchema } from "@/lib/validation/common";
+import { phoneSchema, uuidSchema } from "@/lib/validation/common";
 import { DOCUMENT_KINDS } from "@/lib/pro-status";
 import { leaveSchema, proProfileSchema } from "@/lib/validation/pro";
 
@@ -114,4 +115,16 @@ export async function deleteLeave(id: string): Promise<ActionResult> {
   if (!count) return fail("That time off can't be removed (it may already be over).");
   refresh();
   return { ok: true, message: "Time off removed." };
+}
+
+/** During a job the number can't be edited. The Pro asks, and our team checks that it is really them. */
+export async function requestPhoneChange(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ pro: true });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ phone: phoneSchema, reason: z.string().trim().min(5, "Say why you need to change it now").max(300) }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("request_phone_change", { p_phone: p.data.phone, p_reason: p.data.reason });
+  if (error) return fromDbError(error, "Could not send this.");
+  refresh();
+  return { ok: true, message: "Sent. Our team will call you to check." };
 }

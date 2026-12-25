@@ -120,6 +120,7 @@ export function nextFor(b: ChatBooking): string {
   switch (b.status) {
     case "open": return "Our team is checking your request. You'll get an alert when it's approved. You can still cancel it yourself.";
     case "assigned":
+      if (b.rate_first) return `Your request is approved. First rate your last visit (${b.rate_first}) at the top of this page. It takes a few seconds. ${pay === "due" ? "Then you can pay the visit charge." : "Then your Pro can set off."}`;
       if (pay === "due") return `Your request is approved. Pay the visit charge by UPI on this page and enter the UPI reference. The Pro sets off after we've checked it.`;
       if (pay === "checking") return "We're checking your payment in our account. The Pro can set off once that's done.";
       return "Your Pro will set off for your visit time. You'll get an alert.";

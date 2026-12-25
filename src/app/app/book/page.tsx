@@ -5,6 +5,7 @@ import { getCatalogue } from "@/lib/catalogue";
 import { currentVisitCharges } from "@/lib/visit-fee";
 import { addressSummary, getPublicSettings, listAddresses } from "@/lib/customer";
 import { createClient } from "@/lib/supabase/server";
+import { getRatingDue } from "@/lib/booking-detail";
 import { todayIn } from "@/lib/utils";
 import { BookingWizard } from "@/components/booking/booking-wizard";
 
@@ -14,11 +15,12 @@ export default async function BookPage(props: { searchParams: Promise<{ service?
   const searchParams = await props.searchParams;
   const ctx = await requireCustomer();
   const again = uuidSchema.safeParse(searchParams.again);
-  const [cats, addresses, settings, charges, past] = await Promise.all([
+  const [cats, addresses, settings, charges, ratingDue, past] = await Promise.all([
     getCatalogue(),
     listAddresses(),
     getPublicSettings(),
     currentVisitCharges(),
+    getRatingDue(),
     again.success
       ? (await createClient()).from("bookings").select("category_id, subcategory_id, address_id, description").eq("id", again.data).eq("customer_id", ctx.userId).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -35,6 +37,7 @@ export default async function BookPage(props: { searchParams: Promise<{ service?
       initialCategory={link.categoryId ?? undefined}
       initialIssue={link.issueId ?? undefined}
       charges={charges}
+      rateFirst={ratingDue ? `${ratingDue.service}, ${ratingDue.reference}` : undefined}
       repeat={repeat ?? undefined}
       resumeStep={searchParams.step}
       resumeAddressId={searchParams.address}

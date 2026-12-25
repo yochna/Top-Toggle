@@ -40,7 +40,7 @@ type Draft = {
 
 const dayText = (d: string) => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 
-export function BookingWizard({ categories, addresses, today, initialCategory, initialIssue, charges, urgentEnabled, resumeStep, resumeAddressId, repeat }: {
+export function BookingWizard({ categories, addresses, today, initialCategory, initialIssue, charges, urgentEnabled, resumeStep, resumeAddressId, repeat, rateFirst }: {
   categories: WizardCategory[];
   addresses: WizardAddress[];
   /** Today where the business is, not where the phone thinks it is. */
@@ -49,6 +49,8 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
   initialIssue?: string;
   /** Fixed amounts, from the database. */
   charges: VisitCharges;
+  /** The finished visit this customer hasn't rated yet. They can still book. */
+  rateFirst?: string;
   urgentEnabled: boolean;
   resumeStep?: string;
   resumeAddressId?: string;
@@ -391,6 +393,12 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
               ))}
             </ol>
           </div>
+          {rateFirst && (
+            <div className="rounded-2xl border p-4 text-sm">
+              <p className="font-semibold">Your last visit isn&apos;t rated yet</p>
+              <p className="mt-1 text-muted-foreground">You can send this now. Before the visit is confirmed we need your rating for {rateFirst}. We&apos;ll ask you on the next page, and it takes a few seconds.</p>
+            </div>
+          )}
           <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
             <p className="font-semibold">You can cancel free until we approve</p>
             <p className="mt-1">After that you can&apos;t cancel it yourself. You can send us a cancellation request, and our team decides on it and on any refund.</p>

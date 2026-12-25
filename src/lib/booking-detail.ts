@@ -58,6 +58,8 @@ export type BookingDetail = {
   completedAt: string | null;
   closedAt: string | null;
   societyId: string | null;
+  /** The society it was booked for, when that society has closed and our team agreed to look elsewhere. */
+  originalSocietyId: string | null;
   visitFee: number;
   progress: Progress;
   reviewStartedAt: string | null;
@@ -85,7 +87,7 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
   const { data: b, error } = await supabase
     .from("bookings")
     .select(
-      "id, reference, status, priority, source, description, customer_id, address, pincode, lat, lng, preferred_start, preferred_end, pro_id, claimed_at, assigned_by, pricing_type, base_amount, revisit_of, cancel_reason, created_at, completed_at, closed_at, society_id, flow, visit_fee, visit_payment_status, review_started_at, approved_at, rejected_at, visit_paid_at, service_categories(id, name, icon), service_subcategories(name)",
+      "id, reference, status, priority, source, description, customer_id, address, pincode, lat, lng, preferred_start, preferred_end, pro_id, claimed_at, assigned_by, pricing_type, base_amount, revisit_of, cancel_reason, created_at, completed_at, closed_at, society_id, original_society_id, flow, visit_fee, visit_payment_status, review_started_at, approved_at, rejected_at, visit_paid_at, service_categories(id, name, icon), service_subcategories(name)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -118,6 +120,7 @@ export async function getBookingDetail(id: string): Promise<BookingDetail | null
     completedAt: b.completed_at,
     closedAt: b.closed_at,
     societyId: b.society_id,
+    originalSocietyId: b.original_society_id,
     visitFee: Number(b.visit_fee ?? 0),
     progress: { status: b.status, flow: b.flow, visit_payment_status: b.visit_payment_status, review_started_at: b.review_started_at, rejected_at: b.rejected_at },
     reviewStartedAt: b.review_started_at,
@@ -192,4 +195,12 @@ export function addressLines(a: AddressSnapshot) {
   return [a.flat_no && a.building ? `${a.flat_no}, ${a.building}` : a.line1, a.line2, a.landmark ? `Near ${a.landmark}` : null, [a.area, a.city].filter(Boolean).join(", "), a.pincode]
     .filter(Boolean)
     .join("\n");
+}
+
+export type RatingDue = { id: string; reference: string; service: string; pro: string | null; closed_at: string };
+/** The finished visit that still has to be rated before this booking can go ahead; without a booking, the caller's own. */
+export async function getRatingDue(bookingId?: string): Promise<RatingDue | null> {
+  const { data, error } = await (await createClient()).rpc("rating_due", { p_booking_id: bookingId ?? null });
+  if (error) throw new Error(error.message);
+  return (data as RatingDue | null) ?? null;
 }

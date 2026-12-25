@@ -40,7 +40,7 @@ export function SocietyDialog({ society }: { society?: AdminSociety }) {
           <Field id="so-pin" label="Pincode" value={v.pincode} onChange={set("pincode")} error={errors.pincode} inputMode="numeric" maxLength={6} />
           <Field id="so-addr" label="Address (optional)" value={v.address} onChange={set("address")} error={errors.address} maxLength={300} />
         </div>
-        <label className="flex items-center justify-between gap-3 text-sm"><span>Active<span className="block text-xs text-muted-foreground">When off, its approvals stop counting, visits its Pros haven&apos;t started come back to you, and Pros can&apos;t apply.</span></span><Switch checked={v.active} onCheckedChange={(b) => setV((p) => ({ ...p, active: b }))} /></label>
+        <label className="flex items-center justify-between gap-3 text-sm"><span>Active<span className="block text-xs text-muted-foreground">When off, its approvals stop counting, visits its Pros haven&apos;t started come back to you, and Pros can&apos;t apply. Those bookings stay as they are until you decide on each one.</span></span><Switch checked={v.active} onCheckedChange={(b) => setV((p) => ({ ...p, active: b }))} /></label>
         <DialogFooter><Button loading={pending} onClick={save}>Save society</Button></DialogFooter>
       </DialogContent>
     </Dialog>
@@ -65,7 +65,7 @@ export function SocietyAdmins({ society }: { society: AdminSociety }) {
 }
 
 export function CheckItemDialog({ item, nextOrder }: { item?: CheckItem; nextOrder?: number }) {
-  const blank = { label: item?.label ?? "", help: item?.help ?? "", required: item?.is_required ?? true, active: item?.is_active ?? true };
+  const blank = { label: item?.label ?? "", help: item?.help ?? "", required: item?.is_required ?? true, active: item?.is_active ?? true, critical: item?.is_critical ?? false };
   const [open, setOpen] = useState(false);
   const [v, setV] = useState(blank);
   const { pending, run } = useAction();
@@ -73,10 +73,11 @@ export function CheckItemDialog({ item, nextOrder }: { item?: CheckItem; nextOrd
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) setV(blank); }}>
       <DialogTrigger asChild><Button size="sm" variant="outline">{item ? "Edit" : "Add a check"}</Button></DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>{item ? "Edit check" : "Add a check"}</DialogTitle><DialogDescription>Every society admin works through this list. A Pro can be approved only when all required checks have passed. If you add a required check, Pros who are already approved get no new jobs until it is done.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{item ? "Edit check" : "Add a check"}</DialogTitle><DialogDescription>Every society admin works through this list. A Pro can be approved only when all required checks have passed. If you add a required check, Pros who are already approved get no new jobs until it is done. Visits they were already given go on.</DialogDescription></DialogHeader>
         <Field id="ci-label" label="Name" value={v.label} onChange={(x) => setV({ ...v, label: x })} maxLength={80} />
         <div className="space-y-1.5"><Label htmlFor="ci-help">What to look at</Label><Textarea id="ci-help" rows={2} maxLength={300} value={v.help} onChange={(e) => setV({ ...v, help: e.target.value })} /></div>
         <label className="flex items-center justify-between text-sm">Required for approval<Switch checked={v.required} onCheckedChange={(b) => setV({ ...v, required: b })} /></label>
+        <label className="flex items-center justify-between gap-3 text-sm"><span>About safety or identity<span className="block text-xs text-muted-foreground">Visits already given to a Pro also wait until this has passed.</span></span><Switch checked={v.critical} disabled={item?.key === "identity_document"} onCheckedChange={(b) => setV({ ...v, critical: b })} /></label>
         <label className="flex items-center justify-between text-sm">In use<Switch checked={v.active} onCheckedChange={(b) => setV({ ...v, active: b })} /></label>
         <DialogFooter><Button loading={pending} disabled={v.label.trim().length < 3} onClick={() => run(() => saveCheckItem({ key: item?.key ?? null, ...v, order: item?.display_order ?? nextOrder ?? 100 }), { onSuccess: () => setOpen(false) })}>Save check</Button></DialogFooter>
       </DialogContent>

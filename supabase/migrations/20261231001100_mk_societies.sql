@@ -36,6 +36,8 @@ CREATE TABLE public.verification_items (
   help text NOT NULL DEFAULT '' CHECK (length(help) <= 300),
   is_required boolean NOT NULL DEFAULT true,
   is_active boolean NOT NULL DEFAULT true,
+  -- About safety or identity: without it a Pro can't start even a visit that was already promised.
+  is_critical boolean NOT NULL DEFAULT false,
   display_order integer NOT NULL DEFAULT 100
 );
 INSERT INTO public.verification_items(key, label, help, display_order) VALUES
@@ -46,6 +48,7 @@ INSERT INTO public.verification_items(key, label, help, display_order) VALUES
   ('experience', 'Work experience', 'Ask where they have worked, and check what they tell you.', 50),
   ('reference', 'Reference or resident confirmation', 'A resident or earlier employer who can speak for their work.', 60),
   ('skill', 'Skills and services', 'They can do the services listed on their profile.', 70);
+UPDATE public.verification_items SET is_critical = true WHERE key IN ('identity_document', 'photo_match');
 
 CREATE TABLE public.society_pros (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -59,7 +62,11 @@ CREATE TABLE public.society_pros (
   reason text,
   admin_notes text CHECK (length(admin_notes) <= 2000),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  -- Was approved, and something not serious is being checked again: no new
+  -- jobs, but visits already promised go on.
+  recheck_since timestamptz,
   UNIQUE (society_id, pro_id),
+  CHECK (recheck_since IS NULL OR status = 'pending'),
   CHECK (status = 'pending' OR decided_at IS NOT NULL)
 );
 CREATE INDEX society_pros_pro ON public.society_pros(pro_id) WHERE status = 'approved';
@@ -173,6 +180,22 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
       AND EXISTS (SELECT 1 FROM public.pro_documents d WHERE d.pro_id = p.id AND d.kind = 'id_proof' AND d.state = 'verified'));
 $$;
 
+-- May this Pro start a visit they were already given? NULL when they may,
+-- otherwise why not. A check that is merely new or being repeated doesn't stop
+-- the visit. A failed check, a missing safety check, a lost approval, a missing
+-- photo ID or a paused account does.
+CREATE FUNCTION public.tt_visit_concern(p_pro_id uuid, p_society_id uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  WITH m AS (SELECT m.id FROM public.society_pros m JOIN public.society s ON s.id = m.society_id AND s.is_active
+             WHERE m.pro_id = p_pro_id AND (m.status = 'approved' OR m.recheck_since IS NOT NULL) AND (p_society_id IS NULL OR m.society_id = p_society_id))
+  SELECT CASE
+    WHEN NOT EXISTS (SELECT 1 FROM public.pros WHERE id = p_pro_id AND status = 'approved') THEN 'account not active'
+    WHEN NOT EXISTS (SELECT 1 FROM m) THEN 'no society approval'
+    WHEN NOT EXISTS (SELECT 1 FROM public.pro_documents WHERE pro_id = p_pro_id AND kind = 'id_proof' AND state = 'verified') THEN 'no accepted photo ID'
+    WHEN NOT EXISTS (SELECT 1 FROM m WHERE NOT EXISTS (SELECT 1 FROM public.verification_items i LEFT JOIN public.society_pro_checks c ON c.membership_id = m.id AND c.item_key = i.key
+        WHERE i.is_active AND i.is_required AND (c.state = 'rejected' OR (i.is_critical AND c.state IS DISTINCT FROM 'verified')))) THEN 'a safety check is open or failed' END;
+$$;
+
 CREATE FUNCTION public.tt_society_event(p_membership_id uuid, p_event text, p_note text) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path TO 'public' AS $$
   INSERT INTO public.society_pro_events(membership_id, event, note, actor_id) VALUES (p_membership_id, p_event, nullif(trim(p_note), ''), auth.uid());
@@ -235,9 +258,9 @@ BEGIN
   PERFORM public.tt_audit(CASE WHEN p_active THEN 'society.admin_added' ELSE 'society.admin_removed' END, 'society', p_society_id, jsonb_build_object('user_id', v_user));
 END $$;
 
-CREATE FUNCTION public.save_verification_item(p_key text, p_label text, p_help text, p_required boolean, p_active boolean, p_order integer) RETURNS void
+CREATE FUNCTION public.save_verification_item(p_key text, p_label text, p_help text, p_required boolean, p_active boolean, p_order integer, p_critical boolean DEFAULT false) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE v_key text := p_key;
+DECLARE v_key text := p_key; v_paused integer := 0; v_held text[]; v_going text[]; m record;
 BEGIN
   IF NOT public.has_permission('societies.manage') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
   IF length(trim(coalesce(p_label, ''))) NOT BETWEEN 3 AND 80 THEN RAISE EXCEPTION 'Give the check a name (3 to 80 characters).' USING ERRCODE = 'P0001'; END IF;
@@ -246,18 +269,42 @@ BEGIN
     IF length(v_key) < 3 OR EXISTS (SELECT 1 FROM public.verification_items WHERE key = v_key) THEN
       RAISE EXCEPTION 'Choose a different name for this check.' USING ERRCODE = 'P0001';
     END IF;
-    INSERT INTO public.verification_items(key, label, help, is_required, is_active, display_order)
-    VALUES (v_key, trim(p_label), trim(coalesce(p_help, '')), coalesce(p_required, true), coalesce(p_active, true), coalesce(p_order, 100));
+    INSERT INTO public.verification_items(key, label, help, is_required, is_active, is_critical, display_order)
+    VALUES (v_key, trim(p_label), trim(coalesce(p_help, '')), coalesce(p_required, true), coalesce(p_active, true), coalesce(p_critical, false), coalesce(p_order, 100));
   ELSE
     -- The photo ID is not optional: booking functions check it as well.
     IF p_key = 'identity_document' AND NOT (coalesce(p_required, true) AND coalesce(p_active, true)) THEN
       RAISE EXCEPTION 'The identity document is always required.' USING ERRCODE = 'P0001';
     END IF;
     UPDATE public.verification_items SET label = trim(p_label), help = trim(coalesce(p_help, '')), is_required = coalesce(p_required, true),
-      is_active = coalesce(p_active, true), display_order = coalesce(p_order, display_order) WHERE key = p_key;
+      is_active = coalesce(p_active, true), is_critical = coalesce(p_critical, false) OR key = 'identity_document', display_order = coalesce(p_order, display_order) WHERE key = p_key;
     IF NOT FOUND THEN RAISE EXCEPTION 'Check not found.' USING ERRCODE = 'P0001'; END IF;
   END IF;
-  PERFORM public.tt_audit('verification_item.saved', 'verification_items', NULL, jsonb_build_object('key', v_key, 'required', p_required, 'active', p_active));
+  -- Approved Pros who haven't passed this check get no new jobs from now on.
+  -- Nothing is cancelled: their promised visits go on, or wait if the check is about safety.
+  IF coalesce(p_required, true) AND coalesce(p_active, true) THEN
+    FOR m IN SELECT x.id, x.pro_id, x.society_id FROM public.society_pros x LEFT JOIN public.society_pro_checks c ON c.membership_id = x.id AND c.item_key = v_key
+        WHERE x.status = 'approved' AND c.state IS DISTINCT FROM 'verified' ORDER BY x.id LOOP
+      v_paused := v_paused + 1;
+      PERFORM public.tt_society_event(m.id, 'new_check', trim(p_label) || CASE WHEN p_critical THEN ' (safety check: promised visits wait)' ELSE ' (promised visits go on)' END);
+    END LOOP;
+    IF v_paused > 0 THEN
+      FOR m IN SELECT DISTINCT x.society_id FROM public.society_pros x LEFT JOIN public.society_pro_checks c ON c.membership_id = x.id AND c.item_key = v_key
+          WHERE x.status = 'approved' AND c.state IS DISTINCT FROM 'verified' LOOP
+        PERFORM public.tt_notify_society(m.society_id, 'society.new_check', 'New check: ' || trim(p_label), 'Your approved Pros get no new jobs until you have done it.', '/society', m.society_id);
+      END LOOP;
+      SELECT array_agg(b.reference ORDER BY b.reference) FILTER (WHERE public.tt_visit_concern(b.pro_id, b.society_id) IS NOT NULL),
+             array_agg(b.reference ORDER BY b.reference) FILTER (WHERE public.tt_visit_concern(b.pro_id, b.society_id) IS NULL) INTO v_held, v_going
+      FROM public.bookings b WHERE b.status = 'assigned' AND b.flow = 2 AND NOT public.tt_pro_cleared(b.pro_id, b.society_id);
+      IF v_held IS NOT NULL THEN
+        PERFORM public.tt_alert_staff('bookings.assign', 'verification.visits_held', cardinality(v_held) || ' promised visit' || CASE WHEN cardinality(v_held) = 1 THEN '' ELSE 's' END || ' on hold',
+          'Their Pros must pass "' || trim(p_label) || '" first: ' || array_to_string(v_held[1:10], ', ') || '. Get the check done, or choose another Pro.', '/admin/jobs', 'verification_items', NULL,
+          'visits_held:' || v_key || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+      END IF;
+    END IF;
+  END IF;
+  PERFORM public.tt_audit('verification_item.saved', 'verification_items', NULL, jsonb_build_object('key', v_key, 'required', p_required, 'active', p_active, 'critical', p_critical,
+    'pros_paused', v_paused, 'visits_held', coalesce(to_jsonb(v_held), '[]'), 'visits_going_on', coalesce(to_jsonb(v_going), '[]')));
 END $$;
 
 -- ---------------------------------------------------------------------------
@@ -367,12 +414,12 @@ END $$;
 
 CREATE FUNCTION public.society_set_check(p_membership_id uuid, p_item text, p_state public.review_state, p_note text DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE m public.society_pros%ROWTYPE; v_label text; v_note text := nullif(trim(coalesce(p_note, '')), '');
+DECLARE m public.society_pros%ROWTYPE; v_label text; v_note text := nullif(trim(coalesce(p_note, '')), ''); v_serious boolean; v_jobs text[]; v_name text;
 BEGIN
   IF NOT public.can_review_membership(p_membership_id) THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
   SELECT * INTO m FROM public.society_pros WHERE id = p_membership_id FOR UPDATE;
   IF m.status NOT IN ('pending', 'approved') THEN RAISE EXCEPTION 'This application is %.', m.status USING ERRCODE = 'P0001'; END IF;
-  SELECT label INTO v_label FROM public.verification_items WHERE key = p_item AND is_active;
+  SELECT label, is_critical INTO v_label, v_serious FROM public.verification_items WHERE key = p_item AND is_active;
   IF NOT FOUND THEN RAISE EXCEPTION 'That check is no longer used.' USING ERRCODE = 'P0001'; END IF;
   IF p_state = 'rejected' AND length(coalesce(v_note, '')) < 3 THEN RAISE EXCEPTION 'Say what is wrong.' USING ERRCODE = 'P0001'; END IF;
   IF p_item = 'identity_document' AND p_state = 'verified'
@@ -385,9 +432,21 @@ BEGIN
   PERFORM public.tt_audit('society_pro.check', 'society_pros', m.id, jsonb_build_object('item', p_item, 'state', p_state, 'note', v_note));
   -- An approved Pro whose check no longer holds is not approved any more.
   IF m.status = 'approved' AND public.tt_missing_checks(m.id) <> '{}' THEN
-    UPDATE public.society_pros SET status = 'pending', decided_at = NULL, decided_by = NULL, reason = v_note, updated_at = now() WHERE id = m.id;
-    PERFORM public.tt_society_event(m.id, 'back_to_pending', v_label || ' needs checking again');
-    PERFORM public.tt_release_pro_jobs(m.pro_id, 'society approval ended', true);
+    -- A failed check, or one about safety or identity, is serious: the visits
+    -- they were promised go to another Pro. Anything else only stops new jobs.
+    v_serious := v_serious OR p_state = 'rejected';
+    UPDATE public.society_pros SET status = 'pending', decided_at = NULL, decided_by = NULL, reason = v_note, updated_at = now(),
+      recheck_since = CASE WHEN v_serious THEN NULL ELSE now() END WHERE id = m.id;
+    PERFORM public.tt_society_event(m.id, 'back_to_pending', v_label || ' needs checking again. ' || CASE WHEN v_serious THEN 'Promised visits go to another Pro.' ELSE 'Promised visits go on.' END);
+    SELECT array_agg(reference ORDER BY reference) INTO v_jobs FROM public.bookings WHERE pro_id = m.pro_id AND status IN ('assigned', 'on_the_way', 'arrived', 'in_progress', 'awaiting_approval');
+    IF v_jobs IS NOT NULL THEN
+      SELECT full_name INTO v_name FROM public.pros WHERE id = m.pro_id;
+      PERFORM public.tt_alert_staff('pros.approve', 'verification.recheck', v_name || CASE WHEN v_serious THEN ': check failed, look at their jobs' ELSE ' is being checked again' END,
+        v_label || coalesce(': ' || v_note, '') || '. Jobs: ' || array_to_string(v_jobs, ', ') || CASE WHEN v_serious THEN '. Suspend them if it isn''t safe.' ELSE '. They keep these visits but get no new ones.' END,
+        '/admin/pros/' || m.pro_id, 'pros', m.pro_id, 'recheck:' || m.id || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+    END IF;
+    PERFORM public.tt_audit('verification.decision', 'society_pros', m.id, jsonb_build_object('pro_id', m.pro_id, 'item', p_item, 'serious', v_serious, 'jobs', coalesce(to_jsonb(v_jobs), '[]')));
+    IF v_serious THEN PERFORM public.tt_release_pro_jobs(m.pro_id, 'society approval ended', true); END IF;
   END IF;
 END $$;
 
@@ -432,7 +491,7 @@ BEGIN
     RAISE EXCEPTION 'This Pro has a job in progress. Contact Tap & Toggle so they can move it first.' USING ERRCODE = 'P0001';
   END IF;
   IF v_to = 'pending' THEN DELETE FROM public.society_pro_checks WHERE membership_id = m.id; END IF;
-  UPDATE public.society_pros SET status = v_to, reason = v_note, decided_at = CASE WHEN v_to = 'pending' THEN NULL ELSE now() END,
+  UPDATE public.society_pros SET status = v_to, recheck_since = NULL, reason = v_note, decided_at = CASE WHEN v_to = 'pending' THEN NULL ELSE now() END,
     decided_by = CASE WHEN v_to = 'pending' THEN NULL ELSE auth.uid() END, updated_at = now() WHERE id = m.id;
   -- The society's approval is the final one.
   IF v_to = 'approved' AND p.status = 'pending' THEN
@@ -531,7 +590,8 @@ CREATE FUNCTION public.tt_recheck_societies() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE m record; v_phone boolean := TG_ARGV[0] = 'phone';
 BEGIN
-  FOR m IN UPDATE public.society_pros SET status = 'pending', decided_at = NULL, decided_by = NULL, reason = CASE WHEN v_phone THEN 'Phone number changed' ELSE 'Details changed' END, updated_at = now()
+  FOR m IN UPDATE public.society_pros SET status = 'pending', decided_at = NULL, decided_by = NULL, reason = CASE WHEN v_phone THEN 'Phone number changed' ELSE 'Details changed' END, updated_at = now(),
+             recheck_since = CASE WHEN v_phone THEN now() END
            WHERE pro_id = NEW.id AND status = 'approved' RETURNING id, society_id LOOP
     DELETE FROM public.society_pro_checks WHERE membership_id = m.id AND item_key = ANY (CASE WHEN v_phone THEN ARRAY['phone'] ELSE ARRAY['identity_document', 'photo_match', 'phone'] END);
     PERFORM public.tt_society_event(m.id, 'back_to_pending', CASE WHEN v_phone THEN 'The Pro changed their phone number' ELSE 'The Pro''s details or ID changed' END);
@@ -566,11 +626,75 @@ SELECT public.tt_patch('public.review_pro_document',
   END IF;');
 -- A new number has to be called again, so it can't change in the middle of a job.
 SELECT public.tt_patch('public.save_pro_profile',
-  '  INSERT INTO public.pros(user_id', '  IF v_old.status = ''approved'' AND v_old.phone IS DISTINCT FROM p_phone AND public.tt_pro_has_active_job(v_old.id) THEN
-    RAISE EXCEPTION ''Finish or release your current job before changing your phone number.'' USING ERRCODE = ''P0001'';
+  '  INSERT INTO public.pros(user_id', '  IF v_old.id IS NOT NULL AND v_old.phone IS DISTINCT FROM p_phone AND public.tt_pro_has_active_job(v_old.id) THEN
+    RAISE EXCEPTION ''You have a job right now, so your phone number can''''t change here. Lost your number? Ask our team to change it from your Profile page.'' USING ERRCODE = ''P0001'';
   END IF;
 
   INSERT INTO public.pros(user_id');
+-- The one way to change a number in the middle of a job: the Pro asks, and our
+-- team checks it is really them before anything changes.
+CREATE TABLE public.pro_phone_changes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  pro_id uuid NOT NULL REFERENCES public.pros(id) ON DELETE CASCADE,
+  old_phone text NOT NULL,
+  new_phone text NOT NULL CHECK (new_phone ~ '^\+[1-9][0-9]{7,14}$'),
+  reason text NOT NULL CHECK (length(reason) BETWEEN 5 AND 300),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'declined')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  decided_at timestamptz,
+  decided_by uuid,
+  note text CHECK (length(note) <= 500),
+  CHECK (status = 'pending' OR (decided_at IS NOT NULL AND note IS NOT NULL))
+);
+CREATE UNIQUE INDEX pro_phone_changes_one_open ON public.pro_phone_changes(pro_id) WHERE status = 'pending';
+ALTER TABLE public.pro_phone_changes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.pro_phone_changes FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.pro_phone_changes TO service_role;
+GRANT SELECT ON public.pro_phone_changes TO authenticated;
+CREATE POLICY p_pro_phone_changes_read ON public.pro_phone_changes FOR SELECT TO authenticated USING (pro_id = public.current_pro_id() OR public.has_permission('pros.approve'));
+
+CREATE FUNCTION public.request_phone_change(p_phone text, p_reason text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE p public.pros%ROWTYPE; v_id uuid;
+BEGIN
+  SELECT * INTO p FROM public.pros WHERE user_id = auth.uid() FOR UPDATE;
+  IF NOT FOUND OR p.status <> 'approved' THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
+  IF coalesce(p_phone, '') !~ '^\+[1-9][0-9]{7,14}$' THEN RAISE EXCEPTION 'Enter a valid phone number.' USING ERRCODE = 'P0001'; END IF;
+  IF p_phone = p.phone THEN RAISE EXCEPTION 'That is already your number.' USING ERRCODE = 'P0001'; END IF;
+  IF length(trim(coalesce(p_reason, ''))) < 5 THEN RAISE EXCEPTION 'Say why you need to change it now.' USING ERRCODE = 'P0001'; END IF;
+  IF NOT public.tt_pro_has_active_job(p.id) THEN RAISE EXCEPTION 'You have no job right now, so you can change the number in your profile.' USING ERRCODE = 'P0001'; END IF;
+  IF (SELECT count(*) FROM public.pro_phone_changes WHERE pro_id = p.id AND created_at > now() - interval '1 day') >= 3 THEN RAISE EXCEPTION 'Too many requests today. Please call our team.' USING ERRCODE = 'P0001'; END IF;
+  INSERT INTO public.pro_phone_changes(pro_id, old_phone, new_phone, reason) VALUES (p.id, p.phone, p_phone, left(trim(p_reason), 300)) RETURNING id INTO v_id;
+  PERFORM public.tt_alert_staff('pros.approve', 'pro.phone_change', p.full_name || ' wants to change their number during a job', 'Check it is really them before you accept it.', '/admin/pros/' || p.id, 'pros', p.id, 'phone_change:' || v_id);
+  PERFORM public.tt_audit('pro.phone_change_requested', 'pros', p.id, jsonb_build_object('request_id', v_id));
+EXCEPTION WHEN unique_violation THEN RAISE EXCEPTION 'You have already asked. Our team will call you.' USING ERRCODE = 'P0001';
+END $$;
+
+CREATE FUNCTION public.decide_phone_change(p_id uuid, p_approve boolean, p_note text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE c public.pro_phone_changes%ROWTYPE; p public.pros%ROWTYPE; v_note text := trim(coalesce(p_note, '')); j record;
+BEGIN
+  IF NOT public.has_permission('pros.approve') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO p FROM public.pros WHERE id = (SELECT pro_id FROM public.pro_phone_changes WHERE id = p_id) FOR UPDATE;
+  SELECT * INTO c FROM public.pro_phone_changes WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Request not found.' USING ERRCODE = 'P0001'; END IF;
+  IF p.user_id = auth.uid() THEN RAISE EXCEPTION 'You cannot decide on your own account.' USING ERRCODE = '42501'; END IF;
+  IF c.status <> 'pending' THEN RAISE EXCEPTION 'This request has already been decided.' USING ERRCODE = 'P0001'; END IF;
+  IF length(v_note) < 10 THEN RAISE EXCEPTION '%', CASE WHEN p_approve THEN 'Write how you checked that it is really them (at least 10 characters).' ELSE 'Say why. The Pro will see it.' END USING ERRCODE = 'P0001'; END IF;
+  IF p_approve AND (p.status <> 'approved' OR p.phone <> c.old_phone) THEN RAISE EXCEPTION 'This Pro''s details have changed since. Decline this and ask them again.' USING ERRCODE = 'P0001'; END IF;
+  UPDATE public.pro_phone_changes SET status = CASE WHEN p_approve THEN 'approved' ELSE 'declined' END, decided_at = now(), decided_by = auth.uid(), note = v_note WHERE id = c.id;
+  IF p_approve THEN
+    -- The society still has to call the new number before they get new jobs.
+    UPDATE public.pros SET phone = c.new_phone WHERE id = p.id;
+    FOR j IN SELECT id, reference FROM public.bookings WHERE pro_id = p.id AND status IN ('assigned', 'on_the_way', 'arrived', 'in_progress', 'awaiting_approval') LOOP
+      PERFORM public.tt_notify_booking(j.id, 'booking.pro_phone', j.reference || ': your Pro has a new number', 'Use the number shown on your booking. Our team has checked it.', true, false, false);
+    END LOOP;
+  END IF;
+  PERFORM public.tt_notify(p.user_id, 'pro.phone_change_' || CASE WHEN p_approve THEN 'approved' ELSE 'declined' END, CASE WHEN p_approve THEN 'Your phone number was changed' ELSE 'Your phone number was not changed' END,
+    CASE WHEN p_approve THEN 'Finish your current jobs as planned. Your society will call the new number before you get new ones.' ELSE v_note END, '/pro/profile', 'pros', p.id, 'phone_change_decided:' || c.id);
+  PERFORM public.tt_audit('pro.phone_change_' || CASE WHEN p_approve THEN 'approved' ELSE 'declined' END, 'pros', p.id, jsonb_build_object('request_id', c.id, 'note', v_note));
+END $$;
+
 SELECT public.tt_patch('public.review_pro',
   'You are verified. Welcome aboard!', 'Your account is approved',
   'Go on duty to start seeing jobs near you.', 'You can take jobs once a society has approved you too.');
@@ -614,6 +738,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.tt_patch(regproc, text[]), public.tt_expose(text[]), public.tt_seal() FROM PUBLIC, anon, authenticated;
 SELECT public.tt_seal();
-SELECT public.tt_expose('is_society_admin', 'save_society', 'set_society_admin', 'save_verification_item', 'apply_to_society', 'my_societies', 'decline_society_invite',
+SELECT public.tt_expose('request_phone_change', 'decide_phone_change', 'is_society_admin', 'save_society', 'set_society_admin', 'save_verification_item', 'apply_to_society', 'my_societies', 'decline_society_invite',
   'can_review_membership', 'society_can_view_pro', 'society_invite_pro', 'society_cancel_invite', 'society_set_check', 'society_save_notes', 'society_decide',
   'society_overview', 'society_pro_detail', 'society_open_document', 'society_admin_list', 'pro_societies');

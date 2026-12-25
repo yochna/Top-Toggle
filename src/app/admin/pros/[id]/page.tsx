@@ -4,12 +4,12 @@ import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { logPrivateView } from "@/lib/audit";
 import { requireStaff } from "@/lib/auth/context";
-import { getProForAdmin } from "@/lib/admin";
+import { getPhoneRequest, getProForAdmin } from "@/lib/admin";
 import { uuidSchema } from "@/lib/validation/common";
 import { fmtDateTime, inr } from "@/lib/bookings";
 import { Badge } from "@/components/ui/badge";
 import { JobCard } from "@/components/booking/job-card";
-import { ProDecision, ProDocuments, VerifyProCard } from "@/components/admin/pros";
+import { PhoneChange, ProDecision, ProDocuments, VerifyProCard } from "@/components/admin/pros";
 import { getPlatformDues } from "@/lib/dues";
 import { PRO_STATUS } from "@/lib/pro-status";
 import { getProSocieties, MEMBERSHIP } from "@/lib/societies";
@@ -26,6 +26,7 @@ export default async function AdminPro(props: { params: Promise<{ id: string }> 
   const due = ctx.can("visit_fees.manage") ? (await getPlatformDues(p.id))?.[0] : undefined;
   const societies = await getProSocieties(p.id);
   const canManage = ctx.can("pros.approve");
+  const phone = canManage ? await getPhoneRequest(p.id) : null;
   const status = p.status as keyof typeof PRO_STATUS;
 
   return (
@@ -47,6 +48,15 @@ export default async function AdminPro(props: { params: Promise<{ id: string }> 
         </div>
         {canManage && <ProDecision proId={p.id} status={p.status} />}
       </header>
+
+      {phone && (
+        <section className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950">
+          <h2 className="font-display text-lg font-bold">Wants to change their number during a job</h2>
+          <p><span className="font-medium">{phone.old_phone}</span> to <span className="font-medium">{phone.new_phone}</span>, asked {fmtDateTime(phone.created_at)}. &ldquo;{phone.reason}&rdquo;</p>
+          <p>Someone else could be asking. Make a video call and compare the face with the photo ID below before you accept. After that their society has to call the new number before they get new jobs.</p>
+          <PhoneChange id={phone.id} />
+        </section>
+      )}
 
       {p.sameDetails.length > 0 && (
         <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

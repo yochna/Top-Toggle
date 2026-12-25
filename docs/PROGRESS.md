@@ -77,20 +77,30 @@ app-store badges or round-the-clock support are shown, because none exist yet.
 If behaviour changes, update the claim in `src/app/(marketing)/page.tsx` in
 the same change.
 
-## Rules waiting for the owner's approval
+## Business rules agreed before launch
 
-These follow from the booking flow but were chosen while building it. Say so if one should differ.
+Tested in `supabase/tests/94_business_rules.test.sql` and `scripts/e2e/rules.mjs`.
 
-- **Taking a job back.** Staff can take a job back from a Pro who is late or can't finish. The customer's
-  payment stays. If the first Pro had already arrived, their visit share stays theirs, and the next Pro gets
-  no automatic share: staff settle that by hand.
-- **Closing a society.** Its approvals stop counting. Visits its Pros haven't started come back to staff, and
-  waiting bookings can go to any approved Pro.
-- **A new required check** pauses new jobs for Pros already approved until it is done. Visits already promised go ahead.
-- **A new phone number** sends an approved Pro back for the phone check, and can't be saved during a job.
-- **Staff on their own booking** are treated as customers: a colleague has to approve, cancel or refund it.
-- **Alerts to staff:** a Pro still travelling one hour after the visit time, or a job unfinished 24 hours after it.
-- The customer must rate the last completed visit before booking again.
+1. **Taking a job back after the Pro came.** The first Pro keeps their share, and the reason is in the timeline and
+   the audit log. The customer never pays twice. A second Pro who also comes gets no automatic share: it waits
+   under Payouts to Pros, where finance pays or declines it. If paid, it comes out of the platform's part.
+2. **A society that closes.** Its bookings stay as the customer made them. Visits not started come back to staff,
+   the customer is told, and no Pro can be given one until staff with the right to assign allow a Pro from another
+   society, with a reason. That Pro must be approved by an open society and serve the customer's area. Work already
+   under way goes on, and staff are told.
+3. **A new or repeated check** stops new jobs. Visits already given go on, unless the check is marked "about safety or
+   identity" or has failed. A new safety check holds the visit until it passes. When a society fails a Pro on a check,
+   or reopens a safety check, their waiting visits go back to staff. Suspending works at once, even during a job:
+   the job is taken back. All of it is logged.
+4. **A new phone number** can't be saved during a job. The Pro can ask for an exception; staff who approve Pros
+   accept it only with a note on how they checked the person. Either way the society must check the new number
+   before new jobs. There is no SMS provider, so this check is a phone call, not a code.
+5. **Staff on their own booking** are customers. The database refuses them every decision on it: approve, reject,
+   assign, take back, payments, refunds, waiving, codes, estimates, ratings, complaints and free revisits.
+6. **Alerts to staff:** Pro late, work over its time, money waiting too long, and bookings in a state that should
+   never happen. Limits are in Admin → Settings. Each problem is reported once.
+7. **Rating** never blocks a request, urgent or not. It is needed before the customer pays for the next visit and
+   before a Pro sets off. A free revisit doesn't wait for it. Three stars or fewer needs an explanation.
 
 ## Known gaps
 

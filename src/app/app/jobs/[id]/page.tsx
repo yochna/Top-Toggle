@@ -6,7 +6,7 @@ import { PhoneAlertsPrompt } from "@/components/notifications/phone-alerts";
 import { HelpButton } from "@/components/help/help-button";
 import { requireCustomer } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
-import { addressLines, getBookingDetail, getCancellationRequest, getCompletionCode, getHistory, getProCard, getVisitPayment, stageTimes } from "@/lib/booking-detail";
+import { addressLines, getBookingDetail, getCancellationRequest, getCompletionCode, getHistory, getProCard, getRatingDue, getVisitPayment, stageTimes } from "@/lib/booking-detail";
 import { uuidSchema } from "@/lib/validation/common";
 import { isPast, todayIn } from "@/lib/utils";
 import { LIVE_STATUSES, fmtDateTime, fmtWindow, inr, priceLine, VISIT_PAYMENT_LABEL } from "@/lib/bookings";
@@ -52,7 +52,7 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
   const live = LIVE_STATUSES.includes(b.status);
   const finishing = b.status === "work_completed";
   const supabase = await createClient();
-  const [history, pro, estimates, ledger, review, fee, code, completion, visit, request, payee, online, { data: complaint }] = await Promise.all([
+  const [history, pro, estimates, ledger, review, fee, code, completion, visit, request, payee, online, ratingDue, { data: complaint }] = await Promise.all([
     getHistory(b.id),
     b.proId ? getProCard(b.id) : null,
     getEstimates(b.id),
@@ -65,6 +65,7 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
     getCancellationRequest(b.id),
     b.proId ? getPayee(b.id) : null,
     ["assigned", "work_completed", "closed", "cancelled"].includes(b.status) ? getOnlinePayments(b.id) : null,
+    waiting && !old ? getRatingDue(b.id) : null,
     supabase.from("complaints").select("id, reference, status").eq("booking_id", b.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const pendingEstimate = estimates.find((e) => e.status === "pending");
@@ -99,8 +100,16 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
 
       {mustRate && <ReviewForm bookingId={b.id} />}
 
-      <NextStep step={missed ? null : customerNextStep(b.progress, b.visitFee, old ? fee : null, payee?.kind === "visit" ? payee.amount : null)}>
-        {payNow && !missed && visit && (
+      {/* Asking for help never waits for a rating. Paying for the visit and sending a Pro does. */}
+      {ratingDue && !missed && (
+        <ReviewForm bookingId={ratingDue.id} title={open ? "While you wait, rate your last visit" : "First, rate your last visit"}>
+          <p>{ratingDue.service}{ratingDue.pro ? ` with ${ratingDue.pro}` : ""}, {ratingDue.reference}.</p>
+          <p className="mt-1">{open ? "We have your new request and our team is looking at it. Once it's approved, we need this rating before the visit can be confirmed." : payNow ? "Your new booking is approved. Rate this one and you can pay the visit charge right away." : "Your new booking is approved. Your Pro can set off after this."}</p>
+        </ReviewForm>
+      )}
+
+      <NextStep step={missed || (ratingDue && payNow) ? null : customerNextStep(b.progress, b.visitFee, old ? fee : null, payee?.kind === "visit" ? payee.amount : null)}>
+        {payNow && !missed && !ratingDue && visit && (
           <div className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
             <p className="flex items-baseline justify-between gap-3"><span className="text-sm text-muted-foreground">{chargeName}</span><span className="font-display text-3xl font-extrabold tabular-nums">{inr(visit.amount)}</span></p>
             {gateway && <PayOnlineButton bookingId={b.id} due={visit.amount} test={gateway === "test"} />}
@@ -204,7 +213,7 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
         <section><h3 className="mb-3 font-medium">Everything that happened</h3><Timeline items={[...history].reverse()} /></section>
       </Details>
 
-      {!active && !mustRate && <Button asChild size="lg" variant={due > 0 ? "outline" : "default"} className="w-full"><Link href={bookAgainHref(b.id)}><RotateCcw />Book again</Link></Button>}
+      {!active && <Button asChild size="lg" variant={due > 0 ? "outline" : "default"} className="w-full"><Link href={bookAgainHref(b.id)}><RotateCcw />Book again</Link></Button>}
       {["work_completed", "closed"].includes(b.status) && (
         complaint ? (
           <Link href={`/app/complaints/${complaint.id}`} className="block rounded-2xl border bg-card px-4 py-3 text-sm">Complaint <span className="font-medium">{complaint.reference}</span>, {complaint.status.replace("_", " ")}</Link>

@@ -3,13 +3,14 @@ import { Pencil, Star } from "lucide-react";
 import { PhoneAlertsSetting } from "@/components/notifications/phone-alerts";
 import { requirePro } from "@/lib/auth/context";
 import { getCatalogue } from "@/lib/catalogue";
-import { getMyPro, listLeaves } from "@/lib/pro";
+import { getMyPhoneRequest, getMyPro, listLeaves, listProJobs } from "@/lib/pro";
 import { fmtDate } from "@/lib/bookings";
 import { todayIn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/icons";
 import { PRO_STATUS } from "@/lib/pro-status";
+import { PhoneChangeRequest } from "@/components/pro/phone-change";
 import { PhotoUpload } from "@/components/pro/uploads";
 import { DeleteLeaveButton, LeaveForm } from "@/components/pro/job-actions";
 
@@ -17,7 +18,7 @@ export const metadata = { title: "Profile" };
 
 export default async function ProProfilePage() {
   const ctx = await requirePro();
-  const [pro, cats, leaves] = await Promise.all([getMyPro(), getCatalogue(), listLeaves(ctx.pro.id)]);
+  const [pro, cats, leaves, jobs, asked] = await Promise.all([getMyPro(), getCatalogue(), listLeaves(ctx.pro.id), listProJobs({ active: true, limit: 1 }), getMyPhoneRequest(ctx.pro.id)]);
   if (!pro) return null;
   const skills = cats.filter((c) => pro.skills.includes(c.id));
   const today = todayIn();
@@ -55,6 +56,17 @@ export default async function ProProfilePage() {
         </div>
         {pro.bio && <div className="flex gap-4 px-4 py-3"><dt className="w-24 shrink-0 text-muted-foreground">About</dt><dd>{pro.bio}</dd></div>}
       </dl>
+
+      {pro.status === "approved" && jobs.length > 0 && (
+        <section className="space-y-3 rounded-2xl border bg-card p-5">
+          <h2 className="text-lg font-bold">Need to change your phone number?</h2>
+          {asked?.status === "pending" ? <p role="status" className="text-sm">You asked to change it to <span className="font-medium">{asked.new_phone}</span>. Our team will call you to check it&apos;s really you.</p> : <>
+            <p className="text-sm text-muted-foreground">You have a job, and the customer has your current number. So our team checks with you first. If you can wait, finish your job and change it under Edit.</p>
+            {asked?.status === "declined" && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950">Your last request was declined: {asked.note}</p>}
+            <PhoneChangeRequest />
+          </>}
+        </section>
+      )}
 
       {pro.status === "approved" && (
         <section className="space-y-3">

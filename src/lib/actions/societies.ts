@@ -112,5 +112,5 @@ export async function saveCheckItem(input: unknown): Promise<ActionResult> {
   if (!p.success) return fromZod(p.error);
   const v = p.data;
   updateTag("catalogue"); // the public page lists these checks
-  return call({ anyOf: ["societies.manage"] }, "save_verification_item", { p_key: v.key, p_label: v.label, p_help: v.help, p_required: v.required, p_active: v.active, p_order: v.order }, "Checklist saved.", ["/admin"], "Could not save the check.");
+  return call({ anyOf: ["societies.manage"] }, "save_verification_item", { p_key: v.key, p_label: v.label, p_help: v.help, p_required: v.required, p_active: v.active, p_order: v.order, p_critical: v.critical }, "Checklist saved.", ["/admin"], "Could not save the check.");
 }

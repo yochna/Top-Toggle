@@ -5,6 +5,8 @@
 export type ChatBooking = {
   reference: string; service: string; issue: string | null; status: string; when: string; technician: string | null; pending_estimate: number | null;
   visit_charge: { amount: number; status: string } | null;
+  /** The finished visit to rate before this one can go ahead. */
+  rate_first?: string | null;
   payment: { status: string; due: number; paid: number; refunded: number } | null;
   online_refunds: { amount: number; status: string }[] | null;
   complaints: { reference: string; status: string; revisit: string | null }[] | null;
@@ -44,6 +46,7 @@ export const STATUS: Record<string, string> = {
 
 /** Approved bookings wait for the visit charge before the Pro sets off. */
 export function statusText(b: ChatBooking): string {
+  if (b.status === "assigned" && b.rate_first) return `approved, waiting for your rating of ${b.rate_first} on the booking page`;
   if (b.status === "assigned" && b.visit_charge?.status === "due") return "approved, visit charge to be paid on the booking page";
   if (b.status === "assigned" && b.visit_charge?.status === "checking") return "approved, we are checking your payment";
   return STATUS[b.status] ?? b.status;

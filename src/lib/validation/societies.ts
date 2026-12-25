@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { emailSchema, phoneSchema, uuidSchema } from "./common";
+import { emailSchema, phoneSchema, uuidSchema } from "./common.ts";
 
 const pin = z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a 6-digit pincode");
 const reason = z.string().trim().max(500, "Keep it under 500 characters").nullish().transform((v) => v || null);
@@ -20,6 +20,7 @@ export const checkItemSchema = z.object({
   help: z.string().trim().max(300).optional().default(""),
   required: z.boolean(),
   active: z.boolean(),
+  critical: z.boolean().default(false),
   order: z.coerce.number().int().min(0).max(1000),
 });
 export const inviteSchema = z.object({

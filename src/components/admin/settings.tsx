@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 export type SettingsValues = {
   businessName: string; supportPhone: string; supportEmail: string; /** Undefined until its database column exists. */ businessUpiId?: string; workingDays: number[]; workStart: string; workEnd: string;
   slotMinutes: number; maxBookingsPerSlot: number; bookingHorizonDays: number; travelBufferMinutes: number; slotLeadMinutes: number;
-  emergencyEnabled: boolean; unclaimedAlertMinutes: number; defaultRadiusKm: number; maxRadiusKm: number;
+  emergencyEnabled: boolean; unclaimedAlertMinutes: number; lateAlertMinutes: number; overrunAlertMinutes: number; paymentAlertMinutes: number; unsettledAlertHours: number; defaultRadiusKm: number; maxRadiusKm: number;
 };
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -95,9 +95,19 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
       </section>
 
       <section className="space-y-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Approval and Pros</h2>
+        <div><h2 className="font-semibold">Alerts for your team</h2><p className="mt-0.5 text-sm text-muted-foreground">Checked every 5 minutes. You hear about each problem once.</p></div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {num("unclaimedAlertMinutes", "Request not approved after (min)")}
+          {num("lateAlertMinutes", "Pro not there after (min)", "Counted from the end of the visit window")}
+          {num("overrunAlertMinutes", "Work running over by (min)", "On top of the usual time for that service")}
+          {num("paymentAlertMinutes", "Visit charge not paid or not checked after (min)", "The customer gets a reminder too")}
+          {num("unsettledAlertHours", "Refund, bill or completion code open after (hours)")}
+        </div>
+      </section>
+
+      <section className="space-y-4 rounded-xl border bg-card p-5">
+        <h2 className="font-semibold">Pros</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          {num("unclaimedAlertMinutes", "Alert staff if not approved after (min)")}
           {num("defaultRadiusKm", "Default travel radius (km)")}
           {num("maxRadiusKm", "Maximum travel radius (km)")}
         </div>

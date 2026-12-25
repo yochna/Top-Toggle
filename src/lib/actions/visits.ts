@@ -143,6 +143,31 @@ export async function takeBackBooking(input: unknown): Promise<ActionResult> {
   return { ok: true, message: "Taken back. Now choose another Pro." };
 }
 
+/** The society of a waiting booking has closed: our team agrees that another society's Pro may take it. */
+export async function approveSocietyChange(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["bookings.assign"] });
+  if (!a.ok) return fail(a.error);
+  const p = reasonSchema().safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("approve_society_change", { p_booking_id: p.data.bookingId, p_reason: p.data.reason });
+  if (error) return fromDbError(error, "Could not save this.");
+  refresh();
+  return { ok: true, message: "Approved. The customer has been told. Now choose a Pro." };
+}
+
+/** Whether a second Pro on the same booking is paid too. The customer is never charged again. */
+export async function decideExtraShare(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["visit_fees.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ id: uuidSchema, approve: z.boolean(), note: z.string().trim().max(500).nullish().transform((v) => v || null) })
+    .refine((v) => v.approve || (v.note?.length ?? 0) >= 5, { path: ["note"], message: "Say why. The Pro will see it" }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("decide_extra_share", { p_id: p.data.id, p_approve: p.data.approve, p_note: p.data.note });
+  if (error) return fromDbError(error, "Could not save this.");
+  refresh();
+  return { ok: true, message: p.data.approve ? "Added to what you owe this Pro." : "Declined. The Pro has been told." };
+}
+
 // ---------------------------------------------------------------------------
 // The completion code
 // ---------------------------------------------------------------------------

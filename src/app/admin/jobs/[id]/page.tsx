@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, MapPin, Phone } from "lucide-react";
 import { logPrivateView } from "@/lib/audit";
 import { requireStaff } from "@/lib/auth/context";
-import { addressLines, getBookingDetail, getHistory, getProCard } from "@/lib/booking-detail";
+import { addressLines, getBookingDetail, getHistory, getProCard, getRatingDue } from "@/lib/booking-detail";
 import { getCustomerSummary, getInternalNotes, listCancellations, listCodeAttempts, listVisitPayments, suggestPros } from "@/lib/admin";
+import { createClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/validation/common";
 import { fmtDateTime, fmtWindow, inr, priceLine, timeAgo } from "@/lib/bookings";
 import { getVisitFee } from "@/lib/visit-fee";
@@ -17,7 +18,7 @@ import { PaymentPanel } from "@/components/billing/payments";
 import { Stars } from "@/components/billing/review";
 import { AssignPanel } from "@/components/admin/assign";
 import { NoteForm, StaffCancel } from "@/components/admin/jobs";
-import { CancellationDecision, MarkReviewing, OfficeArrival, RejectRequest, SettleCharge, TakeBack, VisitPayments } from "@/components/admin/booking-review";
+import { CancellationDecision, MarkReviewing, OfficeArrival, RejectRequest, SettleCharge, SocietyChange, TakeBack, VisitPayments } from "@/components/admin/booking-review";
 import { PhotoGrid } from "@/components/booking/photo-grid";
 import { VISIT_PAYMENT_LABEL } from "@/lib/bookings";
 
@@ -42,7 +43,7 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
   const visitState = b.progress.visit_payment_status ?? null;
   const active = !["closed", "cancelled"].includes(b.status);
   const canAssign = ctx.can("bookings.assign") && ["open", "assigned"].includes(b.status);
-  const [history, pro, customer, notes, suggestions, estimates, ledger, review, fee, online, visitPayments, cancels, codes] = await Promise.all([
+  const [history, pro, customer, notes, suggestions, estimates, ledger, review, fee, online, visitPayments, cancels, codes, rating, society] = await Promise.all([
     getHistory(b.id),
     b.proId ? getProCard(b.id) : Promise.resolve(null),
     getCustomerSummary(b.customerId),
@@ -56,11 +57,14 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
     ctx.can("visit_fees.manage") ? listVisitPayments(b.id) : Promise.resolve([]),
     listCancellations(b.id),
     listCodeAttempts(b.id),
+    !old && ["open", "assigned"].includes(b.status) ? getRatingDue(b.id) : Promise.resolve(null),
+    b.societyId || b.originalSocietyId ? createClient().then((s) => s.from("society").select("name, is_active").eq("id", (b.originalSocietyId ?? b.societyId)!).maybeSingle()).then((r) => r.data) : Promise.resolve(null),
     logPrivateView("job", b.id),
   ]);
   const pending = estimates.find((e) => e.status === "pending");
   const asking = cancels.find((c) => c.status === "pending");
   const wrong = codes.filter((c) => !c.ok).length;
+  const societyClosed = !b.originalSocietyId && !!society && !society.is_active;
   const shown = estimates.filter((e) => e.status !== "superseded");
 
   return (
@@ -87,6 +91,13 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
           {asking && ctx.can("bookings.manage") && (
             <section className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-5"><h2 className="font-display text-lg font-bold">The customer wants to cancel</h2><CancellationDecision request={asking} paid={visitState === "paid"} /></section>
           )}
+          {societyClosed && b.status === "open" && (
+            <section className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-5">
+              <h2 className="font-display text-lg font-bold">{society.name} has closed</h2>
+              <p className="text-sm">This booking was made for that society, so no Pro can be given it yet. Decide whether a Pro from another society may take it, or don&apos;t accept it.</p>
+              {canAssign && <SocietyChange bookingId={b.id} />}
+            </section>
+          )}
           <Card title={pro ? "Pro" : canAssign ? "Approve and choose a Pro" : "Pro"} className={b.status === "open" ? "border-primary/30 shadow-raised" : undefined}>
             {pro ? (
               <div className="flex items-center gap-3">
@@ -101,7 +112,9 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
             {pro && !old && ctx.can("bookings.assign") && ["on_the_way", "arrived", "in_progress", "awaiting_approval"].includes(b.status) && (
               <div className="mt-4 space-y-2 border-t pt-4"><p className="text-sm text-muted-foreground">Can&apos;t they come, or can&apos;t they finish?</p><TakeBack bookingId={b.id} name={pro.name} /></div>
             )}
-            {canAssign && (pro ? (
+            {b.originalSocietyId && society && <p className="mt-3 text-sm text-muted-foreground">Booked for {society.name}, which has closed. A Pro from another society was allowed. They must serve this address.</p>}
+            {rating && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950">The customer still has to rate {rating.reference}. They can&apos;t pay, and the Pro can&apos;t set off, until they do. Their booking page asks them.</p>}
+            {canAssign && !societyClosed && (pro ? (
               <details className="mt-4 border-t pt-3"><summary className="min-h-9 cursor-pointer text-sm font-semibold text-brand-deep">Change Pro</summary><div className="mt-3"><AssignPanel bookingId={b.id} suggestions={suggestions} currentProId={b.proId} /></div></details>
             ) : <div className="mt-4"><AssignPanel bookingId={b.id} suggestions={suggestions} currentProId={b.proId} /></div>)}
           </Card>

@@ -76,7 +76,7 @@ grants roles in **Team & roles** (`/admin/team`).
 4. At the door the customer reads out a 4-digit arrival code, which the Pro enters.
 5. Extra work needs an estimate the customer approves.
 6. The Pro adds photos of the finished work. The customer gets a 6-digit completion code, and the booking completes when the Pro enters it.
-7. The customer rates the visit (3 stars or fewer needs a reason) before booking again.
+7. The customer rates the visit (3 stars or fewer needs a reason). They can always book again, but the next visit can't be paid for or start until this is done.
 
 Every step is checked in the database, not only on the screen. Bookings made
 and given to a Pro before migration `20261231001200` finish under the old rules (`flow = 1`).
@@ -151,7 +151,8 @@ before and after approval, refunds, two customers racing for one slot, low ratin
 photo, feedback, the thank-you message and the staff date filters. `scripts/e2e/hardening.mjs` then covers sign-in links, staff roles,
 address privacy, suspension, missed visits, complaints, disputes and email retry,
 `scripts/e2e/alerts-help.mjs` covers phone alerts, live alerts and the help chat,
-`scripts/e2e/access.mjs` tries every booking and society call as people who may not make it, and
+`scripts/e2e/access.mjs` tries every booking and society call as people who may not make it,
+`scripts/e2e/rules.mjs` covers the business rules in `docs/PROGRESS.md`, and
 `scripts/e2e/screens.mjs` opens every page of every role on a phone and a desktop.
 Razorpay, Meta, the AI provider, Resend and the push service are replaced by the stand-in in
 `scripts/e2e/fake-providers.cjs` (its header shows how to start the app with

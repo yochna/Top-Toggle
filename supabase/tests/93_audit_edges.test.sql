@@ -67,7 +67,7 @@ RESET ROLE;
 UPDATE public.bookings SET preferred_start = now() - interval '3 hours', preferred_end = now() - interval '2 hours' WHERE id = :'b';
 SELECT public.t_assert((public.tt_sweep_jobs()->>'stuck')::int >= 1, 'nobody hears that the Pro never came');
 SELECT public.t_assert((public.tt_sweep_jobs()->>'stuck')::int = 0, 'told twice');
-SELECT public.t_assert((SELECT count(*) FROM public.notifications WHERE user_id = :adm AND event = 'job.stuck' AND entity_id = :'b') = 1, 'one message to staff');
+SELECT public.t_assert((SELECT count(*) FROM public.notifications WHERE user_id = :adm AND event = 'job.late' AND entity_id = :'b') = 1, 'one message to staff');
 SET ROLE authenticated;
 SELECT public.t_as(:cus); SELECT public.t_expect(format('SELECT public.take_back_booking(%L, ''Give me another'')', :'b'), '42501', 'customer takes the job back');
 SELECT public.t_as(:u1); SELECT public.t_expect(format('SELECT public.take_back_booking(%L, ''Give me another'')', :'b'), '42501', 'Pro takes the job back');
@@ -92,7 +92,7 @@ SELECT public.t_as(:u2); SELECT public.transition_booking(:'b', 'on_the_way');
 SELECT public.t_as(:cus); SELECT public.my_arrival_code(:'b') AS code2 \gset
 SELECT public.t_as(:u2); SELECT public.t_assert((public.confirm_arrival_code(:'b', :'code2')->>'ok')::boolean, 'new Pro, new code');
 SELECT public.submit_estimate(:'b', 'New socket and wiring', '[{"kind":"labour","description":"Fitting","quantity":1,"unit_price":300}]') AS est \gset
-SELECT public.t_as(:adm); SELECT public.t_refuse(format('SELECT public.review_pro(%L, ''suspend'', ''Complaint'')', :'p2'), 'job', 'suspended in the middle of a job');
+SELECT public.t_as(:adm); SELECT public.t_refuse(format('SELECT public.review_pro(%L, ''deactivate'', ''Leaving'')', :'p2'), 'job', 'deactivated in the middle of a job');
 SELECT public.take_back_booking(:'b', 'Pro fell ill at the house');
 SELECT public.t_as(:cus);
 SELECT public.t_assert((SELECT status::text FROM public.booking_estimates WHERE id = :'est') = 'superseded', 'an estimate from a Pro who left can still be approved');
@@ -200,12 +200,12 @@ SELECT public.t_as(:adm); SELECT public.t_refuse(format('SELECT public.assign_bo
 SELECT public.save_verification_item('edge_uniform_check', 'Edge uniform check', 'Wears one', false, false, 200);
 SELECT public.assign_booking(:'n', :'p2');
 
--- The society is switched off: its Pros lose the visits they hadn't started,
--- and its residents can still be served.
+-- The society is switched off: visits its Pros hadn't started come back to our
+-- team, unchanged, and nobody gets them without a decision (94 has the rest).
 SELECT public.save_society(:'s1', 'Edge One', 'Edge', 'Pune', '411063', NULL, false);
-SELECT public.t_assert((SELECT count(*) FROM public.bookings WHERE id IN (:'w', :'n') AND status = 'open' AND pro_id IS NULL AND society_id IS NULL) = 2, 'visits are stuck with a society that closed');
+SELECT public.t_assert((SELECT count(*) FROM public.bookings WHERE id IN (:'w', :'n') AND status = 'open' AND pro_id IS NULL AND society_id = :'s1') = 2, 'the bookings changed on their own');
 SELECT public.t_assert((SELECT visit_payment_status FROM public.bookings WHERE id = :'w') = 'paid', 'money is kept');
-SELECT public.t_refuse(format('SELECT public.assign_booking(%L, %L)', :'n', :'p2'), 'not approved by', 'approval from a closed society');
+SELECT public.t_refuse(format('SELECT public.assign_booking(%L, %L)', :'n', :'p2'), 'has closed', 'approval from a closed society');
 SELECT public.t_as(:sad); SELECT public.t_expect(format('SELECT public.society_overview(%L)', :'s1'), '42501', 'admin of a closed society');
 SELECT public.t_as(:adm); SELECT public.save_society(:'s1', 'Edge One', 'Edge', 'Pune', '411063', NULL, true);
 

@@ -46,13 +46,13 @@ export async function societyApproves(societyApi, membershipId) {
 export const addressArgs = (pincode, over = {}) => ({ p_id: null, p_label: "Home", p_contact_name: "Asha", p_contact_phone: "+919812345678", p_line1: "MG Road", p_line2: null, p_landmark: null, p_area: "E2E", p_city: "Pune", p_state: "MH", p_pincode: pincode, p_lat: null, p_lng: null, p_source: "none", p_flat_no: "77", p_building: "Secret Heights", ...over });
 
 /** Books like the website: photo uploaded first, then the request. Returns the error instead of throwing, for refusals. */
-export async function tryBook(api, { address, category, sub, text, urgent = false, day = null, slot = null, fee, key = randomUUID(), photos }) {
+export async function tryBook(api, { address, category, sub, text, urgent = false, day = null, slot = null, fee, key = randomUUID(), photos, society = null }) {
   let paths = photos;
   if (!paths) {
     paths = [`${key}/${randomUUID()}.png`];
     must(await api.storage.from("booking-media").upload(paths[0], PNG, { contentType: "image/png" }));
   }
-  return api.rpc("create_booking", { p_address_id: address, p_category_id: category, p_subcategory_id: sub, p_description: text, p_priority: urgent ? "emergency" : "normal", p_date: day, p_slot: slot, p_idempotency_key: key, p_accepted_visit_fee: fee, p_photos: paths, p_society_id: null });
+  return api.rpc("create_booking", { p_address_id: address, p_category_id: category, p_subcategory_id: sub, p_description: text, p_priority: urgent ? "emergency" : "normal", p_date: day, p_slot: slot, p_idempotency_key: key, p_accepted_visit_fee: fee, p_photos: paths, p_society_id: society });
 }
 export const book = async (api, o) => must(await tryBook(api, o)).id;
 

@@ -59,6 +59,8 @@ test("nobody is offered a phone call, and a reply time is only an aim", () => {
 
 test("an approved job says what is waited for", () => {
   const at = (status: string) => job({ status: "assigned", visit_charge: { amount: 50, status } });
+  assert.match(nextFor({ ...at("due"), rate_first: "TT-20261201-01" }), /First rate your last visit \(TT-20261201-01\).*Then you can pay/);
+  assert.doesNotMatch(nextFor(at("due")), /rate/i);
   assert.match(describeJobs([at("due")]).text, /visit charge to be paid/);
   assert.match(nextFor(at("due")), /Pay the visit charge by UPI/);
   assert.match(nextFor(at("checking")), /checking your payment/);

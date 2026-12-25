@@ -24,6 +24,7 @@ export default async function AdminSettings() {
         businessName: st.business_name, supportPhone: st.support_phone ?? "", supportEmail: st.support_email ?? "", businessUpiId: st.business_upi_id === undefined ? undefined : st.business_upi_id ?? "",
         workingDays: st.working_days, workStart: st.work_start, workEnd: st.work_end, slotMinutes: st.slot_minutes,
         maxBookingsPerSlot: st.max_bookings_per_slot, bookingHorizonDays: st.booking_horizon_days, emergencyEnabled: st.emergency_enabled, unclaimedAlertMinutes: st.unclaimed_alert_minutes,
+        lateAlertMinutes: st.late_alert_minutes, overrunAlertMinutes: st.overrun_alert_minutes, paymentAlertMinutes: st.payment_alert_minutes, unsettledAlertHours: st.unsettled_alert_hours,
         travelBufferMinutes: st.travel_buffer_minutes, slotLeadMinutes: st.slot_lead_minutes, defaultRadiusKm: Number(st.default_radius_km), maxRadiusKm: Number(st.max_radius_km),
       }} />
 

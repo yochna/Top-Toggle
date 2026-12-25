@@ -18,7 +18,7 @@ export function Stars({ rating, size = "h-4 w-4" }: { rating: number; size?: str
   );
 }
 
-export function ReviewForm({ bookingId }: { bookingId: string }) {
+export function ReviewForm({ bookingId, title = "How was your visit?", children }: { bookingId: string; title?: string; children?: React.ReactNode }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const { pending, run } = useAction();
@@ -26,8 +26,8 @@ export function ReviewForm({ bookingId }: { bookingId: string }) {
   const enough = !low || comment.trim().length >= 10;
   return (
     <section className="rounded-2xl border-2 border-brand-spark bg-card p-5" aria-label="Rate this visit">
-      <h2 className="font-display text-xl font-bold tracking-[-0.01em]">How was your visit?</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Every completed visit needs a rating. You can book again after this.</p>
+      <h2 className="font-display text-xl font-bold tracking-[-0.01em]">{title}</h2>
+      <div className="mt-1 text-sm text-muted-foreground">{children ?? "Every finished visit needs a rating. You can book again any time, but your next visit is confirmed only after this one is rated."}</div>
       <div className="mt-3 flex gap-1" role="radiogroup" aria-label="Rating">
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => setRating(n)} className="rounded-lg p-1.5">

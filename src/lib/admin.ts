@@ -334,3 +334,13 @@ export async function listCustomers(search?: string) {
     }))
     .filter((r) => r.addresses > 0 || r.jobs > 0);
 }
+
+export type ExtraShareRow = { id: string; booking_id: string; reference: string; pro: string; first_pro: string; amount: number; created_at: string; reason: string | null };
+/** Second Pros on one booking whose share still needs a decision. */
+export async function listExtraShares(): Promise<ExtraShareRow[]> {
+  return (must(await (await createClient()).rpc("extra_shares")) ?? []) as ExtraShareRow[];
+}
+/** A Pro's open request to change their number during a job, for staff who approve Pros. */
+export async function getPhoneRequest(proId: string): Promise<{ id: string; old_phone: string; new_phone: string; reason: string; created_at: string } | null> {
+  return must(await (await createClient()).from("pro_phone_changes").select("id, old_phone, new_phone, reason, created_at").eq("pro_id", proId).eq("status", "pending").maybeSingle());
+}

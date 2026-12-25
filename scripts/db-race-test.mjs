@@ -123,6 +123,19 @@ const m2 = sql(`SELECT id FROM society_pros WHERE pro_id = '${p2}'`);
 const pull = await Promise.all([attempt(`${as(adm)} SELECT assign_booking('${j5}', '${p2}')`), attempt(`${as(adm)} SELECT society_decide('${m2}', 'suspend', 'Resident complaint')`)]);
 check(pull[1].ok && sql(`SELECT count(*) FROM bookings WHERE pro_id = '${p2}' AND status = 'assigned'`) === "0" && pull.every((x) => !/deadlock/.test(x.err)), "a Pro who loses approval keeps no waiting job");
 
+// A second Pro's share, decided and paid by several people at once.
+const paid0 = Number(sql(`SELECT (tt_pro_payable('${p2}')).earned`));
+const extra = last(sql(`INSERT INTO extra_visit_shares(booking_id, pro_id, first_pro_id, amount_paise) VALUES ('${mine}', '${p2}', '${p1}', 3000) RETURNING id`));
+const decided = await Promise.all(Array.from({ length: 8 }, (_, i) => attempt(`${as(adm)} SELECT decide_extra_share('${extra}', ${i % 2 === 0}, 'Checked with both')`)));
+const agreed = sql(`SELECT status FROM extra_visit_shares WHERE id = '${extra}'`);
+check(decided.filter((x) => x.ok).length === 1 && Number(sql(`SELECT (tt_pro_payable('${p2}')).earned`)) === paid0 + (agreed === "approved" ? 3000 : 0), `a second Pro's share is decided once (${agreed})`);
+sql(`UPDATE extra_visit_shares SET status = 'approved' WHERE id = '${extra}'`);
+const twice = await Promise.all(Array.from({ length: 6 }, (_, i) => attempt(`${as(adm)} SELECT record_pro_payout('${p2}', 30, 'RACEXTRA${i}')`)));
+check(twice.filter((x) => x.ok).length === 1, "and paid once");
+// The alert job running over itself tells each person once.
+await Promise.all(Array.from({ length: 5 }, () => attempt("SET ROLE service_role; SELECT tt_sweep_jobs()")));
+check(sql("SELECT count(*) FROM (SELECT 1 FROM notifications WHERE event IN ('job.late', 'job.overrun', 'payment.pending', 'job.invalid_state') GROUP BY user_id, event, entity_id, dedupe_key HAVING count(*) > 1) x") === "0", "overlapping alert runs never repeat an alert");
+
 // Refunds: the paid amount can't go out twice.
 const refunds = await Promise.all(Array.from({ length: 6 }, () => attempt(`${as(adm)} SELECT record_refund('${job}', 50, 'Race refund')`)));
 check(Number(sql(`SELECT amount_refunded FROM payments WHERE booking_id = '${job}'`)) <= 50 && refunds.every((r) => !/deadlock/.test(r.err)), `cash refund is bounded (${refunds.filter((r) => r.ok).length} ok)`);

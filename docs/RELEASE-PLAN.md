@@ -1,0 +1,192 @@
+# Release plan: booking upgrade
+
+How to take the review branch live, in order. **Nothing here has been done yet.**
+Details for each service are in [DEPLOY.md](DEPLOY.md).
+
+**This is not production-ready until part A is finished.** So far every outside
+service (Razorpay, WhatsApp, Gemini, Resend email, phone alerts) has only been
+tested against stand-ins on a local copy.
+
+Commands are for Windows PowerShell, run inside the project folder. They call the
+Supabase tool through `node` because the folder name contains `&`, which breaks `npx`.
+
+## A. Staging: try it with real services first
+
+1. **Make a second, empty Supabase project** (free), same region as the live one. Never test on the live database.
+2. **Load the database.** Get the review branch in a separate folder, link that folder to the *staging* project, and push:
+
+   ```powershell
+   node node_modules\supabase\dist\supabase.js link --project-ref YOUR_STAGING_REF
+   ```
+
+   ```powershell
+   node node_modules\supabase\dist\supabase.js db push --remote
+   ```
+
+3. **Vercel → Settings → Environment Variables:** add the variables from part D for **Preview** only, with the *staging* Supabase URL and keys. Then redeploy the review branch. A preview without this uses the live database with the wrong code, so don't open one before.
+4. In staging Supabase → Authentication → URL Configuration, add the preview address.
+5. **Do every test below and write down the result.**
+
+| Test | Passed when |
+|---|---|
+| Full booking by phone: society, Pro, customer, admin (part I) | It ends with a rating and a recorded payout |
+| Razorpay **test** keys: pay, fail a payment, close the browser right after paying, partial refund | Each shows correctly in Admin → Payments, and nothing is under "messages that weren't applied" |
+| Direct UPI: pay ₹50, enter the number, find it in the bank | The Pro can't set off until you confirm it |
+| WhatsApp: connect, STATUS, HUMAN, STOP, thank-you after a visit | The thank-you arrives once, only to a connected number |
+| Gemini: Admin → Settings → Test, then ask about a booking and ask for a refund | It answers, and never claims a refund or a confirmation that didn't happen |
+| Email: sign-up confirmation, password reset, a job email | They arrive, and not in spam |
+| Phone alerts on one Android and one iPhone | An alert shows with the site closed |
+| Microphone on Android Chrome and iPhone Safari (description and low rating) | The words appear and can be edited |
+| Camera upload and location on a real phone | Photo shows on the job; the customer sees the Pro move |
+| Restore of the backup from part B into another empty project | Your bookings and users are there |
+
+Go on only when all rows pass, or when you decide to launch without that service and leave its keys empty.
+
+## B. Back up the live database
+
+Do this right before the release, after telling your team to stop working in Admin.
+
+1. Link the main folder to the **live** project (`aqomiutmxlqeemmjtrns`) and check the name it prints.
+2. Save structure and data:
+
+   ```powershell
+   node node_modules\supabase\dist\supabase.js db dump --remote -f backup-schema.sql
+   ```
+
+   ```powershell
+   node node_modules\supabase\dist\supabase.js db dump --remote --data-only --use-copy -f backup-data.sql
+   ```
+
+3. Check that both files are bigger than 0 KB and that `backup-data.sql` mentions `bookings` and `users`. Copy them somewhere safe. They hold customer data, so never commit or share them.
+4. These files don't include uploaded photos and IDs. The release doesn't touch those.
+
+## C. Supabase migration order
+
+1. See what is waiting:
+
+   ```powershell
+   node node_modules\supabase\dist\supabase.js migration list --remote
+   ```
+
+2. Only these may be missing on the live side, and they run in this order:
+
+   | Order | File | What it does |
+   |---|---|---|
+   | 1 | `20261231001000_mk_push_help` | Phone alerts and help chat. Already applied if you did that step earlier |
+   | 2 | `20261231001100_mk_societies` | Societies, checks, Pro approval, phone changes |
+   | 3 | `20261231001200_mk_booking_flow` | Approval, visit payment, codes, payouts, ratings, alerts |
+   | 4 | `20261231001300_mk_feedback_photos_insights` | Feedback, photos, AI suggestions |
+
+   If anything else shows as missing, stop and ask.
+3. Preview (changes nothing), and check it lists only those files:
+
+   ```powershell
+   node node_modules\supabase\dist\supabase.js db push --remote --dry-run
+   ```
+
+The real push is a step in part H.
+
+## D. Environment variables and secrets
+
+Vercel → Settings → Environment Variables → **Production**. Set these before the release; the full list is in DEPLOY step 3.
+
+| Variable | Needed |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Yes, already set |
+| `NEXT_PUBLIC_APP_URL` | Yes: `https://top-toggle.vercel.app` |
+| `CRON_SECRET` | Yes, a long random string |
+| `NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL` | Yes before opening to the public |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Only for online payment. Live keys only; test keys are ignored here |
+| `RESEND_API_KEY`, `NOTIFICATIONS_FROM_EMAIL` | Only for job emails |
+| `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_API_VERSION` | Only for WhatsApp |
+| `WHATSAPP_TEMPLATE_SERVICE_THANKS`, `WHATSAPP_TEMPLATE_LANGUAGE` | Only after Meta approves the template |
+| `GEMINI_API_KEY` | Optional, for AI answers |
+
+Never put a secret in a name starting with `NEXT_PUBLIC_`, in the code, or in a chat.
+
+## E. Payment configuration
+
+1. Admin → Settings → Business UPI ID: replace the test ID (`success@razorpay` can't receive money) with your real one. Without a working UPI ID or Razorpay, no Pro can set off.
+2. Decide who checks payments each day: Admin → Visit charges to confirm, Payouts to Pros to pay shares.
+3. Razorpay, once your business is approved there: live keys in Vercel, webhook `https://top-toggle.vercel.app/api/webhooks/razorpay` with the events listed in `.env.example`, then redeploy, pay a small real amount and refund it.
+
+## F. WhatsApp template
+
+1. In Meta, add WhatsApp to an app, register the number and make a permanent token (DEPLOY step 7).
+2. WhatsApp Manager → Message templates: create `service_thanks` in English, no variables, with the text in DEPLOY step 7. Submit it and wait for approval.
+3. Set the variables from part D and the webhook `https://top-toggle.vercel.app/api/webhooks/whatsapp`, field `messages`.
+4. Until this is done the app sends nothing and says so in Admin → Settings.
+
+## G. Email verification
+
+1. Supabase → Authentication → SMTP: add your own sender (Resend works) on a domain you own. Supabase's built-in sender is only for testing.
+2. Authentication → URL Configuration: Site URL `https://top-toggle.vercel.app`, redirect `https://top-toggle.vercel.app/**`.
+3. Then turn on Authentication → Providers → Email → **Confirm email**. Turn it on only after SMTP works, or nobody can sign up.
+4. Sign up with a new address and check the email arrives.
+
+Do this before the public can use the site. While it is off, anyone can sign up with an address that isn't theirs, including a future society admin's.
+
+## H. Release order
+
+Choose a quiet hour with no visits under way. New bookings fail for a few minutes between steps 3 and 5.
+
+1. Finish parts A, B, C, D and G.
+2. Tell Pros and staff: from now on a Pro needs a society's approval to get jobs.
+3. Update the live database:
+
+   ```powershell
+   node node_modules\supabase\dist\supabase.js db push --remote
+   ```
+
+   If a file fails, that file changes nothing. Stop there and see part J.
+4. Straight after, merge the review branch into `main`. Vercel builds and publishes it.
+   This order matters: the new app can't run on the old database.
+5. Vercel → Deployments: wait for **Ready**. Then open the site and Admin.
+6. Do the setup below, then the smoke tests.
+
+**Society admin setup**
+
+1. Admin → Societies → Add a society, with its pincode.
+2. The society's admin signs up on the site with their own email. They can't be your staff or a Pro.
+3. Check by phone that the account is theirs. Then add their email under that society.
+4. Look through "Checks before approval". Photo ID and photo match are marked Safety. Mark others, such as a police check, if they should also hold back visits already given out.
+
+**Pro verification and approval**
+
+1. Each Pro opens Pro → Societies and applies. This includes Pros you approved earlier: **they get no new jobs until a society approves them.**
+2. The society admin opens the photo ID, calls the phone number, does every check and approves.
+3. The Pro turns on "available". Admin → Time slots should now show free times.
+
+**Alerts:** Admin → Settings → Alerts for your team. The starting values are 15 min for approval, 30 min late, 120 min over time, 60 min for payments and 24 h for refunds and bills.
+
+## I. Smoke tests after the release
+
+Use your own accounts and a real ₹50.
+
+1. Home page, sign-in and Admin open, on a phone too.
+2. Customer books with a description and a photo. The ID looks like `TT-20261225-01`.
+3. Admin approves and chooses a Pro. The Pro can't set off yet.
+4. Customer pays ₹50 and enters the UPI number. Admin finds it in the bank and confirms it.
+5. Pro sets off. A wrong arrival code is refused, the right one works.
+6. Pro can't finish without a photo. After the photo, the completion code closes the job.
+7. Customer books again before rating: it is accepted, and the page asks for the rating before payment. A 2-star rating needs a reason.
+8. Customer asks to cancel an approved booking. Admin decides.
+9. Admin → Payouts shows ₹30 for the Pro. Record it.
+10. Send a feedback message and see it in Admin → Feedback.
+11. Supabase → Integrations → Cron: `tt_sweep_jobs` ran in the last 5 minutes. Admin → Audit shows what you did.
+12. Supabase → Advisors → Security: no table without row level security.
+
+Watch Vercel → Logs and Admin → Notifications for the first day.
+
+## J. Rollback and recovery
+
+| What happened | What to do |
+|---|---|
+| A migration failed (step 3) | Nothing from that file was saved. **If `001200` hasn't been applied**, the old site keeps working: don't merge, fix the cause, push again. **If `001200` was applied and `001300` failed**, bookings are off until it is fixed, so fix and push at once, or restore |
+| The Vercel build failed after the database update | The old site stays up but can't take bookings. Fix the build and push again |
+| The new site has a bad bug, database is fine | Fix it and deploy again. Vercel's "Instant Rollback" alone doesn't help: the old app can't book on the new database |
+| Something is badly wrong **before** customers use the new flow | Go back fully: restore the backup, then Vercel → Deployments → previous one → Promote |
+| Something is badly wrong **after** real bookings were made | Don't restore: you would lose them. Take a new backup, then fix forward |
+| Razorpay, WhatsApp, email or Gemini misbehaves | Remove its keys in Vercel and redeploy. The app goes on without it. Direct UPI still works |
+
+**Restoring:** load `backup-schema.sql`, then `backup-data.sql`, into a **new** Supabase project and point the Vercel variables at it. Keep the damaged project until you have checked everything. Photos and IDs stay in the old project and must be copied over. If your Supabase plan has daily backups, Dashboard → Database → Backups is easier. Practise this once in staging (last row in part A): it has not been rehearsed.

@@ -10,7 +10,8 @@ import { Textarea } from "@/components/ui/input";
 import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAction } from "@/lib/use-action";
-import { openProDocument, reviewPro, reviewProDocument, verifyPro } from "@/lib/actions/admin";
+import { decidePhoneChange, openProDocument, reviewPro, reviewProDocument, verifyPro } from "@/lib/actions/admin";
+import { ReasonDialog } from "@/components/admin/booking-review";
 import type { AdminProRow } from "@/lib/admin";
 import { DOCUMENT_KIND_LABEL, DOCUMENT_STATE, PRO_STATUS } from "@/lib/pro-status";
 import { fmtDateTime } from "@/lib/bookings";
@@ -65,7 +66,7 @@ async function openDocument(id: string) {
 /** Which actions fit each status. review_pro() enforces the same table. */
 const ACTIONS = {
   reject: { label: "Reject", desc: "They can fix what you describe and submit again.", note: true, variant: "destructive" as const },
-  suspend: { label: "Suspend", desc: "They're taken off duty. Jobs they haven't started come back to your team.", note: true, variant: "destructive" as const },
+  suspend: { label: "Suspend", desc: "They're taken off duty. All their jobs come back to your team at once, even one they are working on. Call those customers.", note: true, variant: "destructive" as const },
   reinstate: { label: "Reinstate", desc: "They can go back on duty.", note: false, variant: "default" as const },
   deactivate: { label: "Deactivate", desc: "Closes the account to new work. Their history is kept. Coming back needs a new check.", note: true, variant: "destructive" as const },
   reactivate: { label: "Reactivate", desc: "Moves them to Pending so they can be checked again.", note: false, variant: "default" as const },
@@ -137,6 +138,13 @@ export function ProDecision({ proId, status }: { proId: string; status: string }
     </>
   );
 }
+
+export const PhoneChange = ({ id }: { id: string }) => (
+  <div className="flex flex-wrap gap-2">
+    <ReasonDialog label="Change the number" title="Change this Pro's number" desc="Write how you made sure it is really them. This is kept in the audit log. Customers with a live job are told about the new number." placeholder="For example: video call, face matches the photo ID" min={10} variant="default" action={(note) => decidePhoneChange({ id, approve: true, note })} />
+    <ReasonDialog label="Decline" title="Keep the old number" desc="The Pro sees your reason." placeholder="For example: we could not reach you on either number" min={10} action={(note) => decidePhoneChange({ id, approve: false, note })} />
+  </div>
+);
 
 export function ProDocuments({ documents }: { documents: { id: string; kind: string; state: "pending" | "verified" | "rejected"; review_note: string | null; created_at: string }[] }) {
   const [rejecting, setRejecting] = useState<string | null>(null);

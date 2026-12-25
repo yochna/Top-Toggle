@@ -31,6 +31,7 @@ export default async function EarningsPage() {
         <div className="p-3"><dt className="text-xs text-muted-foreground">Visits</dt><dd className="font-display text-xl font-bold tabular-nums">{e.visits}</dd></div>
       </dl>
       <p className="text-sm text-muted-foreground">Customers pay the visit charge to us. You earn your share each time you enter their arrival code, and we send it to your UPI ID. Customers pay you for the work itself, and that shows on each job.</p>
+      {Number(p.checking) > 0 && <p className="rounded-2xl border bg-card px-4 py-3 text-sm">{inr(Number(p.checking))} is being checked. Another Pro had already visited for that booking, so our team decides whether your visit is paid too.</p>}
       {p.rows.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-bold">Paid to you</h2>

@@ -26,7 +26,7 @@ export default async function Societies() {
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3"><div><h2 className="font-display text-lg font-bold">Checks before approval</h2><p className="text-sm text-muted-foreground">Every society uses this list. Customers are told only that a society approved the Pro.</p></div><CheckItemDialog nextOrder={Math.max(0, ...checks.map((c) => c.display_order)) + 10} /></div>
         <ol className="divide-y rounded-2xl border bg-card">
-          {checks.map((c) => <li key={c.key} className="flex items-center gap-4 px-5 py-3.5 text-sm"><div className="min-w-0 flex-1"><p className={c.is_active ? "font-medium" : "font-medium text-muted-foreground line-through"}>{c.label}</p><p className="text-muted-foreground">{c.help}</p></div>{c.is_active && <Badge tone={c.is_required ? "green" : "neutral"}>{c.is_required ? "Required" : "Optional"}</Badge>}<CheckItemDialog item={c} /></li>)}
+          {checks.map((c) => <li key={c.key} className="flex items-center gap-4 px-5 py-3.5 text-sm"><div className="min-w-0 flex-1"><p className={c.is_active ? "font-medium" : "font-medium text-muted-foreground line-through"}>{c.label}</p><p className="text-muted-foreground">{c.help}</p></div>{c.is_active && c.is_critical && <Badge tone="amber">Safety</Badge>}{c.is_active && <Badge tone={c.is_required ? "green" : "neutral"}>{c.is_required ? "Required" : "Optional"}</Badge>}<CheckItemDialog item={c} /></li>)}
         </ol>
       </section>
     </div>

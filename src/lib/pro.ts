@@ -142,7 +142,7 @@ export async function getVisitEarnings(limit = 20): Promise<VisitEarnings> {
   return data as VisitEarnings;
 }
 
-export type Payouts = { earned: number; paid: number; owed: number; rows: { id: string; amount: number; reference: string; paid_at: string }[] };
+export type Payouts = { earned: number; paid: number; owed: number; /** Second-visit shares our team still has to decide on. */ checking?: number; rows: { id: string; amount: number; reference: string; paid_at: string }[] };
 /** What the platform owes this Pro for visits, and what it has already sent. */
 export async function getMyPayouts(): Promise<Payouts> {
   const { data, error } = await (await createClient()).rpc("my_payouts");
@@ -183,4 +183,11 @@ export async function proSettings(): Promise<{ maxRadiusKm: number; defaultRadiu
   const { data, error } = await (await createClient()).from("app_settings").select("max_radius_km, default_radius_km").single();
   if (error) throw new Error(error.message);
   return { maxRadiusKm: Number(data.max_radius_km), defaultRadiusKm: Number(data.default_radius_km) };
+}
+
+/** This Pro's latest request to change their number during a job. */
+export async function getMyPhoneRequest(proId: string): Promise<{ new_phone: string; status: "pending" | "approved" | "declined"; note: string | null } | null> {
+  const { data, error } = await (await createClient()).from("pro_phone_changes").select("new_phone, status, note").eq("pro_id", proId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as { new_phone: string; status: "pending" | "approved" | "declined"; note: string | null } | null;
 }

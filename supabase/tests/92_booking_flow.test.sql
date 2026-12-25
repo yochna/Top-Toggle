@@ -279,7 +279,6 @@ SELECT public.t_assert((SELECT amount_payable = 50 + 200 + b.base_amount AND amo
 
 -- ---------------------------------------------------------------------------
 -- Rating
-SELECT public.t_refuse(format('SELECT public.t_book(%L, %L, NULL, ''Another job please'', ''normal'', %L, ''15:00'', NULL, 50, %L)', :'a', :'cat', :'d', :'s1'), 'rate your last visit', 'books again unrated');
 SELECT public.t_refuse(format('SELECT public.submit_review(%L, 3)', :'b'), 'what went wrong', '3 stars without a word');
 SELECT public.t_refuse(format('SELECT public.submit_review(%L, 1, ''bad'')', :'b'), 'what went wrong', '1 star, too short');
 SELECT public.submit_review(:'b', 3, 'Came late and left a mess');

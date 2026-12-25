@@ -78,7 +78,7 @@ export default async function JoinPage(props: { searchParams: Promise<{ edit?: s
         </h1>
         <p className="mt-2 text-muted-foreground">
           {pro?.status === "approved"
-            ? "Changing your name or adding a new skill starts your checks again, and you can't get jobs until they're done. Other changes apply straight away."
+            ? "Changing your name or phone number, or adding a new skill, starts your checks again, and you can't get new jobs until they're done. You can't change your number while you have a job. Other changes apply straight away."
             : "Tell us what you do, where you work and how we should pay you. Next, you'll add a photo ID and apply to a society."}
         </p>
       </div>

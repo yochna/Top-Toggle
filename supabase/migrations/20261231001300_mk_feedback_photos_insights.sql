@@ -179,7 +179,8 @@ $$;
 -- ---------------------------------------------------------------------------
 SELECT public.tt_patch('public.tt_wa_bookings',
   'coalesce((SELECT f.status::text FROM public.visit_fees f WHERE f.booking_id = b.id ORDER BY f.created_at DESC LIMIT 1), ''not due yet'')',
-  'CASE WHEN b.flow = 1 THEN coalesce((SELECT f.status::text FROM public.visit_fees f WHERE f.booking_id = b.id ORDER BY f.created_at DESC LIMIT 1), ''not due yet'') ELSE coalesce(b.visit_payment_status::text, ''not_due'') END');
+  'CASE WHEN b.flow = 1 THEN coalesce((SELECT f.status::text FROM public.visit_fees f WHERE f.booking_id = b.id ORDER BY f.created_at DESC LIMIT 1), ''not due yet'') ELSE coalesce(b.visit_payment_status::text, ''not_due'') END',
+  '''visit_charge'', CASE', '''rate_first'', (SELECT r.reference FROM public.bookings r WHERE r.id = public.tt_rating_due(b.id)), ''visit_charge'', CASE');
 SELECT public.tt_patch('public.tt_wa_propose',
   'b.status NOT IN (''open'', ''assigned'')', 'b.status <> ''open''',
   'This booking can no longer be cancelled here. Offer a person.', 'This booking is already approved. Only our team can cancel it now. The customer can ask on the booking page.');

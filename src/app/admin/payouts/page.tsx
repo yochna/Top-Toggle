@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
-import { listPayables } from "@/lib/admin";
+import { listExtraShares, listPayables } from "@/lib/admin";
 import { one } from "@/lib/booking-detail";
 import { fmtDate, fmtDateTime, inr } from "@/lib/bookings";
 import { isTestUpi } from "@/lib/upi";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
-import { RecordPayout } from "@/components/admin/booking-review";
+import { ExtraShare, RecordPayout } from "@/components/admin/booking-review";
 
 export const metadata = { title: "Payouts to Pros" };
 
 export default async function Payouts() {
   await requireStaff("visit_fees.manage");
   const s = await createClient();
-  const [pros, past] = await Promise.all([listPayables(), s.from("pro_payouts").select("id, pro_id, amount_paise, reference, paid_at, pros(full_name)").order("paid_at", { ascending: false }).limit(100)]);
+  const [pros, extra, past] = await Promise.all([listPayables(), listExtraShares(), s.from("pro_payouts").select("id, pro_id, amount_paise, reference, paid_at, pros(full_name)").order("paid_at", { ascending: false }).limit(100)]);
   if (past.error) throw new Error(past.error.message);
   const owed = pros.filter((p) => p.owed > 0);
   const total = (k: "owed" | "paid") => pros.reduce((n, p) => n + Number(p[k]), 0);
@@ -23,6 +23,19 @@ export default async function Payouts() {
       <dl className="grid max-w-md grid-cols-2 gap-3">
         {([["To pay", total("owed")], ["Paid so far", total("paid")]] as const).map(([k, v]) => <div key={k} className="rounded-2xl border bg-card p-4"><dt className="text-sm text-muted-foreground">{k}</dt><dd className="mt-1 font-display text-2xl font-bold tabular-nums">{inr(v)}</dd></div>)}
       </dl>
+      {extra.length > 0 && (
+        <section className="space-y-3">
+          <div><h2 className="font-display text-lg font-bold">Second Pro on one booking</h2><p className="mt-0.5 text-sm text-muted-foreground">A job was taken back after the first Pro came. The first Pro keeps their share, and the customer isn&apos;t charged again. Paying the second Pro too comes out of your part.</p></div>
+          <ul className="divide-y rounded-2xl border bg-card text-sm">
+            {extra.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+                <div className="min-w-0 flex-1 basis-56"><p className="font-semibold">{x.pro}</p><p className="text-muted-foreground"><Link href={`/admin/jobs/${x.booking_id}`} className="underline underline-offset-4">{x.reference}</Link>, after {x.first_pro}</p>{x.reason && <p className="mt-1 break-words text-muted-foreground">{x.reason}</p>}</div>
+                <ExtraShare id={x.id} pro={x.pro} amount={inr(x.amount)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="space-y-3">
         <h2 className="font-display text-lg font-bold">To pay now</h2>
         {owed.length ? (

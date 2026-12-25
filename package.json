@@ -12,7 +12,7 @@
     "test:db": "node scripts/db-test.mjs",
     "test:db:race": "node scripts/db-race-test.mjs",
     "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.mjs",
-    "test:e2e": "node --env-file=.env.local scripts/e2e/marketplace.mjs && node --env-file=.env.local scripts/e2e/bookings.mjs && node --env-file=.env.local scripts/e2e/first-booking.mjs && node --env-file=.env.local scripts/e2e/hardening.mjs && node --env-file=.env.local scripts/e2e/alerts-help.mjs && node --env-file=.env.local scripts/e2e/access.mjs && node --env-file=.env.local scripts/e2e/screens.mjs"
+    "test:e2e": "node --env-file=.env.local scripts/e2e/marketplace.mjs && node --env-file=.env.local scripts/e2e/bookings.mjs && node --env-file=.env.local scripts/e2e/first-booking.mjs && node --env-file=.env.local scripts/e2e/hardening.mjs && node --env-file=.env.local scripts/e2e/alerts-help.mjs && node --env-file=.env.local scripts/e2e/access.mjs && node --env-file=.env.local scripts/e2e/rules.mjs && node --env-file=.env.local scripts/e2e/screens.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { optionalEmailSchema, optionalPhoneSchema } from "./common";
+import { optionalEmailSchema, optionalPhoneSchema } from "./common.ts";
 
 const time = z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, "Use HH:MM");
 export const SLOT_OPTIONS = [30, 60, 90, 120, 180, 240] as const;
@@ -20,6 +20,10 @@ export const settingsSchema = z
     slotLeadMinutes: z.coerce.number().int().min(0).max(1440),
     emergencyEnabled: z.boolean(),
     unclaimedAlertMinutes: z.coerce.number().int().min(1).max(1440),
+    lateAlertMinutes: z.coerce.number().int().min(5).max(1440),
+    overrunAlertMinutes: z.coerce.number().int().min(15).max(2880),
+    paymentAlertMinutes: z.coerce.number().int().min(5).max(2880),
+    unsettledAlertHours: z.coerce.number().int().min(1).max(336),
     defaultRadiusKm: z.coerce.number().min(1).max(100),
     maxRadiusKm: z.coerce.number().min(1).max(100),
   })

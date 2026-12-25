@@ -8,7 +8,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/lib/use-action";
 import { decideCancellation, rejectBooking, startReview } from "@/lib/actions/bookings";
-import { officeConfirmArrival, reviewVisitPayment, settleVisitCharge, takeBackBooking } from "@/lib/actions/visits";
+import { approveSocietyChange, decideExtraShare, officeConfirmArrival, reviewVisitPayment, settleVisitCharge, takeBackBooking } from "@/lib/actions/visits";
 import { recordPayout } from "@/lib/actions/admin";
 import { fmtDateTime, inr } from "@/lib/bookings";
 import type { ActionResult } from "@/lib/actions";
@@ -52,8 +52,21 @@ export const OfficeArrival = ({ bookingId }: { bookingId: string }) => (
 );
 /** After a Pro has set off, "Change Pro" no longer works: they may be at the door. This takes the job back first. */
 export const TakeBack = ({ bookingId, name }: { bookingId: string; name: string }) => (
-  <ReasonDialog label="Take the job back" title={`Take this job back from ${name}`} desc="Call them first. The customer is told that we are choosing another Pro, and what they paid stays paid. Only staff see your reason." placeholder="For example: has not arrived and doesn't answer" size="sm" action={(reason) => takeBackBooking({ bookingId, reason })} />
+  <ReasonDialog label="Take the job back" title={`Take this job back from ${name}`} desc="Call them first. The customer is told that we are choosing another Pro, and what they paid stays paid. If the Pro's arrival was confirmed, they keep their share. Only staff see your reason." placeholder="For example: has not arrived and doesn't answer" size="sm" action={(reason) => takeBackBooking({ bookingId, reason })} />
 );
+
+export const SocietyChange = ({ bookingId }: { bookingId: string }) => (
+  <ReasonDialog label="Allow another society's Pro" title="Allow a Pro from another society" desc="Ask the customer first if you can. They are told about the change, and can still cancel free. You can then choose only Pros who are approved by an open society and serve this address." placeholder="For example: customer agreed by phone" variant="default" action={(reason) => approveSocietyChange({ bookingId, reason })} />
+);
+export function ExtraShare({ id, pro, amount }: { id: string; pro: string; amount: string }) {
+  const { pending, run } = useAction();
+  return (
+    <div className="flex gap-2">
+      <ReasonDialog label="Decline" title={`Don't pay ${pro} for this visit`} desc="The Pro sees your reason." placeholder="For example: did not do any work" size="sm" variant="ghost" action={(note) => decideExtraShare({ id, approve: false, note })} />
+      <Button size="sm" loading={pending} onClick={() => run(() => decideExtraShare({ id, approve: true }))}>Pay {amount}</Button>
+    </div>
+  );
+}
 
 /** Our team looks for the money in the bank or UPI app. The customer's word or a screenshot is never enough. */
 export function CheckPayment({ payment }: { payment: Pick<VisitPaymentRow, "id" | "amount" | "reference"> }) {

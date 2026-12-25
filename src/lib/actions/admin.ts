@@ -185,6 +185,7 @@ export async function saveSettings(input: unknown): Promise<ActionResult> {
     working_days: v.workingDays, work_start: v.workStart, work_end: v.workEnd, slot_minutes: v.slotMinutes,
     max_bookings_per_slot: v.maxBookingsPerSlot, booking_horizon_days: v.bookingHorizonDays,
     travel_buffer_minutes: v.travelBufferMinutes, slot_lead_minutes: v.slotLeadMinutes,
+    late_alert_minutes: v.lateAlertMinutes, overrun_alert_minutes: v.overrunAlertMinutes, payment_alert_minutes: v.paymentAlertMinutes, unsettled_alert_hours: v.unsettledAlertHours,
     emergency_enabled: v.emergencyEnabled, unclaimed_alert_minutes: v.unclaimedAlertMinutes,
     default_radius_km: v.defaultRadiusKm, max_radius_km: v.maxRadiusKm,
   }, { count: "exact" }).eq("id", true);
@@ -276,4 +277,16 @@ export async function handleReview(id: string, note: string): Promise<ActionResu
   if (error) return fromDbError(error, "Could not save this.");
   revalidatePath("/admin", "layout");
   return { ok: true, message: "Marked as handled." };
+}
+
+/** A Pro's request to change their number during a job. The note says how staff made sure it was them. */
+export async function decidePhoneChange(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["pros.approve"] });
+  if (!a.ok) return fail(a.error);
+  const p = z.object({ id: uuidSchema, approve: z.boolean(), note: z.string().trim().min(10, "Write at least 10 characters").max(500) }).safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const { error } = await (await createClient()).rpc("decide_phone_change", { p_id: p.data.id, p_approve: p.data.approve, p_note: p.data.note });
+  if (error) return fromDbError(error, "Could not save this.");
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: p.data.approve ? "Number changed. Their society must call it before they get new jobs." : "Declined. The Pro has been told." };
 }

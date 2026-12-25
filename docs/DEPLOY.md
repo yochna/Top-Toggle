@@ -3,6 +3,8 @@
 Production = one Supabase project + one Vercel project. Work top to bottom;
 each step says how to check it.
 
+**Releasing the booking upgrade? Follow [RELEASE-PLAN.md](RELEASE-PLAN.md).** This page has the details behind it.
+
 Checked already: `npm run build` succeeds, and the
 service-role key, `CRON_SECRET` and `RESEND_API_KEY` do not appear in the
 browser bundle (`.next/static`).
