@@ -6,6 +6,7 @@ import { publicEnv } from "@/lib/env";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { fail, fromZod, type ActionResult } from "@/lib/actions";
 import { safeNext } from "@/lib/validation/common";
+import { authHref, forSociety } from "@/lib/auth/society-entry";
 import { PASSWORD_CHANGE_WINDOW, secondsSinceSignIn } from "@/lib/auth/recent";
 import {
   forgotSchema,
@@ -94,17 +95,18 @@ export async function verifyPhoneOtp(input: unknown, next?: string): Promise<Act
   redirect(safeNext(next));
 }
 
-export async function signUp(input: unknown): Promise<ActionResult> {
+export async function signUp(input: unknown, next?: string): Promise<ActionResult> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
   const { email, password, fullName } = parsed.data;
+  const home = forSociety(next) ? safeNext(next) : "/go";
   const ip = await clientIp();
   if (!(await allowed([`signup:${ip}`, 5, 60], [`mail-to:${email}`, 8, 60]))) return fail(TOO_MANY);
 
   const { data, error } = await (await createClient()).auth.signUp({
     email,
     password,
-    options: { data: { full_name: fullName }, emailRedirectTo: callbackUrl("/go") },
+    options: { data: { full_name: fullName }, emailRedirectTo: callbackUrl(home) },
   });
   if (error) {
     console.error("[auth] signup", error.message);
@@ -114,24 +116,24 @@ export async function signUp(input: unknown): Promise<ActionResult> {
     }
     return fail(/password/i.test(error.message) ? error.message : "We couldn't create your account. Please try again.");
   }
-  if (data.session) redirect("/go");
+  if (data.session) redirect(home);
   // Same response whether or not the email already exists (avoids account enumeration).
   return { ok: true, message: `Check ${email} for a link to confirm your account.` };
 }
 
-export async function requestPasswordReset(input: unknown): Promise<ActionResult> {
+export async function requestPasswordReset(input: unknown, next?: string): Promise<ActionResult> {
   const parsed = forgotSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
   const { email } = parsed.data;
   const ip = await clientIp();
   if (!(await allowed([`reset:${ip}:${email}`, 3, 30], [`mail-ip:${ip}`, 20, 60], [`mail-to:${email}`, 8, 60]))) return fail(TOO_MANY);
 
-  const { error } = await (await createClient()).auth.resetPasswordForEmail(email, { redirectTo: callbackUrl("/reset-password") });
+  const { error } = await (await createClient()).auth.resetPasswordForEmail(email, { redirectTo: callbackUrl(authHref("/reset-password", next)) });
   if (error) console.error("[auth] reset", error.message);
   return { ok: true, message: "If an account exists for that email, a reset link is on its way." };
 }
 
-export async function updatePassword(input: unknown): Promise<ActionResult> {
+export async function updatePassword(input: unknown, next?: string): Promise<ActionResult> {
   const parsed = resetSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
   const supabase = await createClient();
@@ -150,7 +152,7 @@ export async function updatePassword(input: unknown): Promise<ActionResult> {
   }
   // Anyone else signed in with the old password is signed out.
   await supabase.auth.signOut({ scope: "others" });
-  redirect("/go");
+  redirect(forSociety(next) ? safeNext(next) : "/go");
 }
 
 /** From the "not a staff account" page: sign out, then come back to the console after signing in. */

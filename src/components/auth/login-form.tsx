@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FieldError, FormMessage } from "@/components/ui/misc";
 import { magicLinkSchema, phoneOtpSchema, signInSchema } from "@/lib/validation/auth";
 import { sendMagicLink, sendPhoneOtp, signInWithPassword, verifyPhoneOtp } from "@/app/(auth)/actions";
+import { authHref } from "@/lib/auth/society-entry";
 import type { z } from "zod";
 
 type Msg = { tone: "error" | "success"; text: string } | null;
@@ -43,7 +44,7 @@ function PasswordTab({ next }: { next?: string }) {
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <Label htmlFor="password">Password</Label>
-          <Link href="/forgot-password" className="text-xs font-medium text-secondary-foreground hover:underline">Forgot password?</Link>
+          <Link href={authHref("/forgot-password", next)} className="text-xs font-medium text-secondary-foreground hover:underline">Forgot password?</Link>
         </div>
         <Input id="password" type="password" autoComplete="current-password" aria-invalid={!!form.formState.errors.password} {...form.register("password")} />
         <FieldError message={form.formState.errors.password?.message} />

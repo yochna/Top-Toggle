@@ -31,13 +31,13 @@ function useSubmit() {
   return { pending, msg, run, done };
 }
 
-export function SignUpForm() {
+export function SignUpForm({ next }: { next?: string }) {
   const s = useSubmit();
   const f = useForm<z.infer<typeof signUpSchema>>({ resolver: zodResolver(signUpSchema) });
   const e = f.formState.errors;
   if (s.done && s.msg) return <FormMessage tone="success">{s.msg.text}</FormMessage>;
   return (
-    <form onSubmit={f.handleSubmit((v) => s.run(() => signUp(v)))} className="space-y-4" noValidate>
+    <form onSubmit={f.handleSubmit((v) => s.run(() => signUp(v, next)))} className="space-y-4" noValidate>
       <div className="space-y-1.5">
         <Label htmlFor="fullName">Full name</Label>
         <Input id="fullName" autoComplete="name" aria-invalid={!!e.fullName} {...f.register("fullName")} />
@@ -63,12 +63,12 @@ export function SignUpForm() {
   );
 }
 
-export function ForgotForm() {
+export function ForgotForm({ next }: { next?: string }) {
   const s = useSubmit();
   const f = useForm<z.infer<typeof forgotSchema>>({ resolver: zodResolver(forgotSchema) });
   if (s.done && s.msg) return <FormMessage tone="success">{s.msg.text}</FormMessage>;
   return (
-    <form onSubmit={f.handleSubmit((v) => s.run(() => requestPasswordReset(v)))} className="space-y-4" noValidate>
+    <form onSubmit={f.handleSubmit((v) => s.run(() => requestPasswordReset(v, next)))} className="space-y-4" noValidate>
       <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
         <Input id="email" type="email" autoComplete="email" aria-invalid={!!f.formState.errors.email} {...f.register("email")} />
@@ -80,12 +80,12 @@ export function ForgotForm() {
   );
 }
 
-export function ResetForm() {
+export function ResetForm({ next }: { next?: string }) {
   const s = useSubmit();
   const f = useForm<z.infer<typeof resetSchema>>({ resolver: zodResolver(resetSchema) });
   const e = f.formState.errors;
   return (
-    <form onSubmit={f.handleSubmit((v) => s.run(() => updatePassword(v)))} className="space-y-4" noValidate>
+    <form onSubmit={f.handleSubmit((v) => s.run(() => updatePassword(v, next)))} className="space-y-4" noValidate>
       <div className="space-y-1.5">
         <Label htmlFor="password">New password</Label>
         <Input id="password" type="password" autoComplete="new-password" aria-invalid={!!e.password} {...f.register("password")} />

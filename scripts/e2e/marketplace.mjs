@@ -430,6 +430,24 @@ try {
   await anon.getByRole("button", { name: "Sign in", exact: true }).click();
   await anon.waitForURL("**/society");
   assert(true, "the society's admin lands on their society");
+  // A new account made from Society Admin Login never ends up in the customer's booking page.
+  const fresh = await session(null);
+  await fresh.goto("/society");
+  await fresh.getByRole("link", { name: "Create an account" }).click();
+  await fresh.getByRole("heading", { name: "Create your society admin account" }).waitFor();
+  await fresh.fill("#fullName", "Leela Rao");
+  await fresh.fill("#email", mail("newadmin"));
+  await fresh.fill("#password", pw);
+  await fresh.getByRole("button", { name: "Create account" }).click();
+  await fresh.waitForURL("**/not-society");
+  assert(!must(await admin.from("society_admins").select("*").eq("user_id", must(await admin.from("profiles").select("id").eq("email", mail("newadmin")).single()).id)).length, "signing up as a society admin opens the access page and gives no rights");
+  await snap(fresh, "society-signup");
+  await fresh.goto("/login?next=/society");
+  assert(new URL(fresh.url()).pathname === "/not-society", "someone already signed in keeps the way to the society page too");
+  must(await staffApi.rpc("set_society_admin", { p_society_id: (await admin.from("society_admins").select("society_id").limit(1).single()).data.society_id, p_email: mail("newadmin"), p_active: true }));
+  await fresh.goto("/not-society");
+  await fresh.waitForURL("**/society");
+  assert(true, "once staff link the account, the society page opens");
   await Promise.all([staff.goto("/admin/payments"), cust.goto("/app/account")]);
   await snap(staff, "admin-payments");
 

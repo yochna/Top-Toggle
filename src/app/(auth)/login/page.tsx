@@ -3,10 +3,9 @@ import type { Metadata } from "next";
 import { ArrowRight, Building2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/components/auth/login-form";
+import { authHref, forSociety } from "@/lib/auth/society-entry";
 
 type Query = Promise<{ next?: string; error?: string }>;
-/** Society Admin Login is this same page on its way to /society. It changes the words, not what an account may do. */
-const forSociety = (next?: string) => typeof next === "string" && /^\/society(?=[/?#]|$)/.test(next);
 
 export async function generateMetadata(props: { searchParams: Query }): Promise<Metadata> {
   return { title: forSociety((await props.searchParams).next) ? "Society Admin Login" : "Sign in" };
@@ -22,7 +21,7 @@ export default async function LoginPage(props: { searchParams: Query }) {
         title="Society Admin Login"
         subtitle="Check and approve the Pros who may work in your society."
         footer={<div className="space-y-2">
-          <p>No access yet? <Link href="/signup" className={link}>Create an account</Link>, then ask Tap &amp; Toggle to add your email to your society.</p>
+          <p>No account yet? <Link href={authHref("/signup", next)} className={link}>Create an account</Link>, then ask Tap &amp; Toggle to add your email to your society.</p>
           <p>Not a society admin? <Link href="/login" className={link}>Go to the normal sign in</Link></p>
         </div>}
       >

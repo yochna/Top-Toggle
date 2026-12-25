@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { forSociety } from "@/lib/auth/society-entry";
 import { updateSession } from "@/lib/supabase/middleware";
 
 const PUBLIC = ["/", "/terms", "/privacy"];
@@ -25,7 +26,8 @@ export async function proxy(request: NextRequest) {
 
   if (signedIn && entry) {
     const url = request.nextUrl.clone();
-    url.pathname = "/go";
+    // Somebody already signed in who uses Society Admin Login still wants the society page.
+    url.pathname = forSociety(request.nextUrl.searchParams.get("next")) ? "/society" : "/go";
     url.search = "";
     return NextResponse.redirect(url);
   }
