@@ -3,6 +3,7 @@
 Checked against the code and the live site on 25 December 2026. Prices and rules come from web searches of provider
 and government sites on that date, because the pages themselves could not be opened from the build machine. Check the
 price on the provider's page before you pay. Nothing here is legal or tax advice.
+**Must** means we advise it before launch. It does not mean a law requires it: section 3 lists what is still unverified.
 
 **Verdict: not ready for real customers yet.** The code is built and tested, but the items marked **Must** below are open.
 The new version is on the review branch. The live site still runs the old version.
@@ -135,27 +136,28 @@ Then Deployments → latest → Redeploy.
 
 ### 2.11 Phone numbers
 - Staff or the society admin **call the number**. The app records that the call was made. This is not a code sent by SMS.
-- SMS sign-in is optional: Supabase → Authentication → Providers → Phone, with Twilio or MSG91. Sending SMS in India also needs sender and template registration (DLT) with a telecom operator. No Vercel name.
+- SMS sign-in is optional: Supabase → Authentication → Providers → Phone, with Twilio or MSG91. Ask the SMS provider whether you need sender and template registration (DLT) in India; not verified here. No Vercel name.
 
 ---
 
 ## 3. Is the business ready?
 
-The "Ask" column says who can tell you whether a rule applies to you.
+**None of the legal or tax points below is confirmed for this business.** They come from search summaries, not the full
+legal texts. The "Ask" column says who can tell you whether a rule applies to you.
 
 | Area | What the site has | Gap | Ask |
 |---|---|---|---|
-| **Who runs it** | Business name and support contact on receipts | Legal name, address and customer care contact are not on the site. The Consumer Protection (E-Commerce) Rules 2020 ask for them | Lawyer |
-| **Grievance officer** | Complaints with history, and photos | No name or contact published. The rules ask for an answer within 48 hours and a solution within one month; the app doesn't count these. **Amended rules start 1 January 2027**: a copy of the complaint for the customer and joining the National Consumer Helpline process | Lawyer |
+| **Who runs it** | Business name and support contact on receipts | Legal name, address and customer care contact are not on the site. The Consumer Protection (E-Commerce) Rules 2020 appear to ask for them. Unverified: whether they cover you | Lawyer |
+| **Grievance officer** | Complaints with history, and photos | No name or contact published. If the 2020 rules cover you, they are reported to ask for an answer within 48 hours and a solution within one month; the app doesn't count these. A government press release says **amended rules start on 1 January 2027**, with a copy of the complaint for the customer and a National Consumer Helpline step. Unverified: the exact duties in the gazette | Lawyer |
 | **Refund and cancellation** | Free until approval, then staff decide | No separate policy page. It doesn't say when a visit charge is returned or how many days it takes. Razorpay may want one too | You decide, lawyer checks |
 | **Terms** | One short page | Nothing on liability, damage, warranty, Pro's status, disputes or which court | Lawyer |
 | **Agreement with Pros** | Join form and checks | No contract: share, payout day, behaviour, suspension, tax | Lawyer |
 | **Pro checks** | Photo ID, photo match, phone call, society approval | Police check is an option, not a must. You decide | You |
-| **Privacy (DPDP)** | A detailed notice | No contact. Deleting an account is by request, done by hand. No fixed time for deleting ID documents. Main duties are reported to start in May 2027 | Lawyer |
-| **GST** | Receipts, not tax invoices; no GST number or tax line | Services such as plumbing and carpentry sold through a platform can make **the platform** pay the GST under section 9(5), whatever its size | CA, **before the first sale** |
-| **Tax on Pro payouts** | Payout record with share and reference | The app works out no TDS | CA |
+| **Privacy (DPDP)** | A detailed notice | No contact. Deleting an account is by request, done by hand. No fixed time for deleting ID documents. Main duties are reported to start in May 2027. Unverified: that date, and how long to keep IDs and records | Lawyer |
+| **GST** | Receipts, not tax invoices; no GST number or tax line | Section 9(5) may make **the platform** pay the GST on services such as plumbing and carpentry. The copy we found is updated only to January 2019 and has an exception for Pros who must register themselves. Unverified: the current text, whether you must register, and which of your services are covered | CA, before the first sale |
+| **Tax on Pro payouts** | Payout record with share and reference | The app works out no TDS. For platforms it is reported as 0.1%, with a ₹5 lakh exemption for individuals. Unverified: sources conflict on the limit, and whether it applies to you | CA |
 | **Holding Pros' money** | You collect, then pay the Pro's share by hand | Ask if your flow needs a payment aggregator product such as Route | Razorpay and CA |
-| **Gig worker fund** | Nothing | The Code on Social Security may ask platforms for 1–2% of turnover | CA |
+| **Gig worker fund** | Nothing | The Code on Social Security is reported to ask some platforms for 1–2% of turnover. Unverified: whether you are covered, and from when | CA |
 | **Insurance** | Nothing | Damage in a customer's home, injury to a Pro | Insurance adviser |
 
 ### Daily work for your team
@@ -165,7 +167,7 @@ The "Ask" column says who can tell you whether a rule applies to you.
 | Approve requests, choose a Pro | Jobs | Within 15 minutes (the alert time) |
 | Match visit charges with the bank | Visit charges | Several times a day; Pros wait for it |
 | Late or failed visits, no-shows | Jobs and Notifications | All day |
-| Complaints | Complaints | Same day, always within 48 hours |
+| Complaints | Complaints | Same day, aim for within 48 hours |
 | Refunds | The job, then Payments | Same day; send the money, then record it with its reference |
 | Pay Pros and match totals | Payouts, Reports | Weekly, or the day you promise |
 | Suspend an unsafe Pro | Pros, and tell the society | At once; move their open jobs |
@@ -220,13 +222,13 @@ Emergencies: the site tells people to call 112. Decide who answers your support 
 
 | Who | What for | Must? |
 |---|---|---|
-| CA | GST registration and section 9(5), TDS, invoices, gig worker fund | **Must**, before the first sale |
-| Lawyer | Terms, privacy, refunds, Pro agreement, grievance duties, the 1 January 2027 changes | **Must** |
+| CA | Whether and how GST registration, section 9(5), TDS, invoices and the gig worker fund apply | **Must** (our advice), before the first sale |
+| Lawyer | Terms, privacy, refunds, Pro agreement; whether the e-commerce and data rules apply | **Must** (our advice) |
 | Resend | Domain shows Verified | **Must** |
 | Bank | UPI ID in the business name | **Must**, unless you use Razorpay |
 | Razorpay | Account activation, and the answer about Pros' shares | Only for online payment |
 | Meta | Template approval, maybe business verification | Only for WhatsApp |
-| Telecom operator (DLT) | SMS sender and text | Only for SMS |
+| SMS provider | Whether DLT registration is needed | Only for SMS |
 | Insurer | Liability cover | Advised |
 
 ---
