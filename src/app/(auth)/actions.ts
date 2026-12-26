@@ -6,7 +6,7 @@ import { publicEnv } from "@/lib/env";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { fail, fromZod, type ActionResult } from "@/lib/actions";
 import { safeNext } from "@/lib/validation/common";
-import { authHref, forSociety } from "@/lib/auth/society-entry";
+import { authHref, keepsNext } from "@/lib/auth/society-entry";
 import { PASSWORD_CHANGE_WINDOW, secondsSinceSignIn } from "@/lib/auth/recent";
 import {
   forgotSchema,
@@ -99,7 +99,7 @@ export async function signUp(input: unknown, next?: string): Promise<ActionResul
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) return fromZod(parsed.error);
   const { email, password, fullName } = parsed.data;
-  const home = forSociety(next) ? safeNext(next) : "/go";
+  const home = keepsNext(next) ? safeNext(next) : "/go";
   const ip = await clientIp();
   if (!(await allowed([`signup:${ip}`, 5, 60], [`mail-to:${email}`, 8, 60]))) return fail(TOO_MANY);
 
@@ -152,7 +152,7 @@ export async function updatePassword(input: unknown, next?: string): Promise<Act
   }
   // Anyone else signed in with the old password is signed out.
   await supabase.auth.signOut({ scope: "others" });
-  redirect(forSociety(next) ? safeNext(next) : "/go");
+  redirect(keepsNext(next) ? safeNext(next) : "/go");
 }
 
 /** From the "not a staff account" page: sign out, then come back to the console after signing in. */

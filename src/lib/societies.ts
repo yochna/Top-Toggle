@@ -22,7 +22,7 @@ export type SocietyOverview = {
   counts: Partial<Record<MembershipStatus, number>>;
   jobs: { active: number; completed: number; completed_30d: number };
   pros: { id: string; name: string; photo_path: string | null; status: MembershipStatus; applied_at: string; decided_at: string | null; added_by_admin: boolean; account_status: ProStatus; cleared: boolean; left: number; skills: string[]; jobs: number; rating: number | null }[];
-  invites: { id: string; name: string; phone: string; created_at: string }[];
+  invites: { id: string; name: string; phone: string; created_at: string; token: string }[];
   activity: { id: number; membership_id: string; pro: string; event: string; note: string | null; created_at: string; actor: string | null }[];
 };
 export type SocietyProDetail = {
@@ -44,6 +44,12 @@ async function read<T>(fn: string, args: Record<string, unknown> = {}): Promise<
   const { data, error } = await (await createClient()).rpc(fn, args);
   if (error) throw new Error(error.message);
   return data as T;
+}
+
+export type SocietyInvite = { society_id: string; society: string; area: string; pincode: string; name: string; phone: string; skills: string[] };
+/** The society admin's link. Null when it is used, removed, too old or someone else's. */
+export async function openSocietyInvite(token: string | undefined): Promise<SocietyInvite | null> {
+  return token && /^[0-9a-f-]{36}$/.test(token) ? read<SocietyInvite | null>("open_society_invite", { p_token: token }) : null;
 }
 
 /** Where the signed-in Pro has applied, and who has invited them. */

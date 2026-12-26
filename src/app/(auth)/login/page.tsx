@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight, Building2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { DemoLogin } from "@/components/auth/demo-login";
 import { LoginForm } from "@/components/auth/login-form";
+import { DEMO_ROLES, demoOn } from "@/lib/demo";
 import { authHref, forSociety } from "@/lib/auth/society-entry";
 
 type Query = Promise<{ next?: string; error?: string }>;
@@ -13,8 +15,12 @@ export async function generateMetadata(props: { searchParams: Query }): Promise<
 
 const link = "font-medium text-secondary-foreground hover:underline";
 
+// The first demo sign-in makes its data.
+export const maxDuration = 60;
+
 export default async function LoginPage(props: { searchParams: Query }) {
   const { next, error } = await props.searchParams;
+  const demo = demoOn() && <DemoLogin roles={Object.entries(DEMO_ROLES).map(([key, r]) => ({ key, label: r.label, hint: r.hint }))} />;
   if (forSociety(next)) {
     return (
       <AuthShell
@@ -25,7 +31,7 @@ export default async function LoginPage(props: { searchParams: Query }) {
           <p>Not a society admin? <Link href="/login" className={link}>Go to the normal sign in</Link></p>
         </div>}
       >
-        <LoginForm next={next} error={error} />
+        {demo}<LoginForm next={next} error={error} />
       </AuthShell>
     );
   }
@@ -42,7 +48,7 @@ export default async function LoginPage(props: { searchParams: Query }) {
         </Link>
       </div>}
     >
-      <LoginForm next={next} error={error} />
+      {demo}<LoginForm next={next} error={error} />
     </AuthShell>
   );
 }

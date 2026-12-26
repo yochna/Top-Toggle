@@ -42,6 +42,7 @@ export const inviteSchema = z.object({
   phone: phoneSchema,
   email: z.union([z.literal(""), emailSchema]).optional().transform((v) => v || null),
   note: reason,
+  skills: z.array(uuidSchema).min(1, "Choose what work they do").max(20),
 });
 export const setCheckSchema = z
   .object({ membershipId: uuidSchema, item: z.string().min(1).max(60), state: z.enum(["pending", "verified", "rejected"]), note: reason })

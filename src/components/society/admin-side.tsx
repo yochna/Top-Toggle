@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, FileText, UserPlus, X } from "lucide-react";
+import { Check, Copy, FileText, MessageCircle, UserPlus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -13,33 +13,76 @@ import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/bookings";
 import { DOCUMENT_KIND_LABEL, DOCUMENT_STATE } from "@/lib/pro-status";
+import { inviteText } from "@/lib/invite-link";
+import { waMeLink, waShareLink } from "@/lib/waLinks";
 import { cancelInvite, decideMembership, invitePro, openSocietyDocument, reviewSocietyDocument, saveReviewNotes, setCheck } from "@/lib/actions/societies";
 import type { MembershipStatus, SocietyProDetail } from "@/lib/societies";
 
-export function InviteProDialog({ societyId }: { societyId: string }) {
+/** WhatsApp or copy. Nothing is sent until the admin taps. */
+export function ShareInvite({ name, phone, society, link, small }: { name: string; phone: string; society: string; link: string; small?: boolean }) {
+  const text = inviteText(name, society, link);
+  const size = small ? "sm" : "lg";
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button asChild size={size} variant={small ? "outline" : "default"}><a href={waMeLink(phone, text) || waShareLink(text)} target="_blank" rel="noopener noreferrer" aria-label={`Send the link to ${name} on WhatsApp`}><MessageCircle />{small ? "Send link" : "Send on WhatsApp"}</a></Button>
+      <Button size={size} variant={small ? "ghost" : "outline"} aria-label={`Copy the link for ${name}`} onClick={() => navigator.clipboard.writeText(link).then(() => toast.success("Link copied."), () => toast.error("Couldn't copy. Use WhatsApp instead."))}><Copy />Copy link</Button>
+    </div>
+  );
+}
+
+const BLANK = { name: "", phone: "", email: "", note: "", skills: [] as string[] };
+export function InviteProDialog({ societyId, society, trades }: { societyId: string; society: string; trades: { id: string; name: string }[] }) {
   const [open, setOpen] = useState(false);
-  const [v, setV] = useState({ name: "", phone: "", email: "", note: "" });
+  const [v, setV] = useState(BLANK);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [added, setAdded] = useState<{ name: string; phone: string; link: string } | null>(null);
   const { pending, run } = useAction();
-  const field = (k: keyof typeof v, label: string, props: React.ComponentProps<typeof Input> = {}) => (
+  const field = (k: "name" | "phone" | "email" | "note", label: string, props: React.ComponentProps<typeof Input> = {}) => (
     <div className="space-y-1.5"><Label htmlFor={`invite-${k}`}>{label}</Label><Input id={`invite-${k}`} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} aria-invalid={!!errors[k]} {...props} /><FieldError message={errors[k]} /></div>
   );
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setV(BLANK); setErrors({}); setAdded(null); } }}>
       <DialogTrigger asChild><Button><UserPlus />Add a Pro</Button></DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>Add a Pro</DialogTitle><DialogDescription>Adding someone doesn&apos;t approve them. They sign up, accept, and then you complete every check.</DialogDescription></DialogHeader>
-        <form id="invite" className="space-y-4" onSubmit={(e) => {
-          e.preventDefault();
-          setErrors({});
-          run(async () => { const r = await invitePro({ societyId, ...v }); if (!r.ok && r.fieldErrors) setErrors(r.fieldErrors); return r; }, { onSuccess: () => { setOpen(false); setV({ name: "", phone: "", email: "", note: "" }); } });
-        }}>
-          {field("name", "Full name", { autoComplete: "off" })}
-          {field("phone", "Phone number", { inputMode: "tel", autoComplete: "off" })}
-          {field("email", "Email (optional)", { type: "email", autoComplete: "off" })}
-          {field("note", "Note for your records (optional)", { maxLength: 500 })}
-        </form>
-        <DialogFooter><Button type="submit" form="invite" loading={pending}>Add Pro</Button></DialogFooter>
+        {added ? (
+          <>
+            <DialogHeader><DialogTitle>Now send {added.name} their link</DialogTitle><DialogDescription>It opens their form with these details filled in. Only one person can use it, within 30 days.</DialogDescription></DialogHeader>
+            <ShareInvite {...added} society={society} />
+            <ol className="space-y-2 text-sm">
+              {["They create an account and add a photo ID.", "You get an alert. Open the ID, meet or call them, and complete every check.", "Press Approve. Only then can they get jobs."].map((t, i) => (
+                <li key={t} className="flex gap-3"><span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">{i + 1}</span><span className="pt-0.5">{t}</span></li>
+              ))}
+            </ol>
+            <DialogFooter><Button variant="outline" onClick={() => setOpen(false)}>Done</Button></DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader><DialogTitle>Add a Pro you trust</DialogTitle><DialogDescription>Adding someone doesn&apos;t approve them. You still check their photo ID and details before their first job.</DialogDescription></DialogHeader>
+            <form id="invite" noValidate className="space-y-4" onSubmit={(e) => {
+              e.preventDefault();
+              setErrors({});
+              run(async () => { const r = await invitePro({ societyId, ...v }); if (!r.ok && r.fieldErrors) setErrors(r.fieldErrors); return r; }, { onSuccess: (r) => { if (r.ok && r.data) setAdded({ name: v.name.trim(), phone: v.phone, link: r.data.link }); } });
+            }}>
+              <fieldset className="space-y-1.5">
+                <legend className="text-sm font-medium">What work do they do?</legend>
+                <div className="flex flex-wrap gap-2">
+                  {trades.map((t) => {
+                    const on = v.skills.includes(t.id);
+                    return <button key={t.id} type="button" aria-pressed={on} onClick={() => setV({ ...v, skills: on ? v.skills.filter((x) => x !== t.id) : [...v.skills, t.id] })} className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium", on ? "border-transparent bg-brand-deep text-white" : "bg-card hover:border-primary/40")}>{on && <Check className="h-4 w-4" aria-hidden />}{t.name}</button>;
+                  })}
+                </div>
+                <FieldError message={errors.skills} />
+              </fieldset>
+              {field("name", "Full name", { autoComplete: "off" })}
+              {field("phone", "Phone number", { inputMode: "tel", autoComplete: "off" })}
+              <details><summary className="cursor-pointer py-2 text-sm font-medium">More details (optional)</summary><div className="space-y-4 pt-2">
+                {field("email", "Email", { type: "email", autoComplete: "off" })}
+                {field("note", "Note for your records", { maxLength: 500 })}
+              </div></details>
+            </form>
+            <DialogFooter><Button type="submit" form="invite" loading={pending}>Add Pro</Button></DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

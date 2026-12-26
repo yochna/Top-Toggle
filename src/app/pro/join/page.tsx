@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { requireUser } from "@/lib/auth/context";
 import { getCatalogue } from "@/lib/catalogue";
 import { getMyPro, listMyDocuments, proSettings } from "@/lib/pro";
+import { getMySocieties, openSocietyInvite } from "@/lib/societies";
 import { AutoRefresh } from "@/components/booking/auto-refresh";
 import { DocumentUpload, SubmitApplication } from "@/components/pro/documents";
 import { ProProfileForm } from "@/components/pro/profile-form";
@@ -29,18 +30,20 @@ function Steps({ current }: { current: number }) {
   );
 }
 
-export default async function JoinPage(props: { searchParams: Promise<{ edit?: string }> }) {
+export default async function JoinPage(props: { searchParams: Promise<{ edit?: string; invite?: string }> }) {
   const searchParams = await props.searchParams;
   const ctx = await requireUser();
   if (ctx.isStaff) redirect("/admin");
-  const [pro, cats, settings] = await Promise.all([getMyPro(), getCatalogue(), proSettings()]);
+  const [pro, cats, settings, invite] = await Promise.all([getMyPro(), getCatalogue(), proSettings(), openSocietyInvite(searchParams.invite)]);
   if (pro && ["suspended", "deactivated"].includes(pro.status)) redirect("/pro");
   const editing = searchParams.edit === "1";
-  if (pro?.status === "approved" && !editing) redirect("/pro");
+  if (pro?.status === "approved" && !editing) redirect(invite ? "/pro/society" : "/pro");
+  const badLink = searchParams.invite && !invite && <p className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">This invitation link has been used or has ended. You can still sign up, or ask the society for a new link.</p>;
 
   // Second step: documents, then submit for review.
   if (pro && !editing) {
-    const documents = await listMyDocuments(pro.id);
+    const [documents, mine] = await Promise.all([listMyDocuments(pro.id), getMySocieties()]);
+    const from = mine.invites[0];
     const hasId = documents.some((d) => d.kind === "id_proof" && d.state !== "rejected");
     const waiting = pro.status === "pending";
     return (
@@ -63,7 +66,7 @@ export default async function JoinPage(props: { searchParams: Promise<{ edit?: s
             </details>
           </>
         ) : <DocumentUpload userId={ctx.userId} documents={documents} />}
-        {(pro.status === "draft" || pro.status === "rejected") && <SubmitApplication ready={hasId} label={pro.status === "rejected" ? "Submit again" : "Submit for review"} />}
+        {(pro.status === "draft" || pro.status === "rejected") && <SubmitApplication ready={hasId} label={pro.status === "rejected" ? "Submit again" : from ? `Send to ${from.name}` : "Submit for review"} society={from && { id: from.society_id, name: from.name }} />}
         <p className="text-center text-sm"><Link className="text-muted-foreground underline underline-offset-4" href="/pro/join?edit=1">Edit my details</Link></p>
       </div>
     );
@@ -71,6 +74,8 @@ export default async function JoinPage(props: { searchParams: Promise<{ edit?: s
 
   return (
     <div className="mx-auto max-w-2xl">
+      {badLink}
+      {invite && !pro && <p className="mb-6 rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground"><span className="font-semibold">{invite.society} added you.</span> We&apos;ve filled in what they told us. Correct anything that&apos;s wrong.</p>}
       {pro?.status !== "approved" && <Steps current={0} />}
       <div className="animate-rise">
         <h1 className="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em]">
@@ -87,15 +92,15 @@ export default async function JoinPage(props: { searchParams: Promise<{ edit?: s
           skills={cats.map((c) => ({ id: c.id, name: c.name, icon: c.icon }))}
           maxRadiusKm={settings.maxRadiusKm}
           submitLabel={pro ? "Save changes" : "Save and continue"}
-          next={pro?.status === "approved" ? "/pro/profile" : "/pro/join"}
+          next={pro?.status === "approved" ? "/pro/profile" : invite ? `/pro/join?invite=${searchParams.invite}` : "/pro/join"}
           initial={{
             fullName: pro?.fullName ?? ctx.profile?.full_name ?? "",
-            phone: pro?.phone ?? ctx.phone ?? "",
+            phone: pro?.phone ?? ctx.phone ?? invite?.phone ?? "",
             bio: pro?.bio ?? "",
             experienceYears: pro?.experienceYears ?? 0,
-            skills: pro?.skills ?? [],
-            baseArea: pro?.baseArea ?? "",
-            basePincode: pro?.basePincode ?? "",
+            skills: pro?.skills ?? cats.filter((c) => invite?.skills.includes(c.id)).map((c) => c.id),
+            baseArea: pro?.baseArea ?? invite?.area ?? "",
+            basePincode: pro?.basePincode ?? invite?.pincode ?? "",
             baseLat: pro?.baseLat ?? null,
             baseLng: pro?.baseLng ?? null,
             radiusKm: pro?.radiusKm ?? settings.defaultRadiusKm,

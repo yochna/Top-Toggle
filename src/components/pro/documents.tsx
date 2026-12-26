@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
 import { addProDocument, submitProApplication } from "@/lib/actions/pro";
 import { useAction } from "@/lib/use-action";
+import { applyToSociety } from "@/lib/actions/societies";
 import { DOCUMENT_KINDS, DOCUMENT_KIND_LABEL, DOCUMENT_STATE, DOCUMENT_TYPES, MAX_DOCUMENT_BYTES } from "@/lib/pro-status";
 
 type Doc = { id: string; kind: string; state: "pending" | "verified" | "rejected"; review_note: string | null };
@@ -65,18 +66,20 @@ export function DocumentUpload({ userId, documents }: { userId: string; document
         </div>
         <input ref={input} type="file" accept={DOCUMENT_TYPES.join(",")} className="sr-only" id="doc-file" aria-label="Document file" onChange={(e) => onFile(e.target.files?.[0])} />
         <Button type="button" variant="outline" loading={busy} onClick={() => input.current?.click()}><Upload />Upload</Button>
-        <p className="w-full text-xs text-muted-foreground">JPG, PNG, WebP or PDF, up to 10 MB. Only the staff who verify Pros can open it. Customers never see it.</p>
+        <p className="w-full text-xs text-muted-foreground">JPG, PNG, WebP or PDF, up to 10 MB. Only the people who verify Pros can open it. Customers never see it.</p>
       </div>
     </div>
   );
 }
 
-export function SubmitApplication({ ready, label }: { ready: boolean; label: string }) {
+/** With `society`, one tap also sends it to the society that added them. */
+export function SubmitApplication({ ready, label, society }: { ready: boolean; label: string; society?: { id: string; name: string } }) {
   const { pending, run } = useAction();
   const router = useRouter();
   return (
     <div className="space-y-2">
-      <Button size="lg" className="w-full" loading={pending} disabled={!ready} onClick={() => run(() => submitProApplication(), { onSuccess: () => router.push("/pro") })}>{label}</Button>
+      <Button size="lg" className="w-full" loading={pending} disabled={!ready} onClick={() => run(async () => { const r = await submitProApplication(); return r.ok && society ? applyToSociety(society.id) : r; }, { onSuccess: () => router.push(society ? "/pro/society" : "/pro") })}>{label}</Button>
+      {society && <p className="text-sm text-muted-foreground">{society.name}&apos;s admin will see your profile and photo ID, so they can check them.</p>}
       {!ready && <p className="text-center text-xs text-muted-foreground">Upload a photo ID first.</p>}
     </div>
   );

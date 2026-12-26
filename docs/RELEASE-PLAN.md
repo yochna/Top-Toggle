@@ -239,8 +239,16 @@ If your Supabase plan has daily backups, Dashboard → Database → Backups is e
 
 ## Next release: society admins ask for access on the website
 
-`20261231001500_mk_society_requests` is **not applied to the live database yet**. It adds one table (`society_access_requests`), three functions and one trigger. No existing row changes, and the app that is live now keeps working with it.
+`20261231001500_mk_society_requests` was applied on 26 December 2026. It adds one table (`society_access_requests`), three functions and one trigger. No existing row changes, and the app that is live now keeps working with it.
 
 1. Back up, then preview: only this file may be listed. Then push it.
 2. Publish the app. The new app needs the table, so the database goes first.
 3. Going back: redeploy the previous version. The table can stay.
+
+## Next release: society admins add Pros by link, and a demo site
+
+`20261231001600_mk_invite_links` is **not applied to the live database yet**. It adds three columns to `society_invites` and two functions. Existing approvals and bookings don't change, and the app that is live now keeps working with it. Back up, preview (only this file), push it, then publish the app.
+
+**Demo sign-in.** `DEMO_LOGIN=on` shows one-tap sign-in on `/login`. It works only on a Preview deployment with a separate Supabase project. The code refuses the live website and the live database whatever is set. The first tap makes the demo people and data. Demo accounts have no password. Set `DEMO_LOGIN` for **Preview** only, together with the staging values from part A.
+
+**Region.** The app runs in Washington (`iad1`). Set it to the region of the Supabase project in `vercel.json`, for example `"regions": ["bom1"]` for Mumbai.

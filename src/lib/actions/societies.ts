@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authorize } from "@/lib/auth/authorize";
 import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
 import { uuidSchema } from "@/lib/validation/common";
+import { inviteLink } from "@/lib/invite-link";
 import { checkItemSchema, decideSchema, inviteSchema, setCheckSchema, societyAccessSchema, societyAdminSchema, societyDecisionSchema, societySchema } from "@/lib/validation/societies";
 
 // Who may do what is decided in the database: a society admin reaches only
@@ -38,13 +39,17 @@ export async function declineSocietyInvite(societyId: string): Promise<ActionRes
 }
 
 // --- The society's admin -------------------------------------------------------
-export async function invitePro(input: unknown): Promise<ActionResult> {
+/** Returns the link to send them. It fills in their form and approves nothing. */
+export async function invitePro(input: unknown): Promise<ActionResult<{ link: string }>> {
   const r = await reviewer();
   if (!r.ok) return fail(r.error);
   const p = inviteSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
   const v = p.data;
-  return call({}, "society_invite_pro", { p_society_id: v.societyId, p_name: v.name, p_phone: v.phone, p_email: v.email, p_note: v.note }, "Added. They still need to sign up, accept, and pass every check.", ["/society"], "Could not add this Pro.");
+  const { data, error } = await (await createClient()).rpc("society_add_pro", { p_society_id: v.societyId, p_name: v.name, p_phone: v.phone, p_email: v.email, p_note: v.note, p_skills: v.skills });
+  if (error) return fromDbError(error, "Could not add this Pro.");
+  revalidatePath("/society", "layout");
+  return { ok: true, data: { link: inviteLink(data as string) } };
 }
 export async function cancelInvite(id: string): Promise<ActionResult> {
   const r = await reviewer();
