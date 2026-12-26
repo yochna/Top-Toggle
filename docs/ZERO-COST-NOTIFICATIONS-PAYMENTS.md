@@ -1,6 +1,6 @@
 # Zero-cost notifications and payments
 
-Checked 26 December 2026. Branch `feature/zero-cost-notify-pay`. **Not live yet.**
+Checked 26 December 2026. Branch `feature/zero-cost-notify-pay`. Live since 26 December 2026.
 
 **How far to trust the prices.** The provider pages could not be opened from the build machine. Prices come from what those pages showed in web search.
 **V** = the provider's own page. **T** = another site, or sources disagree. **A** = our own estimate. Open the linked page before you sign up or pay. We assume $1 = ₹90 (A).

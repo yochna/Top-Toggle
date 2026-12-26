@@ -15,7 +15,7 @@ import { paymentsConfig } from "@/lib/payments/service";
 import { publicVisitCharges } from "@/lib/visit-fee";
 import { SocietyTrust } from "@/components/marketing/society-trust";
 import { FeedbackForm } from "@/components/feedback/feedback-form";
-import { getCheckLabels } from "@/lib/societies";
+import { getRequiredChecks } from "@/lib/societies";
 import { PincodeCheck } from "@/components/marketing/pincode-check";
 import { getCatalogue, getServedAreas, type CatalogueCategory, type ServedArea } from "@/lib/catalogue";
 
@@ -122,7 +122,7 @@ const H2 = "text-balance text-[2rem] font-extrabold leading-[1.1] tracking-[-0.0
 const WRAP = "mx-auto max-w-[1240px] px-5 lg:px-8";
 
 export default async function LandingPage() {
-  const [catalogue, areas, charges, checks] = await Promise.all([safe(getCatalogue), safe(getServedAreas), safe(publicVisitCharges), safe(getCheckLabels)]);
+  const [catalogue, areas, charges, checks] = await Promise.all([safe(getCatalogue), safe(getServedAreas), safe(publicVisitCharges), safe(async () => (await getRequiredChecks()).map((c) => c.label))]);
   const charge = charges?.standard ?? 0;
   const urgent = charges?.urgent && charges.urgent !== charge && catalogue?.some((c) => c.allowEmergency) ? inr(charges.urgent) : null;
   const visit = charge ? `A ${inr(charge)} visit charge` : "The visit charge";

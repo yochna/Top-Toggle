@@ -259,4 +259,14 @@ If your Supabase plan has daily backups, Dashboard → Database → Backups is e
 
 ## Next release: free alerts
 
-`20261231001700_mk_free_alerts` is **not applied to the live database yet**. It adds one table (`alert_worker`), two timers and two alerts, and makes email a fallback. No booking or payment changes, and the app that is live now keeps working with it. Steps, costs and what is untested: `docs/ZERO-COST-NOTIFICATIONS-PAYMENTS.md`.
+`20261231001700_mk_free_alerts` was applied on 26 December 2026. It adds one table (`alert_worker`), two timers and two alerts, and makes email a fallback. No booking or payment changes, and the app that is live now keeps working with it. Steps, costs and what is untested: `docs/ZERO-COST-NOTIFICATIONS-PAYMENTS.md`.
+
+## Next release: society admins add a Pro with the complete verification
+
+`20261231001800_mk_society_adds_pro` is **not applied to the live database yet**. It adds five columns to `society_invites`, one table (`society_invite_documents`), two file rules, one trigger and the functions behind the new form. Existing Pros, approvals and bookings don't change, and the app that is live now keeps working with it. Back up, preview (only this file), push it, then publish the app.
+
+- **The society admin** fills in contact, work, area, photo ID, every required check with a note, and confirms the Pro agreed. Then they send the private link.
+- **The Pro** makes their own account, checks the details and adds their own UPI ID.
+- **The society admin** still presses Approve. The saved checks are used only if the Pro opened that link (or has the confirmed email) and kept the same name and phone number. Otherwise every check starts empty.
+- Changing a name or phone number before approval clears the identity, photo and phone checks.
+- Photo IDs from links that were removed, declined or never used are deleted by the daily job. The link works for 30 days.

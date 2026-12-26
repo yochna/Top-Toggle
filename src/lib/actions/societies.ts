@@ -6,7 +6,7 @@ import { authorize } from "@/lib/auth/authorize";
 import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
 import { uuidSchema } from "@/lib/validation/common";
 import { inviteLink } from "@/lib/invite-link";
-import { checkItemSchema, decideSchema, inviteSchema, setCheckSchema, societyAccessSchema, societyAdminSchema, societyDecisionSchema, societySchema } from "@/lib/validation/societies";
+import { addProSchema, checkItemSchema, decideSchema, setCheckSchema, societyAccessSchema, societyAdminSchema, societyDecisionSchema, societySchema } from "@/lib/validation/societies";
 
 // Who may do what is decided in the database: a society admin reaches only
 // their own society, and nobody can approve themselves.
@@ -40,13 +40,17 @@ export async function declineSocietyInvite(societyId: string): Promise<ActionRes
 
 // --- The society's admin -------------------------------------------------------
 /** Returns the link to send them. It fills in their form and approves nothing. */
-export async function invitePro(input: unknown): Promise<ActionResult<{ link: string }>> {
+/** Adds a Pro with the complete verification. Returns the private link to send them. */
+export async function addPro(input: unknown): Promise<ActionResult<{ link: string }>> {
   const r = await reviewer();
   if (!r.ok) return fail(r.error);
-  const p = inviteSchema.safeParse(input);
+  const p = addProSchema.safeParse(input);
   if (!p.success) return fromZod(p.error);
   const v = p.data;
-  const { data, error } = await (await createClient()).rpc("society_add_pro", { p_society_id: v.societyId, p_name: v.name, p_phone: v.phone, p_email: v.email, p_note: v.note, p_skills: v.skills });
+  const { data, error } = await (await createClient()).rpc("society_add_verified_pro", {
+    p_society_id: v.societyId, p_name: v.name, p_phone: v.phone, p_email: v.email, p_skills: v.skills, p_experience_years: v.experienceYears,
+    p_area: v.area, p_pincode: v.pincode, p_documents: v.documents, p_checks: v.checks, p_agreed: v.agreed,
+  });
   if (error) return fromDbError(error, "Could not add this Pro.");
   revalidatePath("/society", "layout");
   return { ok: true, data: { link: inviteLink(data as string) } };

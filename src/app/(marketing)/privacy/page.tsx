@@ -21,7 +21,7 @@ export default function PrivacyPage() {
           <h2 className="text-lg font-semibold">What we collect</h2>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             <li>Name, mobile number and/or email, and the addresses you save — to identify you and send the right Pro to your home.</li>
-            <li>For Pros: skills, base location, travel radius and the ID documents you upload for verification, and the notes a society admin makes while checking you.</li>
+            <li>For Pros: skills, base location, travel radius and the ID documents you upload for verification, or that a society admin uploads with your permission, and the notes a society admin makes while checking you.</li>
             <li>Service requests, photos you upload, appointment times, estimates, payments and ratings. For the visit charge: the UPI reference you enter and a screenshot if you add one. A profile photo, if you choose to add one.</li>
             <li>Your phone&apos;s location at the moment a Pro taps &ldquo;I&apos;ve arrived&rdquo; (Pros only), kept as proof of the visit.</li>
             <li>If you message us on WhatsApp: your number and the messages, deleted after 90 days.</li>

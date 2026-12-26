@@ -9,7 +9,7 @@ export const MEMBERSHIP: Record<MembershipStatus, readonly [string, "amber" | "g
   pending: ["Being checked", "amber"], approved: ["Approved", "green"], rejected: ["Not approved", "red"], suspended: ["Paused", "red"], revoked: ["Withdrawn", "neutral"],
 };
 export const SOCIETY_EVENT: Record<string, string> = {
-  applied: "Applied", accepted_invite: "Accepted the invite and applied", approve: "Approved", reject: "Not approved", suspend: "Approval paused", reinstate: "Approval restored", revoke: "Approval withdrawn",
+  applied: "Applied", accepted_invite: "Accepted the invite and applied", prechecked: "Checks filled in when they were added", approve: "Approved", reject: "Not approved", suspend: "Approval paused", reinstate: "Approval restored", revoke: "Approval withdrawn",
   reopen: "Checks started again", check_verified: "Check passed", check_rejected: "Check failed", check_pending: "Check cleared", back_to_pending: "Back to being checked", new_check: "New check to do",
 };
 
@@ -22,7 +22,7 @@ export type SocietyOverview = {
   counts: Partial<Record<MembershipStatus, number>>;
   jobs: { active: number; completed: number; completed_30d: number };
   pros: { id: string; name: string; photo_path: string | null; status: MembershipStatus; applied_at: string; decided_at: string | null; added_by_admin: boolean; account_status: ProStatus; cleared: boolean; left: number; skills: string[]; jobs: number; rating: number | null }[];
-  invites: { id: string; name: string; phone: string; created_at: string; token: string }[];
+  invites: { id: string; name: string; phone: string; created_at: string; token: string; verified: boolean }[];
   activity: { id: number; membership_id: string; pro: string; event: string; note: string | null; created_at: string; actor: string | null }[];
 };
 export type SocietyProDetail = {
@@ -46,7 +46,7 @@ async function read<T>(fn: string, args: Record<string, unknown> = {}): Promise<
   return data as T;
 }
 
-export type SocietyInvite = { society_id: string; society: string; area: string; pincode: string; name: string; phone: string; skills: string[] };
+export type SocietyInvite = { society_id: string; society: string; area: string; pincode: string; name: string; phone: string; skills: string[]; verified: boolean; experience_years: number | null; base_area: string | null; base_pincode: string | null };
 /** The society admin's link. Null when it is used, removed, too old or someone else's. */
 export async function openSocietyInvite(token: string | undefined): Promise<SocietyInvite | null> {
   return token && /^[0-9a-f-]{36}$/.test(token) ? read<SocietyInvite | null>("open_society_invite", { p_token: token }) : null;
@@ -89,13 +89,13 @@ export async function proPhotoUrl(path: string | null): Promise<string | null> {
   return path ? (await createClient()).storage.from("pro-photos").getPublicUrl(path).data.publicUrl : null;
 }
 
-/** What society admins must check, for the public page. The list is edited in Admin, so it is read, not written there. */
-export const getCheckLabels = unstable_cache(
-  async (): Promise<string[]> => {
-    const { data, error } = await createAdminClient().from("verification_items").select("label").eq("is_active", true).eq("is_required", true).order("display_order");
+/** What society admins must check. The public page shows the names. The list is edited in Admin, so it is read, not written there. */
+export const getRequiredChecks = unstable_cache(
+  async (): Promise<{ key: string; label: string; help: string }[]> => {
+    const { data, error } = await createAdminClient().from("verification_items").select("key, label, help").eq("is_active", true).eq("is_required", true).order("display_order");
     if (error) throw new Error(error.message);
-    return (data ?? []).map((c) => c.label as string);
+    return data ?? [];
   },
-  ["public-check-labels"],
+  ["required-checks"],
   { revalidate: 300, tags: ["catalogue"] },
 );

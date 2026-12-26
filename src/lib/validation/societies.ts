@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { emailSchema, phoneSchema, uuidSchema } from "./common.ts";
+import { DOCUMENT_KINDS } from "../pro-status.ts";
 
 const pin = z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a 6-digit pincode");
 const reason = z.string().trim().max(500, "Keep it under 500 characters").nullish().transform((v) => v || null);
@@ -36,13 +37,19 @@ export const checkItemSchema = z.object({
   critical: z.boolean().default(false),
   order: z.coerce.number().int().min(0).max(1000),
 });
-export const inviteSchema = z.object({
+/** Everything a society admin fills in about a Pro they trust. Which checks are needed is decided in the database. */
+export const addProSchema = z.object({
   societyId: uuidSchema,
   name: z.string().trim().min(2, "Enter their name").max(120),
   phone: phoneSchema,
   email: z.union([z.literal(""), emailSchema]).optional().transform((v) => v || null),
-  note: reason,
   skills: z.array(uuidSchema).min(1, "Choose what work they do").max(20),
+  experienceYears: z.string().trim().regex(/^\d{1,2}$/, "Enter their years of work").transform(Number).refine((n) => n <= 60, "Enter 60 or less"),
+  area: z.string().trim().min(2, "Enter the area they live in").max(120),
+  pincode: pin,
+  documents: z.array(z.object({ kind: z.enum(DOCUMENT_KINDS), path: z.string().max(200) })).max(5).refine((d) => d.some((x) => x.kind === "id_proof"), "Add their photo ID"),
+  checks: z.record(z.string().max(60), z.string().trim().min(3, "Say what you checked").max(500, "Keep it under 500 characters")),
+  agreed: z.literal(true, "Ask them first, then tick this"),
 });
 export const setCheckSchema = z
   .object({ membershipId: uuidSchema, item: z.string().min(1).max(60), state: z.enum(["pending", "verified", "rejected"]), note: reason })

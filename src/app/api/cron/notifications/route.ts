@@ -25,7 +25,7 @@ function authorized(req: Request) {
  * `Authorization: Bearer $CRON_SECRET`. It (1) runs the job sweeper, which
  * alerts staff about requests nobody has approved, (2) checks online payments and refunds whose webhook never
  * came, (3) answers WhatsApp messages the webhook could not finish and deletes
- * chats older than 90 days, then (4) sends queued phone alerts, thank-you messages and emails. Those normally go out right after
+ * chats older than 90 days, (4) deletes photo IDs nobody needs, then (5) sends queued phone alerts, thank-you messages and emails. Those normally go out right after
  * the action that raised them (lib/push/worker.ts); this catches the rest.
  */
 export async function GET(req: Request) {
@@ -52,8 +52,19 @@ export async function GET(req: Request) {
     });
     const thanks = await attempt("thanks", () => processThanks());
     const push = await attempt("push", () => processPushQueue());
+    // Photo IDs from links that were removed, declined or never used.
+    const files = await attempt("files", async () => {
+      const db = createAdminClient();
+      const { data, error: e3 } = await db.rpc("society_unused_files");
+      if (e3) throw new Error(e3.message);
+      const paths = (data ?? []) as string[];
+      if (!paths.length) return 0;
+      const { error: e4 } = await db.storage.from("pro-documents").remove(paths);
+      if (e4) throw new Error(e4.message);
+      return paths.length;
+    });
     const counts = await processEmailQueue({ limit: 100, budgetMs: 20_000 });
-    return NextResponse.json({ sweep, payments, whatsapp, thanks, push, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
+    return NextResponse.json({ sweep, payments, whatsapp, thanks, push, files, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
   } catch (e) {
     console.error("[cron/notifications]", e);
     return NextResponse.json({ error: "worker failed" }, { status: 500 });

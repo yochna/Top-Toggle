@@ -23,6 +23,7 @@ export default async function SocietyProPage(props: { params: Promise<{ id: stri
   const photo = await proPhotoUrl(m.pro.photo_path);
   const left = m.checks.filter((c) => c.required && c.state !== "verified").map((c) => c.label);
   const accountReady = ["pending", "approved"].includes(m.pro.status) ? null : m.pro.status === "draft" ? "This Pro hasn't finished their profile yet." : m.pro.status === "rejected" ? "This Pro has to correct their details first." : "Tap & Toggle has paused this Pro's account.";
+  const ready = m.status === "pending" && m.added_by_admin && !left.length && !accountReady;
   const canReview = m.status === "pending" || m.status === "approved";
   return (
     <div className="space-y-6">
@@ -43,7 +44,7 @@ export default async function SocietyProPage(props: { params: Promise<{ id: stri
         </div>
         <Button asChild variant="outline"><a href={`tel:${m.pro.phone}`}><Phone />Call</a></Button>
       </header>
-      <section className="rounded-2xl border bg-card p-4" aria-label="Your decision"><MembershipDecision membershipId={m.id} status={m.status} left={left} accountReady={accountReady} /></section>
+      <section className="space-y-3 rounded-2xl border bg-card p-4" aria-label="Your decision">{ready && <p className="text-sm">Every check is done. Before you approve, call {m.pro.phone} and make sure this account is theirs.</p>}<MembershipDecision membershipId={m.id} status={m.status} left={left} accountReady={accountReady} /></section>
 
       <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
         <div className="space-y-6">
