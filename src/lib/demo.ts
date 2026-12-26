@@ -25,19 +25,19 @@ export function demoOpen(env: Env = process.env): boolean {
 }
 
 /**
- * The live website: only a browser that opened the owner's private link sees the
- * buttons, because the demo admin can see real people. Off until DEMO_CODE is
- * set, and off again as soon as it is removed or changed.
+ * The live website: only a browser that opened the owner's private link can use
+ * the demo, because the demo admin can see real people. This is the fingerprint
+ * of a random 128-bit code; the code can't be worked out from it. To end the
+ * demo, empty it here, or set DEMO_LOGIN=off in Vercel and redeploy.
  */
-const codeSet = (env: Env) => (env.DEMO_CODE ?? "").length >= 16 && Boolean(env.SUPABASE_SERVICE_ROLE_KEY);
+const LINK_FINGERPRINT = "8daa71e55d1b3072e08208b0ee4a2843da0ba913c31c3570e8ae50b54d716b5f";
+
 const digest = (v: string) => createHash("sha256").update(`tt-demo:${v}`).digest();
+/** The browser keeps the code itself, never the fingerprint: that one is public. */
 export function demoCodeOk(code: string | null | undefined, env: Env = process.env): boolean {
-  return codeSet(env) && Boolean(code) && timingSafeEqual(digest(code!), digest(env.DEMO_CODE!));
+  if (!code || code.length < 16 || code.length > 200 || env.DEMO_LOGIN === "off" || !env.SUPABASE_SERVICE_ROLE_KEY) return false;
+  const got = digest(code);
+  const wanted = [LINK_FINGERPRINT && Buffer.from(LINK_FINGERPRINT, "hex"), (env.DEMO_CODE ?? "").length >= 16 && digest(env.DEMO_CODE!)];
+  return wanted.some((w) => Boolean(w) && timingSafeEqual(got, w as Buffer));
 }
-/** What the browser keeps. The code can't be read back from it. */
-export const demoCookie = (env: Env = process.env) => digest(env.DEMO_CODE ?? "").toString("hex");
-export function demoAllowed(cookie: string | undefined, env: Env = process.env): boolean {
-  if (demoOpen(env)) return true;
-  const want = demoCookie(env);
-  return codeSet(env) && cookie?.length === want.length && timingSafeEqual(Buffer.from(cookie), Buffer.from(want));
-}
+export const demoAllowed = (cookie: string | undefined, env: Env = process.env) => demoOpen(env) || demoCodeOk(cookie, env);

@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { demoAllowed, demoCodeOk, demoCookie, demoOpen } from "../../src/lib/demo.ts";
+import { demoAllowed, demoCodeOk, demoOpen } from "../../src/lib/demo.ts";
 import { authHref, forInvite, keepsNext } from "../../src/lib/auth/society-entry.ts";
 
 const ok = { DEMO_LOGIN: "on", VERCEL_ENV: "preview", NEXT_PUBLIC_SUPABASE_URL: "https://demoproject.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "x" };
@@ -22,11 +23,14 @@ test("on the live site only the private link opens the demo", () => {
   assert.equal(demoAllowed(undefined, live), false, "a stranger sees nothing");
   assert.equal(demoCodeOk("wrong", live), false);
   assert.equal(demoCodeOk(live.DEMO_CODE, live), true);
-  assert.equal(demoAllowed(demoCookie(live), live), true);
-  assert.equal(demoAllowed(demoCookie(live), { ...live, DEMO_CODE: "another-code-123456" }), false, "changing the code ends old browsers");
+  assert.equal(demoAllowed(live.DEMO_CODE, live), true);
+  assert.equal(demoAllowed(live.DEMO_CODE, { ...live, DEMO_CODE: "another-code-123456" }), false, "changing the code ends old browsers");
+  assert.equal(demoAllowed(live.DEMO_CODE, { ...live, DEMO_LOGIN: "off" }), false, "the off switch");
+  const fingerprint = readFileSync("src/lib/demo.ts", "utf8").match(/LINK_FINGERPRINT = "([0-9a-f]{64})"/)![1];
+  assert.equal(demoAllowed(fingerprint, live), false, "the public fingerprint opens nothing");
   for (const code of [undefined, "", "short"]) {
     const off = { ...live, DEMO_CODE: code };
     assert.equal(demoCodeOk(code, off), false);
-    assert.equal(demoAllowed(demoCookie(off), off), false, "off without a long code");
+    assert.equal(demoAllowed(live.DEMO_CODE, off), false, "off without a long code");
   }
 });

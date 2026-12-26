@@ -72,14 +72,16 @@ try {
   assert(must(await admin.rpc("tt_pro_cleared", { p_pro_id: m.pro_id, p_society_id: soc })), "after every check and the approval, they can");
 
   const d = await page();
-  const buttons = d.getByRole("heading", { name: "Demo: open as" });
-  await d.goto("/login");
+  const buttons = d.getByRole("heading", { name: "Open the demo as" });
+  await d.goto("/demo");
+  await d.getByText("This demo link isn't complete").waitFor();
   assert(await buttons.count() === 0, "a stranger sees no demo buttons");
   await d.goto("/demo?code=wrong-code-wrong-code");
   assert(await buttons.count() === 0, "nor with a wrong code");
   if (process.env.DEMO_CODE) {
     await d.goto(`/demo?code=${process.env.DEMO_CODE}`);
     await buttons.waitFor();
+    assert(await d.locator("input").count() === 0, "the demo page asks for nothing");
     assert(!d.url().includes("code="), "the code doesn't stay in the address bar");
     await snap(d, "demo");
     const taken = (await admin.from("profiles").select("id").eq("email", "admin@demo.tapandtoggle.example")).data;

@@ -247,11 +247,11 @@ If your Supabase plan has daily backups, Dashboard → Database → Backups is e
 
 ## Next release: society admins add Pros by link, and a demo site
 
-`20261231001600_mk_invite_links` is **not applied to the live database yet**. It adds three columns to `society_invites` and two functions. Existing approvals and bookings don't change, and the app that is live now keeps working with it. Back up, preview (only this file), push it, then publish the app.
+`20261231001600_mk_invite_links` was applied on 26 December 2026. It adds three columns to `society_invites` and two functions. Existing approvals and bookings don't change, and the app that is live now keeps working with it. Back up, preview (only this file), push it, then publish the app.
 
-**Demo sign-in on the live site.** Set `DEMO_CODE` (16 or more random letters and numbers) in Vercel for Production and redeploy. `/demo?code=...` shows the demo buttons in that browser only, and signs out whoever was signed in, so it also switches person. The first tap adds the demo people, a society called Demo Heights and one booking to the live database. The demo admin is a full admin: never share the link.
+**Demo sign-in on the live site.** One private link, `/demo?code=...`, opens four buttons with no sign-in form. The code holds a fingerprint of the link only, in `src/lib/demo.ts`. Opening the link again signs out and switches person. The first tap adds the demo people, a society called Demo Heights and one booking to the live database. The demo admin is a full admin: never share the link.
 
-**Before the first real customer:** remove `DEMO_CODE` and redeploy, switch **Demo Heights** off in Admin → Societies (its Pros then can't get jobs), and turn off **Demo Admin** in Admin → Team & roles.
+**Before the first real customer:** set `DEMO_LOGIN=off` in Vercel and redeploy, switch **Demo Heights** off in Admin → Societies (its Pros then can't get jobs), and turn off **Demo Admin** in Admin → Team & roles.
 
 `DEMO_LOGIN=on` is the open version for a separate test site. It is refused on the live website and the live database.
 
