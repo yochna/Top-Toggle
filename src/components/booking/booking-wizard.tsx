@@ -90,11 +90,11 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
   const leaving = useRef(false);
   useEffect(() => {
     let savedKey = "";
-    // This form is already open here: the page refreshed itself, or the customer came
-    // back to it. Starting the link again would lose their photos and the booking's key.
+    // Already open here: the page was refreshed, or the customer came back to it. The
+    // steps already in the browser's history stay as they are.
     const again = !!entry()?.ttStep;
     try {
-      if (fresh && !again) sessionStorage.removeItem(DRAFT_KEY);
+      if (fresh) sessionStorage.removeItem(DRAFT_KEY);
       const raw = sessionStorage.getItem(DRAFT_KEY);
       if (raw) {
         const d = JSON.parse(raw) as Partial<Draft>;

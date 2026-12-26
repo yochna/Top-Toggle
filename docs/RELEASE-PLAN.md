@@ -270,3 +270,19 @@ If your Supabase plan has daily backups, Dashboard → Database → Backups is e
 - **The society admin** still presses Approve. The saved checks are used only if the Pro opened that link (or has the confirmed email) and kept the same name and phone number. Otherwise every check starts empty.
 - Changing a name or phone number before approval clears the identity, photo and phone checks.
 - Photo IDs from links that were removed, declined or never used are deleted by the daily job. The link works for 30 days.
+
+### Steps for this release
+
+1. **Back up the live database** (part B). The commit to write down is `f9f7f73`. The migration changes no existing booking, payment, user or Pro, but the backup is still required.
+2. **Preview, then update the database.** The preview must list only `20261231001800_mk_society_adds_pro.sql`. If it lists anything else, stop.
+3. **Publish the app** only after that. In the other order, "Add a Pro" fails until the database is updated.
+
+### Going back
+
+| What happened | What to do |
+|---|---|
+| The migration failed | Nothing from the file was saved. The live site keeps working. Don't publish the app |
+| The database is updated but the new site is bad | Vercel → Deployments → the one for `f9f7f73` → Instant Rollback. **Leave the database as it is.** The live version was tried on the updated database: booking, payment, approval and adding a Pro the old way work |
+| Data is damaged | Restore the backup (part J). Don't do this for a problem with the website only: bookings made since the backup would be lost |
+
+Don't undo the migration by hand. Removing its table would lose the photo IDs that societies added.

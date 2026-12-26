@@ -1,6 +1,6 @@
 # End-to-end audit, 26 December 2026
 
-Branch `audit/end-to-end`. Not pushed, merged or deployed.
+Not merged or deployed.
 
 **Local** = a real browser, a real local Supabase (database, sign-in, files) and the built app.
 **Stand-in** = the same, but an outside company was replaced by a fake.
@@ -43,13 +43,25 @@ Branch `audit/end-to-end`. Not pushed, merged or deployed.
 |---|---|---|
 | A lost connection replaced the page with an error screen, on nearly every button | The customer didn't know whether the request or payment was sent | High |
 | The phone's Back button left the booking form | Looks like the booking is lost | Medium |
-| Opened from the rate card, the form got a new key when the page refreshed itself | Photos no longer matched and the request could be refused | Medium |
 | App Tour missing | Expected, never built | Medium |
 | "Society Admin Login" was not in the header on a computer or tablet | Hard to find | Low |
 | After a refusal the Pro kept seeing an out-of-date page | Up to 30 seconds of old details | Low |
 | One permission test waited a fixed 0.4 seconds | Could fail on a slow machine | Test only |
 
-`scripts/e2e/journey.mjs` covers these. `screens.mjs` now also checks a tablet and the axe WCAG 2.1 AA rules.
+`scripts/e2e/journey.mjs` covers these. Each check was also run without its fix, and failed.
+
+**Correction:** the first version of this report listed a sixth problem, that a form opened from the rate card lost its booking key when the page refreshed itself. That came from reading the code. Trying it on the live version, on three steps and opened in two ways, showed that it doesn't happen. The change made for it was taken out, and the journey test keeps a check for it.
+
+`screens.mjs` now also checks a tablet and the axe WCAG 2.1 AA rules.
+
+## Found, not fixed: slow with a lot of data
+
+Found with about 230 approved Pros, 456 bookings and 7,600 activity entries on a local database. It is in the live version too. Nothing is unsafe, only slow, and the fix needs its own database update.
+
+| Where | What was measured | When it matters |
+|---|---|---|
+| Admin, Activity log | The staff permission is checked for every row. Counting the entries took 1.9 seconds with nothing else running; when busy, the page failed at the 8-second limit | Thousands of entries |
+| Free times on the booking form | 2.5 seconds for 14 days | A few hundred Pros in one place |
 
 ## Security
 
@@ -81,7 +93,7 @@ Approving requests, finding each UPI payment in the bank, sending refunds, decid
 | Unit | 61 of 61 |
 | Database and security rules | 20 of 20 files |
 | Many people at once | 35 of 35 |
-| Browser, 10 suites | 389 of 389 |
+| Browser, 10 suites | 391 of 391 |
 | Pages opened (phone, tablet, computer) | 270, none broken |
 | Upgrade from the live structure | Existing data unchanged |
 
