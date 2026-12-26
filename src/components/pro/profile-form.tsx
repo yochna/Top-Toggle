@@ -12,6 +12,7 @@ import { Icon } from "@/components/icons";
 import { MapView, mapsConfigured, type MapPoint } from "@/components/map/map-view";
 import { saveProProfile } from "@/lib/actions/pro";
 import { cn } from "@/lib/utils";
+import { reach } from "@/lib/reach";
 
 export type ProFormValues = {
   fullName: string;
@@ -74,7 +75,7 @@ export function ProProfileForm({
     e.preventDefault();
     setErrors({});
     start(async () => {
-      const r = await saveProProfile(v);
+      const r = await reach(() => saveProProfile(v));
       if (!r.ok) {
         setErrors(r.fieldErrors ?? {});
         toast.error(r.error);

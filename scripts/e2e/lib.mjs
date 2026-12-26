@@ -63,8 +63,10 @@ export async function until(fn, { timeout = 20000, interval = 300 } = {}) {
 export async function launch(chromium) {
   const browser = await chromium.launch();
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = async (options) => {
+  browser.newContext = async ({ firstVisit, ...options } = {}) => {
     const context = await newContext(options);
+    // The tour opens by itself on a first visit, over whatever else is being tested.
+    if (!firstVisit) await context.addInitScript(() => { try { localStorage.setItem("tt-tour-seen", "1"); } catch { /* blank page */ } });
     const newPage = context.newPage.bind(context);
     context.newPage = async () => {
       const page = await newPage();

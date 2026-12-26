@@ -12,6 +12,7 @@ import { useAction } from "@/lib/use-action";
 import { addHoliday, removeHoliday, saveSettings, setStaffActive, setStaffRole } from "@/lib/actions/admin";
 import { SLOT_OPTIONS } from "@/lib/validation/settings";
 import { cn } from "@/lib/utils";
+import { reach } from "@/lib/reach";
 
 export type SettingsValues = {
   businessName: string; supportPhone: string; supportEmail: string; /** Undefined until its database column exists. */ businessUpiId?: string; workingDays: number[]; workStart: string; workEnd: string;
@@ -40,7 +41,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
     e.preventDefault();
     setErrors({});
     start(async () => {
-      const r = await saveSettings(v);
+      const r = await reach(() => saveSettings(v));
       if (!r.ok) { setErrors(r.fieldErrors ?? {}); toast.error(r.error); return; }
       toast.success(r.message);
       router.refresh();

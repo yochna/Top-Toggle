@@ -15,6 +15,7 @@ import { getSlots, registerAttachments, requestCancellation, rescheduleBooking, 
 import { SlotPicker, type SlotRow } from "./slot-picker";
 import { PhotoPicker } from "./photo-picker";
 import { uploadBookingPhotos } from "./upload";
+import { reach } from "@/lib/reach";
 
 /** Status change that needs a short note (cancel, reopen). */
 export function NoteTransitionDialog({
@@ -90,7 +91,7 @@ export function RescheduleDialog({ bookingId, today, trigger }: { bookingId: str
   const [slots, setSlots] = useState<SlotRow[] | null>(null);
   useEffect(() => {
     if (!open) return setSlots(null);
-    void getSlots(today, 14, { bookingId }).then((r) => { if (r.ok) setSlots(r.data ?? []); else toast.error(r.error); });
+    void reach(() => getSlots(today, 14, { bookingId })).then((r) => { if (r.ok) setSlots(r.data ?? []); else toast.error(r.error); });
   }, [open, bookingId, today]);
   const [date, setDate] = useState<string | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
@@ -132,7 +133,7 @@ export function AddPhotosDialog({ bookingId, kind = "issue", trigger }: { bookin
             onClick={() =>
               start(async () => {
                 const up = await uploadBookingPhotos(bookingId, files);
-                const r = up.paths.length ? await registerAttachments(bookingId, kind, up.paths) : { ok: false as const, error: "Upload failed." };
+                const r = up.paths.length ? await reach(() => registerAttachments(bookingId, kind, up.paths)) : { ok: false as const, error: "Upload failed." };
                 if (!r.ok) return void toast.error(r.error);
                 if (up.failed.length) toast.warning(`${up.failed.length} photo(s) failed to upload.`);
                 else toast.success("Photos added.");

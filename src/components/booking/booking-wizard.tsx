@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -12,6 +12,7 @@ import { VoiceTextarea } from "@/components/ui/voice-textarea";
 import { ServiceArt } from "@/components/service-art";
 import { openHelp } from "@/components/help/help-chat";
 import { setHelpContext } from "@/lib/help/context";
+import { reach } from "@/lib/reach";
 import { cn } from "@/lib/utils";
 import { fmtSlot, inr, MIN_DESCRIPTION, slotLength } from "@/lib/bookings";
 import { createBooking, getSlots } from "@/lib/actions/bookings";
@@ -33,6 +34,9 @@ export type WizardAddress = {
 type Step = "service" | "issue" | "where" | "when" | "review";
 const ALL_STEPS: Step[] = ["service", "issue", "where", "when", "review"];
 const DRAFT_KEY = "tt-booking-draft-v2";
+/** Each step is an entry in the browser's history, so the phone's Back button goes one step back. */
+type StepEntry = { ttStep?: Step; ttDepth?: number } | null;
+const entry = () => window.history.state as StepEntry;
 
 type Draft = {
   step: Step; catId: string | null; subId: string | null; desc: string; photos: SavedPhoto[]; urgent: boolean | null;
@@ -83,10 +87,14 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
   // Restore what the customer typed if they left to add an address. A link that
   // names a service is a fresh choice, so an older draft must not override it.
   const fresh = (!!initialCategory || !!repeat) && !resumeStep;
+  const leaving = useRef(false);
   useEffect(() => {
     let savedKey = "";
+    // This form is already open here: the page refreshed itself, or the customer came
+    // back to it. Starting the link again would lose their photos and the booking's key.
+    const again = !!entry()?.ttStep;
     try {
-      if (fresh) sessionStorage.removeItem(DRAFT_KEY);
+      if (fresh && !again) sessionStorage.removeItem(DRAFT_KEY);
       const raw = sessionStorage.getItem(DRAFT_KEY);
       if (raw) {
         const d = JSON.parse(raw) as Partial<Draft>;
@@ -109,7 +117,7 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
     if (resumeAddressId) setAddressId(resumeAddressId);
     setKey(savedKey || crypto.randomUUID());
     // From here on a reload should bring the draft back, not start the link again.
-    if (fresh) window.history.replaceState(null, "", "/app/book");
+    if (!again) window.history.replaceState({ ttStep: "service", ttDepth: 0 }, "", fresh ? "/app/book" : undefined);
     setHydrated(true);
   }, [categories, resumeStep, resumeAddressId, fresh]);
 
@@ -157,7 +165,7 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
   const loadSlots = useCallback(async () => {
     if (!catId || !addressId) return;
     setSlotError(null);
-    const r = await getSlots(today, 14, { categoryId: catId, addressId, societyId });
+    const r = await reach(() => getSlots(today, 14, { categoryId: catId, addressId, societyId }));
     if (r.ok) setSlots(r.data ?? []);
     else setSlotError(r.error);
   }, [catId, addressId, societyId, today]);
@@ -175,8 +183,26 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
   useEffect(() => () => setHelpContext(null), []);
 
   const idx = ALL_STEPS.indexOf(step);
-  const go = (s: Step) => { setStep(s); window.scrollTo({ top: 0 }); };
-  const back = () => (idx > 0 ? go(ALL_STEPS[idx - 1]) : router.push("/app"));
+  // The entry says which step it shows.
+  useEffect(() => { if (hydrated && !leaving.current && entry()?.ttStep !== step) window.history.replaceState({ ttStep: step, ttDepth: entry()?.ttDepth ?? 0 }, ""); }, [hydrated, step]);
+  useEffect(() => {
+    const on = (e: PopStateEvent) => {
+      const s = (e.state as StepEntry)?.ttStep;
+      if (s && !leaving.current) { setStep(s); window.scrollTo({ top: 0 }); }
+    };
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, []);
+  const go = (s: Step) => {
+    window.history.pushState({ ttStep: s, ttDepth: (entry()?.ttDepth ?? 0) + 1 }, "");
+    setStep(s);
+    window.scrollTo({ top: 0 });
+  };
+  const back = () => {
+    if (idx === 0) router.push("/app");
+    else if (entry()?.ttDepth) window.history.back();
+    else { setStep(ALL_STEPS[idx - 1]); window.scrollTo({ top: 0 }); }
+  };
   function choose(c: WizardCategory, issue: string | null) {
     setCatId(c.id);
     setSubId(issue);
@@ -187,12 +213,13 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
 
   function submit() {
     start(async () => {
-      const r = await createBooking({
+      const r = await reach(() => createBooking({
         addressId, categoryId: catId, subcategoryId: subId, description: desc, priority: isUrgent ? "emergency" : "normal",
         date: isUrgent ? null : date, slot: isUrgent ? null : slot, idempotencyKey: key, acceptedVisitFee: charge, photos: photos.map((p) => p.path), societyId,
-      });
+      }));
       if (!r.ok) {
         toast.error(Object.values(r.fieldErrors ?? {})[0] ?? r.error);
+        if ("offline" in r) return; // sending again uses the same key, so it can't book twice
         // The charge or the free times may have changed since this page loaded.
         router.refresh();
         void loadSlots();
@@ -204,8 +231,13 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
         // ignore
       }
       toast.success(r.message);
-      router.replace(`/app/jobs/${r.data!.id}`);
-      router.refresh();
+      const show = () => { router.replace(`/app/jobs/${r.data!.id}`); router.refresh(); };
+      // Take this form's steps out of the history, so Back doesn't walk through a sent form.
+      leaving.current = true;
+      const depth = entry()?.ttDepth ?? 0;
+      if (!depth) return show();
+      window.addEventListener("popstate", () => setTimeout(show), { once: true });
+      window.history.go(-depth);
     });
   }
 

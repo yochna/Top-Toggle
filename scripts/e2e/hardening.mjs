@@ -174,8 +174,10 @@ try {
 
   // Roles in the console.
   for (const [p, path, ok, what] of [[supPage, "/admin/dues", false, "support can't open Pro dues"], [supPage, "/admin/settings", false, "support can't open Settings"], [finPage, "/admin/payments", true, "finance opens Payments"], [finPage, "/admin/team", false, "finance can't open Team"]]) {
-    await p.goto(path); await p.waitForTimeout(400);
-    assert((new URL(p.url()).pathname === path && !(await p.getByText(/don.t have (access|permission)/i).count())) === ok, what);
+    await p.goto(path);
+    const opened = async () => new URL(p.url()).pathname === path && !(await p.getByText(/don.t have (access|permission)/i).count());
+    if (ok) await p.waitForTimeout(1500); // long enough for a refusal to show
+    assert(ok ? await opened() : await until(async () => !(await opened()), { timeout: 10000 }), what);
   }
   assert((await supPage.request.get("/admin/reports/export?type=payments")).status() === 403, "support can't export payments");
   await supPage.goto(`/admin/pros/${ids.pro1Id}`);

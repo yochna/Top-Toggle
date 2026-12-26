@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/ui/misc";
 import { MapView, mapsConfigured, type MapPoint } from "@/components/map/map-view";
 import { checkPincode, saveAddress, societiesAt } from "@/lib/actions/bookings";
+import { reach } from "@/lib/reach";
 
 export type AddressValues = {
   id?: string | null;
@@ -86,7 +87,7 @@ export function AddressForm({ initial, next }: { initial: AddressValues; next?: 
     e.preventDefault();
     setErrors({});
     start(async () => {
-      const r = await saveAddress(v);
+      const r = await reach(() => saveAddress(v));
       if (!r.ok) {
         setErrors(r.fieldErrors ?? {});
         toast.error(Object.values(r.fieldErrors ?? {})[0] ?? r.error);

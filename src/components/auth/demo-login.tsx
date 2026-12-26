@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/misc";
 import { demoSignIn } from "@/app/(auth)/demo-actions";
+import { reach } from "@/lib/reach";
 
 /** For testing: open the app as a made-up person, without a password. */
 export function DemoLogin({ roles }: { roles: { key: string; label: string; hint: string }[] }) {
@@ -15,7 +16,7 @@ export function DemoLogin({ roles }: { roles: { key: string; label: string; hint
       <div className="grid gap-3">
         {roles.map((r) => (
           <Button key={r.key} variant="outline" className="h-auto min-h-16 flex-col items-start gap-0 whitespace-normal rounded-xl bg-card px-4 py-2 text-left" loading={pending && picked === r.key} disabled={pending}
-            onClick={() => { setPicked(r.key); setError(null); start(async () => { const res = await demoSignIn(r.key); if (res && !res.ok) setError(res.error); }); }}>
+            onClick={() => { setPicked(r.key); setError(null); start(async () => { const res = await reach(() => demoSignIn(r.key)); if (res && !res.ok) setError(res.error); }); }}>
             <span className="font-semibold">{r.label}</span><span className="text-xs font-normal text-muted-foreground">{r.hint}</span>
           </Button>
         ))}

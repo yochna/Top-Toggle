@@ -12,6 +12,7 @@ import { useAction } from "@/lib/use-action";
 import { confirmArrivalCode, confirmCompletion, confirmVisit, disputeVisit, resendCompletionCode, submitVisitPayment } from "@/lib/actions/visits";
 import { createClient } from "@/lib/supabase/client";
 import { setHelpContext } from "@/lib/help/context";
+import { reach } from "@/lib/reach";
 
 type Fee = {
   amount: number; status: "not_due" | "claimed" | "confirmed" | "disputed" | "waived" | "refunded"; arrived_at: string | null;
@@ -124,7 +125,7 @@ export function VisitPaymentForm({ bookingId, userId, refused }: { bookingId: st
         const { error: up } = await createClient().storage.from("payment-proofs").upload(proofPath, file, { contentType: file.type });
         if (up) return setError("The screenshot didn't upload. Remove it, or try again.");
       }
-      const r = await submitVisitPayment({ bookingId, reference, proofPath });
+      const r = await reach(() => submitVisitPayment({ bookingId, reference, proofPath }));
       if (!r.ok) return setError(r.fieldErrors?.reference ?? r.error);
       toast.success(r.message);
       router.refresh();

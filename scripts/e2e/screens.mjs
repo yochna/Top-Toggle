@@ -1,8 +1,9 @@
 /**
- * Opens every page each role can reach by following links, on a phone and on a
- * desktop: each must load, fit its width, and name every button, field and
- * picture. Local Supabase only.
+ * Opens every page each role can reach by following links, on a phone, a
+ * tablet and a computer: each must load, fit its width, and name every button, field and
+ * picture, and pass the axe checks for WCAG 2.1 AA. Local Supabase only.
  */
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { APP, admin, assert, launch, resetRateLimits } from "./lib.mjs";
 import { createUser, login, userClient } from "./lib-seed.mjs";
@@ -43,6 +44,13 @@ await give(await make(6, "Flush tank doesn't fill"));
 const browser = await launch(chromium);
 const errors = [], problems = [];
 const seen = {};
+const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+/** Contrast, labels, roles and structure. Moving parts are stopped first, or a fading text counts as pale. */
+const accessible = async (page) => {
+  await page.addStyleTag({ content: "*,*::before,*::after{animation:none!important;transition:none!important}" });
+  await page.evaluate(axe);
+  return page.evaluate(async () => (await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"], resultTypes: ["violations"] })).violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 140)} ${v.nodes[0].any[0]?.message ?? ""}`));
+};
 const check = () => {
   const out = [];
   const shown = (e) => e.checkVisibility({ visibilityProperty: true }) && e.getClientRects().length > 0;
@@ -75,6 +83,7 @@ async function crawl(who, home, inside, size, extra = []) {
     await page.locator("h1").first().waitFor().catch(() => {});
     await page.waitForTimeout(150);
     for (const p of await page.evaluate(check)) problems.push(`${at}: ${p}`);
+    if (size.width !== 820) for (const p of await accessible(page)) problems.push(`${at}: ${p}`);
     if (shots) await page.screenshot({ path: `${shots}/s-${who}-${size.width}-${k.replace(/\W+/g, "_")}.png`, fullPage: true });
     for (const href of await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.href))) {
       const u = new URL(href);
@@ -85,7 +94,7 @@ async function crawl(who, home, inside, size, extra = []) {
   await page.context().close();
 }
 try {
-  const sizes = [{ width: 360, height: 780 }, { width: 1280, height: 900 }];
+  const sizes = [{ width: 360, height: 780 }, { width: 820, height: 1180 }, { width: 1280, height: 900 }];
   const under = (...roots) => (p) => roots.some((r) => p === r || p.startsWith(`${r}/`));
   await Promise.all(sizes.flatMap((size) => [
     crawl("visitor", "/", under("/", "/login", "/signup", "/terms", "/privacy", "/forgot-password"), size),

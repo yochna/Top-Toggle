@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { useTransition } from "react";
 import { AlertTriangle, Bell, BriefcaseBusiness, CheckCheck, FileText, IndianRupee, MessageCircle, ShieldCheck, Star, Truck, XCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { markNotificationsRead } from "@/lib/actions/notifications";
 import { recheckAlerts } from "./live-alerts";
 import type { NotificationRow } from "@/lib/notifications";
+import { reach } from "@/lib/reach";
 
 type Look = { icon: LucideIcon; tone: string };
 const GREEN = "bg-brand-mint text-brand-deep", AMBER = "bg-amber-100 text-amber-900", RED = "bg-red-50 text-red-700";
@@ -53,7 +55,7 @@ export function NotificationList({ rows }: { rows: NotificationRow[] }) {
       <div className="flex min-h-9 items-center justify-between">
         <p className="text-sm text-muted-foreground">{unread ? `${unread} new` : "You've seen everything"}</p>
         {unread > 0 && (
-          <Button size="sm" variant="ghost" loading={pending} onClick={() => start(async () => { await markNotificationsRead(); recheckAlerts(); router.refresh(); })}>
+          <Button size="sm" variant="ghost" loading={pending} onClick={() => start(async () => { const r = await reach(() => markNotificationsRead()); if (r && !r.ok) return void toast.error(r.error); recheckAlerts(); router.refresh(); })}>
             <CheckCheck />Mark all read
           </Button>
         )}
@@ -70,7 +72,7 @@ export function NotificationList({ rows }: { rows: NotificationRow[] }) {
                     type="button"
                     className="flex w-full gap-3 px-4 py-3.5 text-left hover:bg-muted/60"
                     onClick={() => start(async () => {
-                      if (!n.read_at) { await markNotificationsRead([n.id]); recheckAlerts(); }
+                      if (!n.read_at) { await reach(() => markNotificationsRead([n.id])); recheckAlerts(); }
                       if (n.link) router.push(n.link);
                       else router.refresh();
                     })}

@@ -13,6 +13,7 @@ import { bookHref } from "@/lib/book-link";
 import { inr } from "@/lib/bookings";
 import { paymentsConfig } from "@/lib/payments/service";
 import { publicVisitCharges } from "@/lib/visit-fee";
+import { AppTour } from "@/components/marketing/app-tour";
 import { SocietyTrust } from "@/components/marketing/society-trust";
 import { FeedbackForm } from "@/components/feedback/feedback-form";
 import { getRequiredChecks } from "@/lib/societies";
@@ -160,6 +161,7 @@ export default async function LandingPage() {
                 <li key={t} className="flex items-center gap-2"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-green text-white"><Check className="h-3 w-3" strokeWidth={3.5} aria-hidden /></span>{t}</li>
               ))}
             </ul>
+            <div className="mt-3"><AppTour steps={steps} /></div>
           </div>
           <div className="relative h-[340px] sm:h-[440px] lg:h-auto">
             {/* The room fades into the page; the Pro stands in front of it. */}

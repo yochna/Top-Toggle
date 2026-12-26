@@ -14,6 +14,7 @@ import { magicLinkSchema, phoneOtpSchema, signInSchema } from "@/lib/validation/
 import { sendMagicLink, sendPhoneOtp, signInWithPassword, verifyPhoneOtp } from "@/app/(auth)/actions";
 import { authHref } from "@/lib/auth/society-entry";
 import type { z } from "zod";
+import { reach } from "@/lib/reach";
 
 type Msg = { tone: "error" | "success"; text: string } | null;
 
@@ -23,7 +24,7 @@ function useServerAction() {
   const run = (fn: () => Promise<{ ok: boolean; error?: string; message?: string } | undefined | void>) =>
     start(async () => {
       setMsg(null);
-      const res = await fn();
+      const res = await reach(fn);
       if (!res) return; // redirected
       if (!res.ok) setMsg({ tone: "error", text: res.error ?? "Something went wrong." });
       else if (res.message) setMsg({ tone: "success", text: res.message });

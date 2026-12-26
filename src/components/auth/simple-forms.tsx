@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { FieldError, FormMessage } from "@/components/ui/misc";
 import { forgotSchema, resetSchema, signUpSchema } from "@/lib/validation/auth";
 import { requestPasswordReset, signUp, updatePassword } from "@/app/(auth)/actions";
+import { reach } from "@/lib/reach";
 
 type Res = { ok: boolean; error?: string; message?: string; fieldErrors?: Record<string, string> } | void;
 
@@ -20,7 +21,7 @@ function useSubmit() {
   const run = (fn: () => Promise<Res>) =>
     start(async () => {
       setMsg(null);
-      const r = await fn();
+      const r = await reach(fn);
       if (!r) return;
       if (!r.ok) setMsg({ tone: "error", text: r.error ?? "Something went wrong." });
       else {
