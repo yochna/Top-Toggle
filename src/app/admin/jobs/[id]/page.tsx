@@ -20,7 +20,7 @@ import { ApprovePanel, ChangePro } from "@/components/admin/assign";
 import { NoteForm, StaffCancel } from "@/components/admin/jobs";
 import { CancellationDecision, MarkReviewing, OfficeArrival, RejectRequest, SettleCharge, SocietyChange, TakeBack, VisitPayments } from "@/components/admin/booking-review";
 import { PhotoGrid } from "@/components/booking/photo-grid";
-import { VISIT_PAYMENT_LABEL } from "@/lib/bookings";
+import { visitPaymentLabel } from "@/lib/bookings";
 
 export const metadata = { title: "Job" };
 
@@ -121,7 +121,7 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
           </Card>
           {!old && b.visitFee > 0 && b.status !== "open" && (
             <Card title={`${b.priority === "emergency" ? "Urgent" : "Visit"} charge, ${inr(b.visitFee)}`} className={visitState === "checking" || visitState === "refund_due" ? "border-primary/30 shadow-raised" : undefined}>
-              <p className="text-sm"><span className="font-semibold">{visitState ? VISIT_PAYMENT_LABEL[visitState] : "Not due"}</span>{b.visitPaidAt ? <span className="text-muted-foreground">, {fmtDateTime(b.visitPaidAt)}</span> : null}</p>
+              <p className="text-sm"><span className="font-semibold">{visitState ? visitPaymentLabel(visitState, visitPayments[0]?.status === "rejected") : "Not due"}</span>{b.visitPaidAt ? <span className="text-muted-foreground">, {fmtDateTime(b.visitPaidAt)}</span> : null}</p>
               {visitState === "due" && <p className="mt-1 text-sm text-muted-foreground">The Pro can&apos;t set off until this is paid and checked.</p>}
               {visitState === "refund_due" && <p className="mt-1 text-sm text-muted-foreground">Send the money back, then record it with Refund under Payment. Or keep the charge and say why.</p>}
               {visitPayments.length > 0 && <div className="mt-4 border-t pt-4"><VisitPayments rows={visitPayments} canDecide={ctx.can("visit_fees.manage")} /></div>}

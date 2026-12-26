@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { AlertTriangle, Bell, BriefcaseBusiness, CheckCheck, FileText, IndianRupee, MessageCircle, ShieldCheck, Truck, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Bell, BriefcaseBusiness, CheckCheck, FileText, IndianRupee, MessageCircle, ShieldCheck, Star, Truck, XCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ const LOOKS: [RegExp, Look][] = [
   [/^estimate|awaiting_approval/, { icon: FileText, tone: AMBER }],
   [/^(complaint|help|whatsapp)/, { icon: MessageCircle, tone: AMBER }],
   [/on_the_way|arrived/, { icon: Truck, tone: GREEN }],
+  [/^rating/, { icon: Star, tone: AMBER }],
   [/^pro\./, { icon: ShieldCheck, tone: GREEN }],
   [/^(job|booking)/, { icon: BriefcaseBusiness, tone: GREEN }],
 ];

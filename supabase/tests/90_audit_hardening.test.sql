@@ -294,6 +294,8 @@ SELECT public.t_assert((SELECT user_id IS NULL FROM public.whatsapp_contacts WHE
 UPDATE public.notification_delivery_logs SET status = 'skipped' WHERE status = 'queued';
 SELECT public.tt_notify(:cus, 't.one', 'One', 'x', '/', 'x', NULL, 't1'); SELECT public.tt_notify(:cus, 't.two', 'Two', 'x', '/', 'x', NULL, 't2'); SELECT public.tt_notify(:cus, 't.three', 'Three', 'x', '/', 'x', NULL, 't3');
 UPDATE public.notification_delivery_logs d SET attempts = 5 FROM public.notifications n WHERE n.id = d.notification_id AND n.event = 't.one';
+-- Ten minutes later: email is the fallback.
+UPDATE public.notification_delivery_logs SET next_attempt_at = now() WHERE channel = 'email' AND status = 'queued';
 INSERT INTO public.notification_preferences(user_id, channel, event, enabled) VALUES (:cus, 'email', 't.two', false);
 SET ROLE service_role;
 SELECT public.t_assert((SELECT string_agg(title, ',') FROM public.tt_claim_email_batch(50)) = 'Three', 'only the wanted, retryable email is sent');

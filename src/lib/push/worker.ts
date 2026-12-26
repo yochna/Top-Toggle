@@ -1,4 +1,5 @@
 import "server-only";
+import { timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { createAdminClient, hasServiceRole } from "@/lib/supabase/admin";
@@ -80,8 +81,35 @@ export async function processPushQueue({ budgetMs = 15_000 } = {}) {
   return counts;
 }
 
+let registered = false;
+/**
+ * Tells the database where the live site is, so its timer can wake us when an
+ * alert is waiting (tt_wake_alerts). A preview or a laptop never registers.
+ */
+async function registerWorker() {
+  if (registered || process.env.VERCEL_ENV !== "production") return;
+  const own = publicEnv.appUrl(), host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const url = own.startsWith("https://") ? own : host ? `https://${host}` : null;
+  if (!url) return;
+  const limit = Number(process.env.EMAIL_DAILY_LIMIT || 80);
+  const { error } = await createAdminClient().from("alert_worker")
+    .update({ url, email_on: emailConfigured(), email_daily_limit: Number.isInteger(limit) && limit >= 0 ? limit : 80, updated_at: new Date().toISOString() }).eq("id", true);
+  if (!error) registered = true;
+  else if (!notInstalled(error)) console.error("[alerts] register", error.message);
+}
+
+/** Whether a call comes from our own database. */
+export async function isOurDatabase(authorization: string | null): Promise<boolean> {
+  if (!authorization || !hasServiceRole()) return false;
+  const { data } = await createAdminClient().from("alert_worker").select("token").maybeSingle();
+  if (!data) return false;
+  const got = Buffer.from(authorization), want = Buffer.from(`Bearer ${data.token}`);
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
 async function deliver() {
   if (!hasServiceRole()) return;
+  await registerWorker();
   const jobs: Promise<unknown>[] = [processPushQueue(), processThanks(), ...(emailConfigured() ? [processEmailQueue({ limit: 20, budgetMs: 15_000 })] : [])];
   for (const r of await Promise.allSettled(jobs)) if (r.status === "rejected") console.error("[alerts]", r.reason instanceof Error ? r.reason.message : r.reason);
 }

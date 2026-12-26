@@ -161,8 +161,11 @@ check(Number(sql(`SELECT amount_refunded FROM payments WHERE booking_id = '${job
 // Two people double-tapping "Raise complaint", and two email workers.
 const complaints = await Promise.all(Array.from({ length: 6 }, () => attempt(`${as(cus)} SELECT raise_complaint('${job}', 'Pests are back', 'They came back overnight')`)));
 check(complaints.filter((r) => r.ok).length === 1, "one complaint from many taps");
-sql(`SELECT tt_notify('${cus}', 'race.mail', 'Mail ' || i, 'x', '/', 'x', NULL, 'race' || i) FROM generate_series(1, 20) i`);
+sql(`SELECT tt_notify('${cus}', 'race.mail', 'Mail ' || i, 'x', '/', 'x', NULL, 'race' || i) FROM generate_series(1, 400) i`);
+// Ten minutes later. The daily limit is exact however many workers run.
+sql("UPDATE notification_delivery_logs SET status = 'skipped' WHERE channel = 'email' AND status = 'queued' AND notification_id NOT IN (SELECT id FROM notifications WHERE event = 'race.mail'); UPDATE notification_delivery_logs SET next_attempt_at = now() WHERE channel = 'email' AND status = 'queued'; UPDATE notification_delivery_logs SET updated_at = now() - interval '2 days' WHERE channel = 'email' AND status <> 'queued'; UPDATE alert_worker SET email_daily_limit = 250");
 const mail = await Promise.all(Array.from({ length: 6 }, () => attempt("SET ROLE service_role; SELECT delivery_id FROM tt_claim_email_batch(50)")));
 const ids = mail.flatMap((r) => r.out.split("\n").filter(Boolean));
 check(ids.length > 0 && new Set(ids).size === ids.length, `parallel email workers never take the same email (${ids.length})`);
+check(ids.length === 250, `and never go over the daily limit (${ids.length} of 250)`);
 if (failed) process.exit(1);

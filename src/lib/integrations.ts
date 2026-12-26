@@ -24,7 +24,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     name: "Email notifications (Resend)",
     configured: Boolean(process.env.RESEND_API_KEY && process.env.NOTIFICATIONS_FROM_EMAIL),
-    note: "Without RESEND_API_KEY and NOTIFICATIONS_FROM_EMAIL, emails are recorded as not sent. In-app alerts always work.",
+    note: "Without RESEND_API_KEY and NOTIFICATIONS_FROM_EMAIL, emails are recorded as not sent. In-app alerts always work. An email goes out only if the alert was not read in the app or shown on a phone within 10 minutes, and at most 80 a day (EMAIL_DAILY_LIMIT).",
   },
   {
     name: "Map tiles",

@@ -256,3 +256,7 @@ If your Supabase plan has daily backups, Dashboard → Database → Backups is e
 `DEMO_LOGIN=on` is the open version for a separate test site. It is refused on the live website and the live database.
 
 **Region.** `vercel.json` runs the app in Dublin (`dub1`), beside the database in Ireland (`eu-west-1`). If the database moves, change both together.
+
+## Next release: free alerts
+
+`20261231001700_mk_free_alerts` is **not applied to the live database yet**. It adds one table (`alert_worker`), two timers and two alerts, and makes email a fallback. No booking or payment changes, and the app that is live now keeps working with it. Steps, costs and what is untested: `docs/ZERO-COST-NOTIFICATIONS-PAYMENTS.md`.

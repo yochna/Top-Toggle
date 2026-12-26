@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addressLines, getBookingDetail, getCancellationRequest, getCompletionCode, getHistory, getOutlook, getProCard, getRatingDue, getVisitPayment, stageTimes } from "@/lib/booking-detail";
 import { uuidSchema } from "@/lib/validation/common";
 import { isPast, todayIn } from "@/lib/utils";
-import { LIVE_STATUSES, fmtDateTime, fmtWindow, inr, priceLine, VISIT_PAYMENT_LABEL } from "@/lib/bookings";
+import { LIVE_STATUSES, fmtDateTime, fmtWindow, inr, priceLine, visitPaymentLabel } from "@/lib/bookings";
 import { Button } from "@/components/ui/button";
 import { bookAgainHref } from "@/lib/book-link";
 import { Timeline, Tracker } from "@/components/booking/status";
@@ -202,7 +202,7 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
           ["Address", addressLines(b.address)],
           ["Problem", b.description],
           ["Price", b.pricingType === "quotation" && b.baseAmount === 0 ? "Your Pro checks, then sends an estimate" : priceLine({ pricing_type: b.pricingType, base_amount: b.baseAmount })],
-          ...(b.visitFee > 0 ? [[chargeName, `${inr(b.visitFee)}, ${(old ? "paid to your Pro" : VISIT_PAYMENT_LABEL[b.progress.visit_payment_status ?? "not_due"]).toLowerCase()}`] as [string, string]] : []),
+          ...(b.visitFee > 0 ? [[chargeName, `${inr(b.visitFee)}, ${(old ? "paid to your Pro" : visitPaymentLabel(b.progress.visit_payment_status ?? "not_due", visit?.last?.status === "rejected")).toLowerCase()}`] as [string, string]] : []),
         ]} />
         {(b.photos.length > 0 || active) && (
           <section>

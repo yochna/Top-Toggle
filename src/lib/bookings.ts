@@ -56,8 +56,10 @@ export const ACTIVE_STATUSES: BookingStatus[] = ["open", "assigned", "on_the_way
 export const LIVE_STATUSES: BookingStatus[] = ["assigned", "on_the_way", "arrived", "in_progress", "awaiting_approval", "work_completed"];
 
 export type VisitPaymentStatus = "not_due" | "due" | "checking" | "paid" | "waived" | "refund_due" | "refunded";
+/** `failed` is not a stored state: the last payment sent was refused, so the charge is due again. */
+export const visitPaymentLabel = (status: VisitPaymentStatus, lastRefused = false) => (status === "due" && lastRefused ? "Payment failed" : VISIT_PAYMENT_LABEL[status]);
 export const VISIT_PAYMENT_LABEL: Record<VisitPaymentStatus, string> = {
-  not_due: "Not due yet", due: "Waiting for payment", checking: "Checking payment", paid: "Paid", waived: "Removed", refund_due: "Refund on its way", refunded: "Refunded",
+  not_due: "Not due yet", due: "Payment pending", checking: "Submitted, being verified", paid: "Payment verified", waived: "Removed", refund_due: "Refund pending", refunded: "Refunded",
 };
 /** What decides where a booking is. All of it comes from the database. */
 export type Progress = {

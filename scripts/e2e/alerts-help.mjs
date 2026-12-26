@@ -111,6 +111,28 @@ try {
     assert(await until(async () => { const r = must(await admin.from("notification_delivery_logs").select("status, notifications!inner(user_id)").eq("channel", "push").eq("notifications.user_id", id)); return r.length === 2 && r.every((x) => x.status === "sent"); }), "both alerts are recorded as sent");
     assert(must(await admin.from("push_keys").select("id")).length === 1, "one key pair for the site");
     await shot("63-alerts-list");
+
+    // Nobody has the site open: the database itself wakes it. E2E_WAKE_URL is the app as the database container sees it.
+    const wake = (headers = {}) => fetch(`${APP}/api/alerts/deliver`, { method: "POST", headers }).then((r) => r.status);
+    assert(await wake() === 401 && await wake({ authorization: "Bearer wrong" }) === 401, "only our database can start a delivery");
+    if (process.env.E2E_WAKE_URL) {
+      await page.goto("about:blank");
+      const before = must(await admin.from("alert_worker").select("url, email_on, email_daily_limit").single());
+      must(await admin.from("alert_worker").update({ url: process.env.E2E_WAKE_URL, email_on: true, email_daily_limit: 1_000_000 }).eq("id", true));
+      try {
+        await notify(id, "Sent with the site closed", "/app/jobs", "wake");
+        assert(must(await admin.rpc("tt_wake_alerts")) === true, "a waiting alert wakes the site");
+        assert(await until(() => pushes().filter((p) => p.path.endsWith(`ok-${run}`)).map(open).some((m) => m.title === "Sent with the site closed")), "the phone gets it with the site closed");
+        // Email: only for an alert that reached neither the app nor a phone.
+        must(await admin.from("push_subscriptions").delete().eq("user_id", id));
+        await notify(id, "Missed everywhere", "/app/jobs", "mail");
+        const mails = async () => must(await admin.from("notification_delivery_logs").select("id, status, error, notifications!inner(user_id, title)").eq("channel", "email").eq("notifications.user_id", id));
+        must(await admin.from("notification_delivery_logs").update({ next_attempt_at: new Date(Date.now() - 1000).toISOString() }).in("id", (await mails()).filter((m) => m.status === "queued").map((m) => m.id)));
+        await admin.rpc("tt_wake_alerts").then(must);
+        assert(await until(async () => (await mails()).some((m) => m.notifications.title === "Missed everywhere" && m.status === "sent")), "a missed alert is emailed");
+        assert((await mails()).some((m) => m.notifications.title === "Sent with the site closed" && m.status === "skipped"), "one shown on the phone is not");
+      } finally { must(await admin.from("alert_worker").update(before).eq("id", true)); }
+    } else console.log("  - E2E_WAKE_URL is not set, so the database call was skipped");
   }
   assert(!errors.length, `no page errors ${errors.join("; ")}`);
   assert((await (await fetch(`${APP}/sw.js`)).text()).includes("notificationclick"), "the alert worker is served");

@@ -129,6 +129,8 @@ SELECT public.t_assert((SELECT count(*) FROM public.notification_delivery_logs) 
 SET ROLE authenticated;
 SELECT public.t_expect('SELECT * FROM public.tt_claim_email_batch(5)', '42501', 'authenticated claims emails');
 RESET ROLE;
+-- Ten minutes later: email is the fallback.
+UPDATE public.notification_delivery_logs SET next_attempt_at = now() WHERE channel = 'email' AND status = 'queued';
 SET ROLE service_role;
 SELECT public.t_assert((SELECT count(*) FROM public.tt_claim_email_batch(5)) BETWEEN 1 AND 5, 'service role claims a batch');
 RESET ROLE;

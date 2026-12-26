@@ -249,11 +249,15 @@ try {
     } else console.log("  – dispute webhook skipped: run marketplace.mjs first to create an online payment");
 
     if (process.env.RESEND_API_KEY) {
-      // One email the provider refuses once.
+      // One email the provider refuses once, ten minutes after its alert.
+      const { email_daily_limit } = must(await admin.from("alert_worker").select("email_daily_limit").single());
+      must(await admin.from("alert_worker").update({ email_daily_limit: 1_000_000 }).eq("id", true));
       await admin.from("notification_delivery_logs").update({ status: "skipped" }).eq("status", "queued");
       must(await admin.rpc("tt_notify", { p_user_id: ids.flakycust, p_event: "test.mail", p_title: `Retry ${run}`, p_body: "Hello", p_link: "/app", p_entity: "x", p_entity_id: null, p_dedupe: `retry-${run}` }));
       const row = async () => must(await admin.from("notification_delivery_logs").select("id, status, attempts, error, notifications!inner(dedupe_key)").eq("notifications.dedupe_key", `retry-${run}`).eq("channel", "email").single());
       const work = () => fetch(`${APP}/api/cron/notifications`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
+      assert((await row()).status === "queued" && (await work()).ok && (await row()).attempts === 0, "the app and the phone get ten minutes first");
+      must(await admin.from("notification_delivery_logs").update({ next_attempt_at: new Date(Date.now() - 1000).toISOString() }).eq("id", (await row()).id));
       await work();
       // An open page may have sent it a moment earlier: wait for the answer, whoever asked.
       const first = await until(async () => { const r = await row(); return r.error ? r : null; }, { timeout: 8000 }) ?? await row();
@@ -263,6 +267,7 @@ try {
       assert(await until(async () => (await row()).status === "sent", { timeout: 8000 }), "the next try goes out");
       await work();
       assert(JSON.parse(readFileSync(FAKE, "utf8")).mails.filter((m) => m.key === first.id).length === 1, "once, even with two workers");
+      must(await admin.from("alert_worker").update({ email_daily_limit }).eq("id", true));
     }
   }
   assert(!errors.length, `no page or content-policy errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
