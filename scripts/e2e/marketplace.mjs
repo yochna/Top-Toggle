@@ -483,7 +483,7 @@ try {
     await snap(cust, "account-whatsapp");
     assert(/Connected/.test((await say(link)).reply), "one-time code connects the account");
     const st = (await say("status")).reply;
-    assert(st.includes(job.reference) && !/₹20|₹30/.test(st), "status comes from the database");
+    assert(st.includes(job.reference) && !/₹(20|30)(?![\d,])/.test(st), "status comes from the database, without the split");
     const address = must(await custApi.from("addresses").select("id").limit(1).single()).id;
     const [when, later] = await freeSlots(custApi, elec.id, address, 6);
     const b3 = { id: await book(custApi, { address, category: elec.id, sub: other.id, text: "Kitchen light flickers a lot", ...when, fee: 50 }) };

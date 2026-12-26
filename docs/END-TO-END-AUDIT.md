@@ -93,8 +93,8 @@ Approving requests, finding each UPI payment in the bank, sending refunds, decid
 | Unit | 61 of 61 |
 | Database and security rules | 20 of 20 files |
 | Many people at once | 35 of 35 |
-| Browser, 10 suites | 391 of 391 |
-| Pages opened (phone, tablet, computer) | 270, none broken |
+| Browser, 10 suites | 398 of 398 |
+| Pages opened (phone, tablet, computer) | About 250 to 270, depending on the test data; none broken |
 | Upgrade from the live structure | Existing data unchanged |
 
 Not tried: a screen reader, Safari or Firefox, many users at once on the live hosting.
