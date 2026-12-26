@@ -57,10 +57,10 @@ REVOKE ALL ON public.alert_worker FROM PUBLIC, anon, authenticated;
 GRANT SELECT, UPDATE ON public.alert_worker TO service_role;
 INSERT INTO public.alert_worker DEFAULT VALUES;
 
--- How many more emails fit in the last 24 hours' limit. A try counts as an email.
+-- How many more emails fit in the last 24 hours' limit. Every try counts, so a failing email can't use more than its share.
 CREATE FUNCTION public.tt_email_left() RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
-  SELECT greatest(0, w.email_daily_limit - (SELECT count(*) FROM public.notification_delivery_logs d
-    WHERE d.channel = 'email' AND d.attempts > 0 AND d.status IN ('sent', 'failed', 'queued') AND d.updated_at > now() - interval '24 hours')::integer)
+  SELECT greatest(0, w.email_daily_limit - (SELECT coalesce(sum(d.attempts), 0) FROM public.notification_delivery_logs d
+    WHERE d.channel = 'email' AND d.attempts > 0 AND d.status <> 'pending_integration' AND d.updated_at > now() - interval '24 hours')::integer)
   FROM public.alert_worker w;
 $$;
 
@@ -105,6 +105,8 @@ CREATE OR REPLACE FUNCTION public.tt_claim_email_batch(p_limit integer DEFAULT 5
  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE v_left integer;
 BEGIN
+  -- One worker at a time here, so together they can't go over the limit.
+  PERFORM pg_advisory_xact_lock(hashtextextended('tt_email_limit', 0));
   -- A worker that died mid-send leaves its row queued. After five tries it is a failure staff can see.
   UPDATE public.notification_delivery_logs d SET status = 'failed', error = coalesce(d.error, 'gave up after 5 tries'), updated_at = now()
   WHERE d.channel = 'email' AND d.status = 'queued' AND d.attempts >= 5 AND d.next_attempt_at <= now();
@@ -119,8 +121,6 @@ BEGIN
   WHERE n.id = d.notification_id AND d.channel = 'email' AND d.status = 'queued' AND d.next_attempt_at <= now()
     AND (n.read_at IS NOT NULL OR n.created_at < now() - interval '1 day'
       OR EXISTS (SELECT 1 FROM public.notification_delivery_logs p WHERE p.notification_id = n.id AND p.channel = 'push' AND p.status = 'sent'));
-  -- One worker at a time here, so together they can't go over the limit.
-  PERFORM pg_advisory_xact_lock(hashtextextended('tt_email_limit', 0));
   v_left := least(greatest(1, least(p_limit, 200)), public.tt_email_left());
   IF v_left <= 0 THEN RETURN; END IF;
   RETURN QUERY

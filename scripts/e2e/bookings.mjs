@@ -200,7 +200,9 @@ try {
   await cust.getByText("Your message is with us").waitFor();
   await snap(cust, "support");
   const ask = must(await admin.from("site_feedback").select("id").eq("user_id", ids.cust).single()).id;
-  await owner.goto("/admin/feedback");
+  // Oldest first, 25 to a page: earlier runs may have filled the first one.
+  const waiting = must(await admin.from("site_feedback").select("id").neq("status", "resolved").order("created_at")).findIndex((f) => f.id === ask);
+  await owner.goto(`/admin/feedback?page=${Math.floor(waiting / 25) + 1}`);
   await owner.selectOption(`#fs-${ask}`, "resolved");
   await owner.fill(`#fr-${ask}`, "Your receipt is under Bill and receipts");
   await snap(owner, "admin-feedback");

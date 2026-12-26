@@ -44,6 +44,10 @@ RESET ROLE;
 SELECT public.t_assert((SELECT string_agg(d.error, '|' ORDER BY n.event) FROM public.notification_delivery_logs d JOIN public.notifications n ON n.id = d.notification_id WHERE d.channel = 'email' AND d.status = 'skipped' AND n.event LIKE 'f.%')
   = 'out of date|already shown on their phone|already read in the app', 'the reason is kept');
 SELECT public.t_assert((SELECT d.status = 'queued' FROM public.notification_delivery_logs d JOIN public.notifications n ON n.id = d.notification_id WHERE d.channel = 'email' AND n.event = 'f.admin'), 'the rest waits for tomorrow');
+-- Trying the same email again uses up the limit too.
+UPDATE public.alert_worker SET email_daily_limit = 5;
+UPDATE public.notification_delivery_logs d SET attempts = 4 FROM public.notifications n WHERE n.id = d.notification_id AND d.channel = 'email' AND n.event = 'f.wanted';
+SELECT public.t_assert(public.tt_email_left() = 0, 'four tries and one make five');
 UPDATE public.alert_worker SET email_daily_limit = 80;
 
 -- The website's address and token stay private. Without pg_net nothing is called.
