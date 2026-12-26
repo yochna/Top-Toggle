@@ -249,6 +249,10 @@ If your Supabase plan has daily backups, Dashboard → Database → Backups is e
 
 `20261231001600_mk_invite_links` is **not applied to the live database yet**. It adds three columns to `society_invites` and two functions. Existing approvals and bookings don't change, and the app that is live now keeps working with it. Back up, preview (only this file), push it, then publish the app.
 
-**Demo sign-in.** `DEMO_LOGIN=on` shows one-tap sign-in on `/login`. It works only on a Preview deployment with a separate Supabase project. The code refuses the live website and the live database whatever is set. The first tap makes the demo people and data. Demo accounts have no password. Set `DEMO_LOGIN` for **Preview** only, together with the staging values from part A.
+**Demo sign-in on the live site.** Set `DEMO_CODE` (16 or more random letters and numbers) in Vercel for Production and redeploy. `/demo?code=...` shows the demo buttons in that browser only, and signs out whoever was signed in, so it also switches person. The first tap adds the demo people, a society called Demo Heights and one booking to the live database. The demo admin is a full admin: never share the link.
 
-**Region.** The app runs in Washington (`iad1`). Set it to the region of the Supabase project in `vercel.json`, for example `"regions": ["bom1"]` for Mumbai.
+**Before the first real customer:** remove `DEMO_CODE` and redeploy, switch **Demo Heights** off in Admin → Societies (its Pros then can't get jobs), and turn off **Demo Admin** in Admin → Team & roles.
+
+`DEMO_LOGIN=on` is the open version for a separate test site. It is refused on the live website and the live database.
+
+**Region.** `vercel.json` runs the app in Dublin (`dub1`), beside the database in Ireland (`eu-west-1`). If the database moves, change both together.

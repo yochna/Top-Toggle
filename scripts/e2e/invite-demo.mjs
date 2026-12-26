@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** A society admin adds a plumber by link, who joins, is checked and approved. Then, if the app runs with DEMO_LOGIN=on, the demo sign-ins. Local Supabase only. */
+/** A society admin adds a plumber by link, who joins, is checked and approved. Then, if the app runs with DEMO_CODE set, the demo sign-ins. Local Supabase only. */
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import { APP, admin, assert, launch, resetRateLimits, until } from "./lib.mjs";
@@ -72,18 +72,32 @@ try {
   assert(must(await admin.rpc("tt_pro_cleared", { p_pro_id: m.pro_id, p_society_id: soc })), "after every check and the approval, they can");
 
   const d = await page();
+  const buttons = d.getByRole("heading", { name: "Demo: open as" });
   await d.goto("/login");
-  if (await d.getByRole("heading", { name: "Demo site: open as" }).count()) {
+  assert(await buttons.count() === 0, "a stranger sees no demo buttons");
+  await d.goto("/demo?code=wrong-code-wrong-code");
+  assert(await buttons.count() === 0, "nor with a wrong code");
+  if (process.env.DEMO_CODE) {
+    await d.goto(`/demo?code=${process.env.DEMO_CODE}`);
+    await buttons.waitFor();
+    assert(!d.url().includes("code="), "the code doesn't stay in the address bar");
     await snap(d, "demo");
-    for (const [name, path] of [["Customer", "/app/book"], ["Pro", "/pro"], ["Society admin", "/society"], ["Admin", "/admin"]]) {
-      const q = await page();
-      await q.goto("/login");
-      await q.getByRole("button", { name: new RegExp(`^${name}(?! admin)`) }).click();
-      await q.waitForURL((u) => u.pathname === path, { timeout: 60_000 });
-      await snap(q, `demo-${name.replace(" ", "-")}`);
-      assert(true, `demo opens as ${name}`);
+    const taken = (await admin.from("profiles").select("id").eq("email", "admin@demo.tapandtoggle.example")).data;
+    if (!taken.length) {
+      const squatter = await createUser("admin@demo.tapandtoggle.example", pw, "Squatter");
+      await d.getByRole("button", { name: /^Admin/ }).click();
+      await d.getByText("The demo couldn't open").waitFor({ timeout: 60_000 });
+      assert(!must(await admin.from("staff_members").select("user_id").eq("user_id", squatter)).length, "a stranger who took the demo admin's email first is not made an admin");
+      must(await admin.auth.admin.deleteUser(squatter));
     }
-  } else console.log("  - demo sign-in is off, as it is on the live site");
+    for (const [name, path] of [["Customer", "/app/book"], ["Pro", "/pro"], ["Society admin", "/society"], ["Admin", "/admin"]]) {
+      await d.goto("/demo");
+      await d.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+      await d.waitForURL((u) => u.pathname === path, { timeout: 60_000 });
+      await snap(d, `demo-${name.replace(" ", "-")}`);
+      assert(true, `demo opens as ${name}, and the link switches person`);
+    }
+  } else console.log("  - DEMO_CODE is not set, so the demo sign-ins were skipped");
   assert(errors.length === 0, `no page errors ${errors.join("; ")}`);
   console.log("Invite e2e: ok");
 } finally { await browser.close(); }

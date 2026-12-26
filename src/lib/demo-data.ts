@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publicEnv } from "@/lib/env";
-import { demoOn, type DemoRole } from "@/lib/demo";
+import { demoOpen, type DemoRole } from "@/lib/demo";
 
 /** Says SAMPLE ID - DEMO ONLY, and shows no real person. */
 const SAMPLE_ID = Buffer.from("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", "base64");
@@ -19,12 +19,18 @@ function must<T>({ data, error }: { data: T; error: { message: string } | null }
 
 async function account(db: Db, who: string, name: string): Promise<string> {
   const had = must(await db.from("profiles").select("id").eq("email", demoEmail(who)).limit(1))[0];
-  if (had) return had.id as string;
-  const { data, error } = await db.auth.admin.createUser({ email: demoEmail(who), email_confirm: true, user_metadata: { full_name: name } });
+  if (had) {
+    // Anyone can sign up with any email. Only an account made here is a demo
+    // account: people can't write app_metadata themselves.
+    const { data, error } = await db.auth.admin.getUserById(had.id);
+    if (error || data.user.app_metadata.demo !== true) throw new Error(`Demo data: ${who} is not a demo account.`);
+    return had.id as string;
+  }
+  const { data, error } = await db.auth.admin.createUser({ email: demoEmail(who), email_confirm: true, app_metadata: { demo: true }, user_metadata: { full_name: name } });
   if (error) throw new Error(`Demo data: ${error.message}`);
   return data.user.id;
 }
-/** A one-time key made on the server. Demo accounts have no password to leak. */
+/** A one-time key made on the server. Call it only for accounts checked above. Demo accounts have no password to leak. */
 export async function demoKey(who: string): Promise<string> {
   const { data, error } = await createAdminClient().auth.admin.generateLink({ type: "magiclink", email: demoEmail(who) });
   if (error) throw new Error(`Demo sign-in: ${error.message}`);
@@ -41,23 +47,27 @@ async function as(who: string): Promise<Db> {
 const PEOPLE: Record<string, string> = { customer: "Asha (demo)", pro: "Ravi (demo)", plumber: "Imran (demo)", newpro: "Sunil (demo)", society: "Meera (demo)", admin: "Demo Admin" };
 export const DEMO_ACCOUNT: Record<DemoRole, string> = { customer: "customer", pro: "pro", society: "society", admin: "admin" };
 
-/** Makes the demo people and their data the first time. Safe to run again: each step looks before it adds. */
+/**
+ * Makes the demo people and their data the first time. Safe to run again: each
+ * step looks before it adds. The caller has checked that the demo is allowed.
+ * On the live database it only adds demo rows: no setting or area is changed.
+ */
 export async function prepareDemo(): Promise<void> {
-  if (!demoOn()) throw new Error("The demo is off.");
+  const own = demoOpen();
   const db = createAdminClient();
   const done = must(await db.from("bookings").select("id, profiles!inner(email)").eq("profiles.email", demoEmail("customer")).limit(1));
-  if (done.length) return;
-  // A database with real people in it is not a demo database.
+  if (done.length) return void (await Promise.all(Object.entries(PEOPLE).map(([who, name]) => account(db, who, name))));
+  // An open demo must not run on a database with real people in it.
   const others = must(await db.from("profiles").select("id").not("email", "like", "%@demo.tapandtoggle.example").not("email", "like", "%@tt.test").limit(1));
-  if (others.length) throw new Error("This database already has other accounts, so demo data was not added.");
+  if (own && others.length) throw new Error("This database already has other accounts, so demo data was not added.");
 
   const ids: Record<string, string> = {};
   for (const [who, name] of Object.entries(PEOPLE)) ids[who] = await account(db, who, name);
   const role = must(await db.from("roles").select("id").eq("key", "super_admin").single()).id;
   must(await db.from("staff_members").upsert({ user_id: ids.admin, is_active: true, title: "Demo" }).select("user_id"));
   must(await db.from("staff_roles").upsert({ user_id: ids.admin, role_id: role }).select("user_id"));
-  must(await db.from("service_areas").upsert({ pincode: PINCODE, area_name: "Camp", city: "Pune", is_active: true }).select("pincode"));
-  must(await db.from("app_settings").update({ business_upi_id: "demo@example" }).eq("id", true).is("business_upi_id", null).select("id"));
+  must(await db.from("service_areas").upsert({ pincode: PINCODE, area_name: "Camp", city: "Pune", is_active: true }, { ignoreDuplicates: true }).select("pincode"));
+  if (own) must(await db.from("app_settings").update({ business_upi_id: "demo@example" }).eq("id", true).is("business_upi_id", null).select("id"));
 
   const [admin, society, customer] = await Promise.all([as("admin"), as("society"), as("customer")]);
   const societyId = must(await db.from("society").select("id").eq("name", SOCIETY).limit(1))[0]?.id
