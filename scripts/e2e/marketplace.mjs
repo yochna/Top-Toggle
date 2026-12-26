@@ -423,7 +423,7 @@ try {
   await anon.getByRole("button", { name: "Sign in", exact: true }).click();
   await anon.waitForURL("**/not-society");
   assert(true, "a customer who signs in there gets no society access");
-  await anon.getByRole("button", { name: "Sign in with another account" }).click();
+  await anon.getByRole("button", { name: "Use another account" }).click();
   await anon.waitForURL(/\/login\?next/);
   await anon.fill("#email", mail("sadmin"));
   await anon.fill("#password", pw);
@@ -444,10 +444,22 @@ try {
   await snap(fresh, "society-signup");
   await fresh.goto("/login?next=/society");
   assert(new URL(fresh.url()).pathname === "/not-society", "someone already signed in keeps the way to the society page too");
-  must(await staffApi.rpc("set_society_admin", { p_society_id: (await admin.from("society_admins").select("society_id").limit(1).single()).data.society_id, p_email: mail("newadmin"), p_active: true }));
-  await fresh.goto("/not-society");
-  await fresh.waitForURL("**/society");
-  assert(true, "once staff link the account, the society page opens");
+  await fresh.getByRole("button", { name: "Ask for access" }).click();
+  await fresh.getByRole("alert").filter({ hasText: "Choose your society" }).waitFor();
+  await fresh.selectOption("#sa-society", "new");
+  for (const [k, v] of Object.entries({ name: `Asked ${run}`, area: "Kothrud", pincode, position: "Secretary", phone: "9876501234" })) await fresh.fill(`#sa-${k}`, v);
+  await fresh.getByRole("button", { name: "Ask for access" }).click();
+  await fresh.getByRole("heading", { name: "We're checking your request" }).waitFor();
+  await snap(fresh, "society-waiting");
+  await fresh.goto("/go");
+  assert(new URL(fresh.url()).pathname === "/not-society", "while they wait, signing in brings them back to their request");
+  await staff.goto("/admin");
+  await staff.getByRole("link", { name: /society admin request/ }).click();
+  await staff.getByRole("button", { name: `Approve Leela Rao for Asked ${run}` }).waitFor();
+  await snap(staff, "admin-society-request");
+  await staff.getByRole("button", { name: `Approve Leela Rao for Asked ${run}` }).click();
+  await fresh.waitForURL("**/society", { timeout: 45_000 });
+  assert(true, "one Approve in Admin adds the society, and their page opens by itself");
   await Promise.all([staff.goto("/admin/payments"), cust.goto("/app/account")]);
   await snap(staff, "admin-payments");
 

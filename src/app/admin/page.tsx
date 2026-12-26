@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, BadgeIndianRupee, CalendarX, CheckCircle2, ChevronRight, ClipboardCheck, MessageSquareWarning, MessagesSquare, Siren, Star, Undo2, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, BadgeIndianRupee, Building2, CalendarX, CheckCircle2, ChevronRight, ClipboardCheck, MessageSquareWarning, MessagesSquare, Siren, Star, Undo2, XCircle, type LucideIcon } from "lucide-react";
 import { requireStaff } from "@/lib/auth/context";
 import { dashboardCounts, getInsights, JOB_GROUPS, listJobs, type JobGroup } from "@/lib/admin";
 import { buildInsights } from "@/lib/insights";
@@ -44,6 +44,7 @@ export default async function AdminHome(props: { searchParams: Promise<{ denied?
     [c.missed, `visit${c.missed === 1 ? "" : "s"} past ${c.missed === 1 ? "its" : "their"} time`, "Nobody set off. Call the customer.", "/admin/jobs?day=all&show=approved", CalendarX, true],
     [c.cancels, `cancellation request${c.cancels === 1 ? "" : "s"}`, "Decide and reply to the customer", "/admin/jobs?day=all&show=cancel-requests", XCircle, false],
     [c.refunds, `refund${c.refunds === 1 ? "" : "s"} to send`, "Send the money, then record it", "/admin/jobs?day=all&payment=refund_due", Undo2, false],
+    [c.societyAsks, `society admin request${c.societyAsks === 1 ? "" : "s"}`, "Check who they are, then approve", "/admin/societies", Building2, false],
     [c.complaints, `open complaint${c.complaints === 1 ? "" : "s"}`, "Reply or arrange a revisit", "/admin/complaints", MessageSquareWarning, false],
     [c.lowRatings, `low rating${c.lowRatings === 1 ? "" : "s"} to follow up`, "Read what went wrong", "/admin/feedback?view=ratings", Star, false],
     [c.feedback, `message${c.feedback === 1 ? "" : "s"} from customers`, "Reply within 48 to 72 hours", "/admin/feedback", MessagesSquare, false],

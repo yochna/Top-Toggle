@@ -181,7 +181,7 @@ modify or drop v1 tables.
 
 - [ ] Admin → Settings: save the UPI ID customers pay the visit charge to. Without it (or Razorpay) nobody can pay, so no Pro can set off.
 - [ ] Admin → Societies: add each society with its pincode.
-- [ ] Each society admin signs up on the site, then you add their email to their society. Use someone who is not a Pro there and not on your staff.
+- [ ] Each society admin opens Society Admin Login, creates an account and says which society they manage. Check them by phone, then approve the request in Admin → Societies. Use someone who is not a Pro there and not on your staff.
 - [ ] Ask each Pro to open Pro → Societies and apply.
 - [ ] The society admin opens `/society`, goes through the checks and approves.
 - [ ] Admin → Time slots: check that the coming days show free Pros.

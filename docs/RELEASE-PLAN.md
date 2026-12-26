@@ -91,7 +91,7 @@ The real push is a step in part H.
 
 ### Next release: automatic Pro selection
 
-`20261231001400_mk_auto_assign` is **not applied to the live database yet**. It replaces functions only. No table changes and no rows change.
+`20261231001400_mk_auto_assign` was applied on 25 December 2026. It replaces functions only. No table changes and no rows change.
 
 1. Take the backup (part B).
 2. Preview: only `20261231001400_mk_auto_assign.sql` may be listed. Then push it.
@@ -164,7 +164,7 @@ Choose a quiet hour with no visits under way. New bookings fail for a few minute
 
 1. Admin → Societies → Add a society, with its pincode.
 2. The society's admin signs up on the site with their own email. They can't be your staff or a Pro.
-3. Check by phone that the account is theirs. Then add their email under that society.
+3. Check by phone that the account is theirs. Then approve their request in Admin → Societies (or add their email under that society).
 4. Look through "Checks before approval". Photo ID and photo match are marked Safety. Mark others, such as a police check, if they should also hold back visits already given out.
 
 **Pro verification and approval**
@@ -236,3 +236,11 @@ Always restore into a **new, empty** Supabase project. Keep the damaged one unti
 `backup-schema.sql` is for reference. Don't build a project from it: photos and new sign-ups wouldn't work.
 
 If your Supabase plan has daily backups, Dashboard → Database → Backups is easier.
+
+## Next release: society admins ask for access on the website
+
+`20261231001500_mk_society_requests` is **not applied to the live database yet**. It adds one table (`society_access_requests`), three functions and one trigger. No existing row changes, and the app that is live now keeps working with it.
+
+1. Back up, then preview: only this file may be listed. Then push it.
+2. Publish the app. The new app needs the table, so the database goes first.
+3. Going back: redeploy the previous version. The table can stay.

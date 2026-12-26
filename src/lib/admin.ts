@@ -16,7 +16,7 @@ export async function dashboardCounts() {
   const s = await createClient();
   const head = { count: "exact" as const, head: true };
   // Rows a role may not see count as zero: RLS leaves them out.
-  const [settings, open, urgent, complaints, payments, cancels, refunds, low, feedback, missed] = await Promise.all([
+  const [settings, open, urgent, complaints, payments, cancels, refunds, low, feedback, missed, societyAsks] = await Promise.all([
     s.from("app_settings").select("unclaimed_alert_minutes").single(),
     s.from("bookings").select("created_at").eq("status", "open").limit(1000),
     s.from("bookings").select("id", head).eq("priority", "emergency").not("status", "in", "(closed,cancelled)"),
@@ -27,8 +27,9 @@ export async function dashboardCounts() {
     s.from("reviews").select("id", head).lte("rating", LOW_RATING).is("handled_at", null),
     s.from("site_feedback").select("id", head).neq("status", "resolved"),
     s.from("bookings").select("id", head).eq("status", "assigned").lt("preferred_end", new Date().toISOString()),
+    s.from("society_access_requests").select("id", head).eq("status", "pending"),
   ]);
-  for (const r of [settings, open, urgent, complaints, payments, cancels, refunds, low, feedback, missed]) if (r.error) throw new Error(r.error.message);
+  for (const r of [settings, open, urgent, complaints, payments, cancels, refunds, low, feedback, missed, societyAsks]) if (r.error) throw new Error(r.error.message);
   const alertMinutes = settings.data!.unclaimed_alert_minutes as number;
   const cutoff = Date.now() - alertMinutes * 60_000;
   return {
@@ -42,6 +43,7 @@ export async function dashboardCounts() {
     lowRatings: low.count ?? 0,
     feedback: feedback.count ?? 0,
     missed: missed.count ?? 0,
+    societyAsks: societyAsks.count ?? 0,
     alertMinutes,
   };
 }

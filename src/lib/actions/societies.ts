@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authorize } from "@/lib/auth/authorize";
 import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
 import { uuidSchema } from "@/lib/validation/common";
-import { checkItemSchema, decideSchema, inviteSchema, setCheckSchema, societyAdminSchema, societySchema } from "@/lib/validation/societies";
+import { checkItemSchema, decideSchema, inviteSchema, setCheckSchema, societyAccessSchema, societyAdminSchema, societyDecisionSchema, societySchema } from "@/lib/validation/societies";
 
 // Who may do what is decided in the database: a society admin reaches only
 // their own society, and nobody can approve themselves.
@@ -92,6 +92,22 @@ export async function reviewSocietyDocument(documentId: string, state: "verified
   if (!uuidSchema.safeParse(documentId).success || !["verified", "rejected"].includes(state)) return fail("Unknown document.");
   if (state === "rejected" && (note ?? "").trim().length < 3) return fail("Say what is wrong with it. The Pro will see this.");
   return call({}, "review_pro_document", { p_document_id: documentId, p_state: state, p_note: note?.trim() || null }, state === "verified" ? "Document accepted." : "Document rejected.", ["/society"], "Could not review the document.");
+}
+
+// --- Asking to be a society's admin ----------------------------------------------
+export async function requestSocietyAccess(input: unknown): Promise<ActionResult> {
+  const p = societyAccessSchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const v = p.data;
+  const fresh = v.society === "new";
+  return call({}, "request_society_access", { p_society_id: fresh ? null : v.society, p_name: fresh ? v.name : null, p_area: fresh ? v.area : null, p_city: fresh ? v.city : null, p_pincode: fresh ? v.pincode : null, p_contact_name: v.contactName, p_position: v.position, p_phone: v.phone },
+    "Sent. We'll check it and let you in.", ["/not-society"], "Could not send your request.");
+}
+export async function decideSocietyAccess(input: unknown): Promise<ActionResult> {
+  const p = societyDecisionSchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const v = p.data;
+  return call({ anyOf: ["societies.manage"] }, "decide_society_access", { p_request_id: v.id, p_approve: v.approve, p_reason: v.reason || null }, v.approve ? "Approved. Their society page is open now." : "Rejected. They've been told why.", ["/admin", "/pro"], "Could not save your decision.");
 }
 
 // --- Platform staff ------------------------------------------------------------

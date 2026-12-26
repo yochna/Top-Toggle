@@ -12,7 +12,7 @@ export default async function SignUpPage(props: { searchParams: Promise<{ next?:
   return (
     <AuthShell
       title={society ? "Create your society admin account" : "Create your account"}
-      subtitle={society ? "After this, Tap & Toggle checks who you are and connects the account to your society." : "One account to tell us what needs repair. Pros sign up from the same place."}
+      subtitle={society ? "Next, tell us which society you manage. We check it and let you in." : "One account to tell us what needs repair. Pros sign up from the same place."}
       footer={<>Already have an account? <Link href={authHref("/login", next)} className="font-medium text-secondary-foreground hover:underline">Sign in</Link></>}
     >
       <SignUpForm next={next} />

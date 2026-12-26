@@ -14,6 +14,19 @@ export const societySchema = z.object({
   active: z.boolean(),
 });
 export const societyAdminSchema = z.object({ societyId: uuidSchema, email: emailSchema, active: z.boolean() });
+const NEW = "new";
+/** `society` is one from the list, or "new" with its details. */
+export const societyAccessSchema = z
+  .object({ society: z.string().refine((x) => x === NEW || uuidSchema.safeParse(x).success, "Choose your society"), name: z.string().trim().max(120).default(""), area: z.string().trim().max(120).default(""), city: z.string().trim().max(80).default(""), pincode: z.string().trim().default(""),
+    contactName: z.string().trim().min(2, "Enter your name").max(120), position: z.string().trim().min(2, "Enter your role, such as Secretary").max(80), phone: phoneSchema })
+  .superRefine((v, ctx) => {
+    if (v.society !== NEW) return;
+    const r = societySchema.pick({ name: true, area: true, city: true, pincode: true }).safeParse(v);
+    if (!r.success) for (const i of r.error.issues) ctx.addIssue({ code: "custom", path: i.path, message: i.message });
+  });
+export const societyDecisionSchema = z
+  .object({ id: uuidSchema, approve: z.boolean(), reason: z.string().trim().max(300, "Keep it under 300 characters").default("") })
+  .refine((v) => v.approve || v.reason.length >= 3, { path: ["reason"], message: "Give a reason. They will see it." });
 export const checkItemSchema = z.object({
   key: z.string().regex(/^[a-z0-9_]{1,60}$/).nullable(),
   label: z.string().trim().min(3, "Give the check a name").max(80),

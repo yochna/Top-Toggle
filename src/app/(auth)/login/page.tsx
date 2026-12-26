@@ -21,7 +21,7 @@ export default async function LoginPage(props: { searchParams: Query }) {
         title="Society Admin Login"
         subtitle="Check and approve the Pros who may work in your society."
         footer={<div className="space-y-2">
-          <p>No account yet? <Link href={authHref("/signup", next)} className={link}>Create an account</Link>, then ask Tap &amp; Toggle to add your email to your society.</p>
+          <p>No account yet? <Link href={authHref("/signup", next)} className={link}>Create an account</Link> and tell us which society you manage.</p>
           <p>Not a society admin? <Link href="/login" className={link}>Go to the normal sign in</Link></p>
         </div>}
       >

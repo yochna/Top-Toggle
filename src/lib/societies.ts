@@ -37,6 +37,9 @@ export type AdminSociety = { id: string; name: string; area: string; city: strin
 export type ProSocieties = { cleared: boolean; memberships: { id: string; name: string; status: MembershipStatus; reason: string | null; decided_at: string | null; left: string[] }[] };
 export type CheckItem = { key: string; label: string; help: string; is_required: boolean; is_active: boolean; is_critical: boolean; display_order: number };
 
+export type SocietyRequest = { id: string; contact_name: string; position: string; phone: string; email: string; created_at: string; name: string; area: string; city: string; pincode: string; is_new: boolean; admins: number };
+export type MySocietyRequest = { status: "pending" | "approved" | "rejected"; reason: string | null; name: string };
+
 async function read<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await (await createClient()).rpc(fn, args);
   if (error) throw new Error(error.message);
@@ -55,6 +58,15 @@ export async function getSocietyPro(id: string): Promise<SocietyProDetail | null
 }
 export const listAdminSocieties = async () => (await read<AdminSociety[] | null>("society_admin_list")) ?? [];
 export const getProSocieties = (proId: string) => read<ProSocieties>("pro_societies", { p_pro_id: proId });
+
+export const listSocietyRequests = async () => (await read<SocietyRequest[] | null>("society_access_waiting")) ?? [];
+/** The signed-in person's latest request to manage a society. Our team can read everyone's, so it asks for their own. */
+export async function getMySocietyRequest(userId: string): Promise<MySocietyRequest | null> {
+  const { data, error } = await (await createClient()).from("society_access_requests").select("status, reason, name, society:society_id(name)").eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  const s = data?.society as unknown as { name: string } | null;
+  return data && { status: data.status, reason: data.reason, name: s?.name ?? data.name ?? "your society" };
+}
 
 /** Societies a Pro can apply to (RLS: active ones). */
 export async function listSocieties(): Promise<{ id: string; name: string; area: string; city: string; pincode: string }[]> {
