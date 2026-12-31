@@ -54,14 +54,16 @@ Not merged or deployed.
 
 `screens.mjs` now also checks a tablet and the axe WCAG 2.1 AA rules.
 
-## Found, not fixed: slow with a lot of data
+## Slow with a lot of data: fixed in `20261231001900_mk_faster_reads`
 
-Found with about 230 approved Pros, 456 bookings and 7,600 activity entries on a local database. It is in the live version too. Nothing is unsafe, only slow, and the fix needs its own database update.
+Measured on a local Supabase with 300 Pros, 3,000 bookings and 50,000 activity entries.
 
-| Where | What was measured | When it matters |
-|---|---|---|
-| Admin, Activity log | The staff permission is checked for every row. Counting the entries took 1.9 seconds with nothing else running; when busy, the page failed at the 8-second limit | Thousands of entries |
-| Free times on the booking form | 2.5 seconds for 14 days | A few hundred Pros in one place |
+| Where | Before | After | Why |
+|---|---|---|---|
+| Free times on the booking form | Stopped at the 8-second limit | 0.2 seconds | It worked out which Pros can do the job again for each of about 160 times |
+| Admin, Activity log | 1.2 seconds, and it failed when busy | 0.1 to 0.4 seconds | The staff permission was looked up again for every row |
+
+Nobody sees more or less than before, and no booking rule changed. Old and new were compared in one transaction: 13,560 answers about free times (2,101 of them "full") and every row that 10 different people can read in 53 tables. No difference. `supabase/tests/99_speed.test.sql` keeps both.
 
 ## Security
 
@@ -91,7 +93,7 @@ Approving requests, finding each UPI payment in the bank, sending refunds, decid
 |---|---|
 | Types, lint, build | Pass |
 | Unit | 61 of 61 |
-| Database and security rules | 20 of 20 files |
+| Database and security rules | 21 of 21 files |
 | Many people at once | 35 of 35 |
 | Browser, 10 suites | 398 of 398 |
 | Pages opened (phone, tablet, computer) | About 250 to 270, depending on the test data; none broken |

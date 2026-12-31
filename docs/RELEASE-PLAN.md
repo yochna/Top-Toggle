@@ -271,10 +271,12 @@ If your Supabase plan has daily backups, Dashboard → Database → Backups is e
 - Changing a name or phone number before approval clears the identity, photo and phone checks.
 - Photo IDs from links that were removed, declined or never used are deleted by the daily job. The link works for 30 days.
 
+`20261231001900_mk_faster_reads` goes with it. It makes free times and staff pages fast with a lot of data: the read rules look up who is asking once instead of for every row, one index is added, and the functions behind free times are rewritten. It changes no data, no access and no booking rule. The website needs no change for it.
+
 ### Steps for this release
 
 1. **Back up the live database** (part B). The commit to write down is `f9f7f73`. The migration changes no existing booking, payment, user or Pro, but the backup is still required.
-2. **Preview, then update the database.** The preview must list only `20261231001800_mk_society_adds_pro.sql`. If it lists anything else, stop.
+2. **Preview, then update the database.** The preview must list only `20261231001800_mk_society_adds_pro.sql` and `20261231001900_mk_faster_reads.sql`. If it lists anything else, stop. Do it at a quiet time: the second one holds up bookings for a moment while it adds an index.
 3. **Publish the app** only after that. In the other order, "Add a Pro" fails until the database is updated.
 
 ### Going back
