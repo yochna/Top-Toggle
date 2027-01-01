@@ -263,7 +263,7 @@ If your Supabase plan has daily backups, Dashboard → Database → Backups is e
 
 ## Next release: society admins add a Pro with the complete verification
 
-`20261231001800_mk_society_adds_pro` is **not applied to the live database yet**. It adds five columns to `society_invites`, one table (`society_invite_documents`), two file rules, one trigger and the functions behind the new form. Existing Pros, approvals and bookings don't change, and the app that is live now keeps working with it. Back up, preview (only this file), push it, then publish the app.
+`20261231001800_mk_society_adds_pro` was applied on 1 January 2027, together with `001900`. It adds five columns to `society_invites`, one table (`society_invite_documents`), two file rules, one trigger and the functions behind the new form. Existing Pros, approvals and bookings don't change, and the app that is live now keeps working with it. Back up, preview (only this file), push it, then publish the app.
 
 - **The society admin** fills in contact, work, area, photo ID, every required check with a note, and confirms the Pro agreed. Then they send the private link.
 - **The Pro** makes their own account, checks the details and adds their own UPI ID.
@@ -288,3 +288,21 @@ If your Supabase plan has daily backups, Dashboard → Database → Backups is e
 | Data is damaged | Restore the backup (part J). Don't do this for a problem with the website only: bookings made since the backup would be lost |
 
 Don't undo the migration by hand. Removing its table would lose the photo IDs that societies added.
+
+## Next release: small photos, photo clean-up and new movement
+
+**This one goes the other way round: publish the app first, then update the database.** `20261231002000_mk_photo_cleanup` stops booking photos over 1 MB. The app that was live before sends photos at full size, so customers using it couldn't book. The new app makes them small, and works before and after the update.
+
+- **Every photo is made smaller on the phone before it is sent.** Job photos, payment screenshots and feedback pictures: at most 1,600 pixels and about 500 KB. Photo IDs: 2,200 pixels and about 1 MB, so they stay readable. Profile photos: 800 pixels. Hidden details, such as where a photo was taken, are dropped.
+- **Job photos are deleted 7 days after the job is closed or cancelled.** They stay longer while a complaint is open (and 7 days after it is settled), while a visit charge is being checked or refunded, and while the work is unpaid (up to 60 days). Photos picked for a request that was never sent go after 7 days. The daily job does it, and the activity log keeps one line per job.
+- Payment screenshots, photo IDs and profile photos are not part of this clean-up.
+
+### Steps
+
+1. Publish the app, and check that a booking with a photo works.
+2. Back up the database. **The backup holds no photos**, and deleted photos can't be brought back. The first run also deletes photos of old jobs. Save any you need first.
+3. Preview: only `20261231002000_mk_photo_cleanup.sql` may be listed. Then push it.
+
+### Going back
+
+Before rolling the app back to an older version, set the size limit of the `booking-media` bucket back to 8 MB (Supabase → Storage → booking-media → Edit). To stop the clean-up only, run `DROP FUNCTION public.booking_photos_to_delete();`. The daily job then skips it and does the rest.

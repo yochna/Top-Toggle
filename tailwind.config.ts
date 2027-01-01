@@ -49,10 +49,18 @@ const config: Config = {
         display: ["var(--font-sans)", "ui-sans-serif", "sans-serif"],
       },
       keyframes: {
+        "float": { "0%, 100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-6px)" } },
+        "pop": { from: { opacity: "0", transform: "scale(.85)" }, to: { opacity: "1", transform: "none" } },
+        "step-next": { from: { opacity: "0", transform: "translateX(16px)" }, to: { opacity: "1", transform: "none" } },
+        "step-back": { from: { opacity: "0", transform: "translateX(-16px)" }, to: { opacity: "1", transform: "none" } },
         "rise": { from: { opacity: "0", transform: "translateY(8px)" }, to: { opacity: "1", transform: "none" } },
         "pulse-ring": { "0%": { transform: "scale(.8)", opacity: ".6" }, "100%": { transform: "scale(2.4)", opacity: "0" } },
       },
       animation: {
+        float: "float 5s ease-in-out infinite",
+        pop: "pop .5s cubic-bezier(.34,1.56,.64,1) both",
+        "step-next": "step-next .4s cubic-bezier(.16,1,.3,1) both",
+        "step-back": "step-back .4s cubic-bezier(.16,1,.3,1) both",
         rise: "rise .5s cubic-bezier(.2,.7,.2,1) both",
         "pulse-ring": "pulse-ring 1.8s cubic-bezier(.2,.7,.2,1) infinite",
       },

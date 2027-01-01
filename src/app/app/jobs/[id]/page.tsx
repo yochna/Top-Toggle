@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addressLines, getBookingDetail, getCancellationRequest, getCompletionCode, getHistory, getOutlook, getProCard, getRatingDue, getVisitPayment, stageTimes } from "@/lib/booking-detail";
 import { uuidSchema } from "@/lib/validation/common";
 import { isPast, todayIn } from "@/lib/utils";
-import { LIVE_STATUSES, fmtDateTime, fmtWindow, inr, priceLine, visitPaymentLabel } from "@/lib/bookings";
+import { LIVE_STATUSES, fmtDateTime, fmtWindow, inr, PHOTO_DAYS, priceLine, visitPaymentLabel } from "@/lib/bookings";
 import { Button } from "@/components/ui/button";
 import { bookAgainHref } from "@/lib/book-link";
 import { Timeline, Tracker } from "@/components/booking/status";
@@ -211,6 +211,7 @@ export default async function CustomerJobPage(props: { params: Promise<{ id: str
               {active && <AddPhotosDialog bookingId={b.id} />}
             </div>
             <PhotoGrid photos={b.photos} labels />
+            {!active && <p className="mt-2 text-xs text-muted-foreground">Photos are deleted {PHOTO_DAYS} days after the job is over. Save any you want to keep.</p>}
           </section>
         )}
         {pastEstimates.length > 0 && <section className="space-y-2"><h3 className="font-medium">Estimates</h3>{pastEstimates.map((e) => <EstimateView key={e.id} estimate={e} />)}</section>}

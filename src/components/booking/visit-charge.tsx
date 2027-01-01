@@ -1,5 +1,6 @@
 "use client";
 
+import { compressImage } from "@/lib/compress-image";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MapPinCheck, Paperclip, RefreshCw, ShieldCheck, X } from "lucide-react";
@@ -121,8 +122,9 @@ export function VisitPaymentForm({ bookingId, userId, refused }: { bookingId: st
     start(async () => {
       let proofPath: string | null = null;
       if (file) {
-        proofPath = `${userId}/${crypto.randomUUID()}.${file.type.split("/")[1]}`;
-        const { error: up } = await createClient().storage.from("payment-proofs").upload(proofPath, file, { contentType: file.type });
+        const sent = await compressImage(file);
+        proofPath = `${userId}/${crypto.randomUUID()}.${sent.type.split("/")[1]}`;
+        const { error: up } = await createClient().storage.from("payment-proofs").upload(proofPath, sent, { contentType: sent.type });
         if (up) return setError("The screenshot didn't upload. Remove it, or try again.");
       }
       const r = await reach(() => submitVisitPayment({ bookingId, reference, proofPath }));

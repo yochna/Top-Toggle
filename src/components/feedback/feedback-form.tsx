@@ -1,5 +1,6 @@
 "use client";
 
+import { compressImage } from "@/lib/compress-image";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ImagePlus, X } from "lucide-react";
@@ -44,9 +45,9 @@ export function FeedbackForm({ kinds, member, onSent }: { kinds: FeedbackKind[];
     body.set("kind", kind);
     body.set("message", message);
     body.set("page", window.location.pathname);
-    if (shot) body.set("screenshot", shot);
     setBusy(true);
     setError(null);
+    if (shot) body.set("screenshot", await compressImage(shot));
     try {
       const res = await fetch("/api/feedback", { method: "POST", body });
       const j = await res.json();

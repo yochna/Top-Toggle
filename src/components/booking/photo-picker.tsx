@@ -17,11 +17,12 @@ function pickPhotos(list: FileList | null, room: number): File[] {
   return ok.slice(0, room);
 }
 
-const ACCEPT = "image/jpeg,image/png,image/webp,image/heic";
+// No HEIC here: an iPhone then hands over a JPG, which every browser can open.
+const ACCEPT = "image/jpeg,image/png,image/webp";
 
 function Thumb({ src, n, onRemove }: { src: string | null; n: number; onRemove: () => void }) {
   return (
-    <div className="relative h-24 w-24 overflow-hidden rounded-xl border bg-muted">
+    <div className="relative h-24 w-24 animate-pop overflow-hidden rounded-xl border bg-muted">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {src ? <img src={src} alt={`Photo ${n}`} className="h-full w-full object-cover" /> : <span className="flex h-full flex-col items-center justify-center gap-1 text-xs text-muted-foreground"><ImageIcon className="h-6 w-6" aria-hidden />Photo {n}</span>}
       <button type="button" aria-label={`Remove photo ${n}`} onClick={onRemove} className="absolute right-0 top-0 p-1.5"><span className="block rounded-full bg-black/65 p-1 text-white"><X className="h-3.5 w-3.5" /></span></button>
@@ -33,7 +34,7 @@ function AddTile({ busy, big, onPick }: { busy?: boolean; big?: boolean; onPick:
   return (
     <label className={cn("flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-primary/35 bg-card text-sm font-medium text-brand-deep hover:border-primary focus-within:ring-4 focus-within:ring-primary/15", big ? "h-32 w-full" : "h-24 w-24")}>
       {busy ? <Loader2 className="h-6 w-6 animate-spin" aria-hidden /> : <Camera className="h-6 w-6" aria-hidden />}
-      {busy ? "Uploading…" : big ? "Take or choose a photo" : "Add"}
+      {busy ? "Adding photo…" : big ? "Take or choose a photo" : "Add"}
       <input type="file" accept={ACCEPT} multiple disabled={busy} className="sr-only" data-testid="photo-input" onChange={(e) => { onPick(e.target.files); e.target.value = ""; }} />
     </label>
   );
@@ -49,7 +50,7 @@ export function PhotoPicker({ files, onChange }: { files: File[]; onChange: (f: 
         {files.map((_, i) => <Thumb key={i} src={urls[i]} n={i + 1} onRemove={() => onChange(files.filter((_, j) => j !== i))} />)}
         {files.length < MAX_PHOTOS && <AddTile big={!files.length} onPick={(l) => onChange([...files, ...pickPhotos(l, MAX_PHOTOS - files.length)])} />}
       </div>
-      <p className="mt-1.5 text-xs text-muted-foreground">Up to {MAX_PHOTOS} photos, 8 MB each.</p>
+      <p className="mt-1.5 text-xs text-muted-foreground">Up to {MAX_PHOTOS} photos. We make them smaller before sending, to save your data.</p>
     </div>
   );
 }
@@ -82,7 +83,7 @@ export function BookingPhotos({ folder, photos, onChange }: { folder: string; ph
     for (const f of picked) {
       const [thumb, up] = await Promise.all([thumbnail(f), uploadBookingPhotos(folder, [f])]);
       if (up.paths[0]) onChange((p) => [...p, { path: up.paths[0], thumb }]);
-      else toast.error(`${f.name} didn't upload. Check your connection and try again.`);
+      else toast.error(`${f.name} didn't upload. Check your connection, or take the photo again as a JPG.`);
     }
     setBusy(false);
   }

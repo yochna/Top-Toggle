@@ -25,7 +25,7 @@ function authorized(req: Request) {
  * `Authorization: Bearer $CRON_SECRET`. It (1) runs the job sweeper, which
  * alerts staff about requests nobody has approved, (2) checks online payments and refunds whose webhook never
  * came, (3) answers WhatsApp messages the webhook could not finish and deletes
- * chats older than 90 days, (4) deletes photo IDs nobody needs, then (5) sends queued phone alerts, thank-you messages and emails. Those normally go out right after
+ * chats older than 90 days, (4) deletes photo IDs nobody needs and the photos of finished jobs, then (5) sends queued phone alerts, thank-you messages and emails. Those normally go out right after
  * the action that raised them (lib/push/worker.ts); this catches the rest.
  */
 export async function GET(req: Request) {
@@ -63,8 +63,26 @@ export async function GET(req: Request) {
       if (e4) throw new Error(e4.message);
       return paths.length;
     });
+    // Job photos, once the job is over and nothing about it is still open.
+    const photos = await attempt("photos", async () => {
+      const db = createAdminClient();
+      let gone = 0;
+      for (let i = 0; i < 5; i++) {
+        const { data, error: e5 } = await db.rpc("booking_photos_to_delete");
+        if (e5) throw new Error(e5.message);
+        const paths = (data ?? []) as string[];
+        if (!paths.length) break;
+        const { error: e6 } = await db.storage.from("booking-media").remove(paths);
+        if (e6) throw new Error(e6.message);
+        // Only now, so a file that couldn't be deleted is tried again next time.
+        const { error: e7 } = await db.rpc("booking_photos_deleted", { p_paths: paths });
+        if (e7) throw new Error(e7.message);
+        gone += paths.length;
+      }
+      return gone;
+    });
     const counts = await processEmailQueue({ limit: 100, budgetMs: 20_000 });
-    return NextResponse.json({ sweep, payments, whatsapp, thanks, push, files, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
+    return NextResponse.json({ sweep, payments, whatsapp, thanks, push, files, photos, email: emailConfigured() ? "configured" : "pending_integration", ...counts });
   } catch (e) {
     console.error("[cron/notifications]", e);
     return NextResponse.json({ error: "worker failed" }, { status: 500 });

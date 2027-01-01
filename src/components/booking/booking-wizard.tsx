@@ -14,7 +14,7 @@ import { openHelp } from "@/components/help/help-chat";
 import { setHelpContext } from "@/lib/help/context";
 import { reach } from "@/lib/reach";
 import { cn } from "@/lib/utils";
-import { fmtSlot, inr, MIN_DESCRIPTION, slotLength } from "@/lib/bookings";
+import { fmtSlot, inr, MIN_DESCRIPTION, PHOTO_DAYS, slotLength } from "@/lib/bookings";
 import { createBooking, getSlots } from "@/lib/actions/bookings";
 import { BookingPhotos, type SavedPhoto } from "./photo-picker";
 import { SlotPicker, type SlotRow } from "./slot-picker";
@@ -183,6 +183,10 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
   useEffect(() => () => setHelpContext(null), []);
 
   const idx = ALL_STEPS.indexOf(step);
+  // A step comes in from the side you are going to.
+  const [shown, setShown] = useState({ idx, slide: "animate-rise" });
+  if (shown.idx !== idx) setShown({ idx, slide: idx > shown.idx ? "animate-step-next" : "animate-step-back" });
+  const slide = shown.slide;
   // The entry says which step it shows.
   useEffect(() => { if (hydrated && !leaving.current && entry()?.ttStep !== step) window.history.replaceState({ ttStep: step, ttDepth: entry()?.ttDepth ?? 0 }, ""); }, [hydrated, step]);
   useEffect(() => {
@@ -259,14 +263,14 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
       <div className="mb-5 flex items-center gap-3">
         <button type="button" onClick={back} className="-ml-2 rounded-full p-2.5 hover:bg-muted" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button>
         <div className="min-w-0 flex-1">
-          <div className="flex gap-1.5" aria-hidden>{ALL_STEPS.map((s, i) => <span key={s} className={cn("h-1.5 flex-1 rounded-full", i <= idx ? "bg-primary" : "bg-border")} />)}</div>
+          <div className="flex gap-1.5" aria-hidden>{ALL_STEPS.map((s, i) => <span key={s} className="h-1.5 flex-1 overflow-hidden rounded-full bg-border"><span className={cn("block h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)]", i <= idx ? "scale-x-100" : "scale-x-0")} /></span>)}</div>
           <p className="mt-1.5 text-xs text-muted-foreground">Step {idx + 1} of {ALL_STEPS.length}</p>
         </div>
         <button type="button" onClick={openHelp} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm font-semibold text-brand-deep hover:border-primary"><MessageCircleQuestion className="h-4 w-4" aria-hidden />Help</button>
       </div>
 
       {step === "service" && (
-        <section className="animate-rise">
+        <section className={slide}>
           <h1 className="font-display text-2xl font-bold">What needs repair?</h1>
           <ul className="mt-4 grid grid-cols-2 gap-3">
             {categories.map((c) => (
@@ -300,7 +304,7 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
       )}
 
       {step === "issue" && cat && (
-        <section className="space-y-7 animate-rise">
+        <section className={cn("space-y-7", slide)}>
           <div>
             <p className="text-sm text-muted-foreground">{cat.name}</p>
             <h1 className="font-display text-2xl font-bold">What&apos;s the problem?</h1>
@@ -327,15 +331,17 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
           {sub && <div className="space-y-2">
             <div>
               <p className="text-base font-semibold">Add a photo of the problem</p>
-              <p className="text-sm text-muted-foreground">One clear photo is enough. Only our team and your Pro see it.</p>
+              <p className="text-sm text-muted-foreground">A photo tells your Pro more than words: the part, its size and the damage. They can bring the right tools the first time.</p>
             </div>
             <BookingPhotos folder={key} photos={photos} onChange={setPhotos} />
+            <p className="text-sm text-muted-foreground" role="status">{photos.length === 0 ? "Start with one close to the problem." : photos.length === 1 ? "Good. One more from further back shows where it is." : "Great, that gives your Pro a clear picture."}</p>
+            <p className="text-xs text-muted-foreground">Only our team and your Pro see these. We delete them {PHOTO_DAYS} days after the job is over.</p>
           </div>}
         </section>
       )}
 
       {step === "where" && (
-        <section className="space-y-4 animate-rise">
+        <section className={cn("space-y-4", slide)}>
           <h1 className="font-display text-2xl font-bold">Where should the Pro come?</h1>
           {addresses.length === 0 && <p className="text-sm text-muted-foreground">Add your address first. It&apos;s saved for next time.</p>}
           <ul className="space-y-2.5" role="radiogroup" aria-label="Address">
@@ -368,7 +374,7 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
       )}
 
       {step === "when" && (
-        <section className="space-y-5 animate-rise">
+        <section className={cn("space-y-5", slide)}>
           <h1 className="font-display text-2xl font-bold">When should the Pro come?</h1>
           {canUrgent && (
             <div className="space-y-2.5" role="radiogroup" aria-label="Kind of visit">
@@ -395,7 +401,7 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
       )}
 
       {step === "review" && cat && (
-        <section className="space-y-6 animate-rise">
+        <section className={cn("space-y-6", slide)}>
           <h1 className="font-display text-2xl font-bold">Check and send</h1>
           <dl className="divide-y rounded-2xl border bg-card text-sm">
             {([

@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2 className="text-lg font-semibold">Photos</h2>
-          <p className="mt-1">Photos are stored privately and shown only through short-lived links to people who can see the booking. A Pro can open them until the job is closed. Photos of the finished work are kept with the booking. Please avoid capturing people or documents.</p>
+          <p className="mt-1">Photos are stored privately and shown only through short-lived links to people who can see the booking. A Pro can open them until the job is closed. We delete all photos of a job 7 days after it is over. If there is an open complaint, or money still to settle, we keep them until that is done. Please avoid capturing people or documents.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Your rights</h2>

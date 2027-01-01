@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Building2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Reveal } from "@/components/marketing/motion";
+import { Reveal, Ribbon } from "@/components/marketing/motion";
 
 const POINTS = [
   ["Linked to a society", "Pros are associated with participating societies, not picked from an open list."],
@@ -18,7 +18,8 @@ const POINTS = [
  */
 export function SocietyTrust({ checks, heading, wrap }: { checks: string[] | null; heading: string; wrap: string }) {
   return (
-    <section id="trust" className="scroll-mt-16 bg-brand-forest py-16 text-white md:py-24">
+    <section id="trust" className="relative isolate scroll-mt-16 overflow-hidden bg-brand-forest py-16 text-white md:py-24">
+      <Ribbon path="low" className="text-brand-deep/70" width={96} />
       <div className={`${wrap} grid gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-20`}>
         <div>
           <Reveal>

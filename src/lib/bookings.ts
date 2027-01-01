@@ -191,10 +191,11 @@ export function priceLine(p: PriceSnapshot) {
 }
 
 export const MAX_PHOTOS = 5;
+/** Photos are deleted this long after the job. The rule itself is booking_photos_to_delete() in the database. */
+export const PHOTO_DAYS = 7;
 export const MIN_DESCRIPTION = 10;
 /** This rating or lower needs a reason. */
 export const LOW_RATING = 3;
-export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
 
 export function inr(n: number | string) {

@@ -23,7 +23,8 @@ const STEPS = [
 const ROUTE = "M44 170 L44 118 Q44 104 58 104 L176 104 Q190 104 190 90 L190 58 Q190 44 204 44 L292 44";
 const HOME = { x: 300, y: 44 };
 
-export function HeroDemo() {
+/** With `stage` the page decides which stage shows; without it the job plays once by itself. */
+export function HeroDemo({ stage }: { stage?: number }) {
   const [step, setStep] = useState(-1);
   const [t, setT] = useState(0); // 0..1 along the route
   const box = useRef<HTMLElement>(null);
@@ -39,6 +40,7 @@ export function HeroDemo() {
   }
 
   function travel(ms: number) {
+    if (raf.current) cancelAnimationFrame(raf.current);
     const start = performance.now();
     const tick = (now: number) => {
       const k = Math.min(1, (now - start) / ms);
@@ -69,10 +71,18 @@ export function HeroDemo() {
   }
 
   useEffect(() => {
-    if (seen) play();
+    if (stage === undefined) {
+      if (seen) play();
+      return clear;
+    }
+    clear();
+    setStep(stage);
+    if (stage < 2) setT(0);
+    else if (stage > 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) setT(1);
+    else travel(1600);
     return clear;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seen]);
+  }, [seen, stage]);
 
   const pro = (() => {
     const p = path.current;
@@ -124,17 +134,17 @@ export function HeroDemo() {
           </div>
 
           <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-brand-muted shadow-sm">Example job</span>
-          <button
+          {stage === undefined && <button
             type="button"
             onClick={play}
             className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-brand-charcoal shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green"
           >
             <RotateCcw className="h-3 w-3" aria-hidden /> Replay
-          </button>
+          </button>}
         </div>
 
         {/* Ticket */}
-        <div className="border-t border-brand-charcoal/10 p-5 sm:p-6" aria-live="polite">
+        <div className="border-t border-brand-charcoal/10 p-5 sm:p-6" aria-live={stage === undefined ? "polite" : "off"}>
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="font-display text-lg font-semibold leading-snug text-brand-charcoal">Ceiling fan not spinning</p>

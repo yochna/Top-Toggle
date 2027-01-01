@@ -1,5 +1,6 @@
 "use client";
 
+import { compressImage, DOCUMENT_PHOTO } from "@/lib/compress-image";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileCheck2, Upload } from "lucide-react";
@@ -24,12 +25,14 @@ export function DocumentUpload({ userId, documents }: { userId: string; document
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
-  async function onFile(f: File | undefined) {
-    if (!f) return;
+  async function onFile(picked: File | undefined) {
+    if (!picked) return;
+    let f = picked;
     if (!DOCUMENT_TYPES.includes(f.type)) return void toast.error("Use a JPG, PNG, WebP or PDF file.");
     if (f.size > MAX_DOCUMENT_BYTES) return void toast.error("That file is larger than 10 MB.");
     setBusy(true);
     try {
+      f = await compressImage(f, DOCUMENT_PHOTO);
       const ext = f.type === "application/pdf" ? "pdf" : f.type.split("/")[1].replace("jpeg", "jpg");
       const path = `${userId}/${crypto.randomUUID()}.${ext}`;
       const { error } = await createClient().storage.from("pro-documents").upload(path, f, { contentType: f.type, upsert: false });

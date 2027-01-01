@@ -3,9 +3,9 @@ import { ArrowRight, Check, ChevronRight, MapPin, PenLine, ShieldCheck, Siren } 
 import { Button } from "@/components/ui/button";
 import { ServiceArt } from "@/components/service-art";
 import { InstallApp } from "@/components/marketing/install-app";
-import { Reveal, Stagger, StaggerItem, Underline } from "@/components/marketing/motion";
+import { Reveal, Ribbon, Stagger, StaggerItem, Underline } from "@/components/marketing/motion";
 import { ServiceSearch, type SearchItem } from "@/components/marketing/service-search";
-import { HeroDemo } from "@/components/marketing/hero-demo";
+import { HowItWorks } from "@/components/marketing/how-it-works";
 import { EstimateDemo } from "@/components/marketing/estimate-demo";
 import { WhoWeAre, WhyUs, type BillExample } from "@/components/marketing/why-us";
 import { dispatchWhatsAppNumber, waMeLink } from "@/lib/waLinks";
@@ -146,6 +146,7 @@ export default async function LandingPage() {
       {/* Hero */}
       <section className="relative isolate -mt-[72px] overflow-hidden pt-[72px]">
         <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(105deg,#FBF9F3_30%,#EAF6EF_62%,#CFEBDC_100%)]" />
+        <Ribbon path="hero" className="text-brand-spark/35" width={64} delay={0.15} />
         <div className={`${WRAP} relative grid lg:min-h-[600px] lg:grid-cols-[1.12fr_1fr]`}>
           <div className="relative z-10 pb-10 pt-10 sm:pt-14 lg:self-center lg:pb-24 lg:pt-10">
             <h1 className="animate-rise text-[clamp(2.4rem,11.4vw,4.6rem)] lg:text-[clamp(3.6rem,5.5vw,4.6rem)] font-extrabold leading-[0.98] tracking-[-0.05em] text-brand-navy">
@@ -170,10 +171,10 @@ export default async function LandingPage() {
             <span aria-hidden className="absolute bottom-[-18%] right-[-14%] h-[96%] w-[min(86%,30rem)] rotate-[38deg] rounded-[5.5rem] bg-gradient-to-br from-brand-leaf to-brand-green lg:right-[-22%] lg:w-[94%] lg:max-w-none" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/images/pro.webp" srcSet="/images/pro-sm.webp 473w, /images/pro.webp 945w" sizes="(min-width:1024px) 450px, 300px" width={945} height={1250} alt="A Tap &amp; Toggle Pro in a navy uniform" className="absolute bottom-0 right-[2%] h-[98%] w-auto max-w-none animate-rise [animation-delay:120ms] lg:right-[-2%] lg:h-[96%]" />
-            <p className="absolute bottom-8 left-0 flex animate-rise items-center gap-3 rounded-2xl bg-white/95 py-3 pl-3 pr-5 text-sm shadow-lift backdrop-blur [animation-delay:420ms] lg:bottom-16 lg:left-[-4%]">
+            <div className="absolute bottom-8 left-0 animate-pop [animation-delay:420ms] lg:bottom-16 lg:left-[-4%]"><p className="flex animate-float items-center gap-3 rounded-2xl bg-white/95 py-3 pl-3 pr-5 text-sm shadow-lift backdrop-blur">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-mint text-brand-deep"><ShieldCheck className="h-5 w-5" aria-hidden /></span>
               <span><span className="block font-bold">Approved by a society</span><span className="text-brand-muted">before any Pro gets a job</span></span>
-            </p>
+            </p></div>
           </div>
         </div>
       </section>
@@ -192,7 +193,7 @@ export default async function LandingPage() {
           ) : (
             <Stagger as="div" className={`mt-10 grid gap-5 md:grid-cols-2 ${catalogue.length === 2 ? "lg:grid-cols-[1fr_1fr_.72fr]" : "lg:grid-cols-3"}`}>
               {catalogue.map((c) => (
-                <StaggerItem as="div" key={c.id} className="group flex flex-col overflow-hidden rounded-[1.75rem] border bg-brand-bg transition-shadow duration-300 hover:shadow-lift">
+                <StaggerItem as="div" lift key={c.id} className="group flex flex-col overflow-hidden rounded-[1.75rem] border bg-brand-bg transition-shadow duration-300 hover:shadow-lift">
                   <ServiceArt icon={c.icon} className="h-44" />
                   <div className="flex flex-1 flex-col px-3 pb-3 pt-5">
                     <div className="flex items-center gap-3 px-3">
@@ -214,7 +215,7 @@ export default async function LandingPage() {
                   </div>
                 </StaggerItem>
               ))}
-              <StaggerItem as="div" className="flex flex-col gap-8 rounded-[1.75rem] bg-gradient-to-b from-brand-deep to-brand-forest p-7 text-white md:max-lg:col-span-2">
+              <StaggerItem as="div" lift className="flex flex-col gap-8 rounded-[1.75rem] bg-gradient-to-b from-brand-deep to-brand-forest p-7 text-white md:max-lg:col-span-2">
                 <div>
                   <PenLine className="h-9 w-9 text-brand-leaf" aria-hidden />
                   <h3 className="mt-6 text-2xl font-extrabold leading-tight tracking-[-0.03em] text-white">Not on the list?</h3>
@@ -254,26 +255,9 @@ export default async function LandingPage() {
       <WhyUs charge={charge || null} bill={catalogue ? billExample(catalogue) : null} heading={H2} wrap={WRAP} />
 
       {/* How it works, with the example job beside it */}
-      <section id="how" className="bg-brand-plate py-16 md:py-24">
-        <div className={`${WRAP} grid items-center gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-20`}>
-          <div>
-            <Reveal><h2 className={H2}>From request to finished work</h2></Reveal>
-            <Stagger as="ol" className="mt-10 space-y-8">
-              {steps.map((s, i) => (
-                <StaggerItem key={s.title} className="relative flex gap-5">
-                  <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-deep text-lg font-extrabold text-white" aria-hidden>{i + 1}</span>
-                  {i < steps.length - 1 && <span aria-hidden className="absolute left-6 top-12 h-[calc(100%-1rem)] w-0.5 -translate-x-1/2 bg-brand-green/25" />}
-                  <div className="pt-1.5">
-                    <h3 className="text-2xl font-extrabold tracking-[-0.03em]">{s.title}</h3>
-                    <p className="mt-1.5 max-w-[46ch] leading-relaxed text-brand-muted">{s.body}</p>
-                  </div>
-                </StaggerItem>
-              ))}
-            </Stagger>
-            <Reveal className="mt-10"><Button asChild size="xl"><Link href="/app/book">Book a repair<ArrowRight /></Link></Button></Reveal>
-          </div>
-          <Reveal delay={0.1}><HeroDemo /></Reveal>
-        </div>
+      <section id="how" className="relative isolate bg-brand-plate">
+        <div aria-hidden className="absolute inset-0 -z-10 overflow-clip"><div className="sticky top-0 h-dvh"><Ribbon path="wave" className="text-white/80" width={78} /><Ribbon path="low" className="text-brand-leaf/30" width={62} delay={0.1} /></div></div>
+        <HowItWorks steps={steps} heading={<h2 className={H2}>From request to finished work</h2>} action={<Button asChild size="xl"><Link href="/app/book">Book a repair<ArrowRight /></Link></Button>} />
       </section>
 
       {/* The estimate-approval moment, shown on the job screen */}
@@ -299,7 +283,8 @@ export default async function LandingPage() {
 
       {/* For Pros */}
       <section id="pros" className="bg-gradient-to-b from-white from-50% to-transparent to-50% px-3 sm:px-5">
-        <div className="mx-auto max-w-[1360px] rounded-[2.5rem] bg-brand-navy text-white">
+        <div className="relative isolate mx-auto max-w-[1360px] overflow-hidden rounded-[2.5rem] bg-brand-navy text-white">
+          <Ribbon path="wave" className="text-white/[0.06]" width={90} />
           <div className={`${WRAP} grid gap-12 py-14 lg:grid-cols-[1fr_1.25fr] lg:gap-20 lg:py-20`}>
             <Reveal>
               <h2 className="text-balance text-[2.3rem] font-extrabold leading-[1.05] tracking-[-0.04em] text-white sm:text-5xl">Get steady work near you.</h2>
@@ -333,12 +318,12 @@ export default async function LandingPage() {
           </Reveal>
           <Reveal className="space-y-3">
             {faq(visit, urgent, online).map((f) => (
-              <details key={f.q} className="group rounded-2xl border bg-white transition-shadow open:shadow-raised">
+              <details key={f.q} className="faq group rounded-2xl border bg-white transition-[background-color,box-shadow] duration-300 open:bg-brand-mint open:shadow-raised">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-5 py-4 text-[17px] font-bold tracking-[-0.01em] [&::-webkit-details-marker]:hidden sm:px-6 sm:py-5">
                   {f.q}
-                  <span aria-hidden className="text-2xl font-normal leading-none text-brand-green transition-transform duration-200 group-open:rotate-45">+</span>
+                  <span aria-hidden className="text-2xl font-normal leading-none text-brand-green transition-transform duration-300 group-open:rotate-45">+</span>
                 </summary>
-                <p className="max-w-[64ch] px-5 pb-5 leading-relaxed text-brand-muted sm:px-6">{f.a}</p>
+                <p className="max-w-[64ch] px-5 pb-5 leading-relaxed text-brand-navy/80 sm:px-6">{f.a}</p>
               </details>
             ))}
           </Reveal>
@@ -359,6 +344,7 @@ export default async function LandingPage() {
       {/* Closing */}
       <section className="px-3 pb-16 sm:px-5 md:pb-24">
         <Reveal className="relative isolate mx-auto max-w-[1360px] overflow-hidden rounded-[2.5rem] bg-brand-deep">
+          <Ribbon path="low" className="text-brand-leaf/25" width={90} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/images/room.webp" width={1320} height={1168} alt="" loading="lazy" className="absolute inset-y-0 right-0 -z-10 h-full w-full object-cover object-[50%_62%] opacity-30 [mask-image:linear-gradient(to_left,#000_20%,transparent_85%)] md:w-2/3 md:opacity-80" />
           <div className={`${WRAP} py-14 md:py-20`}>

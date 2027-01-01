@@ -1,5 +1,6 @@
 "use client";
 
+import { compressImage, MAX_PICKED_PHOTO } from "@/lib/compress-image";
 import { useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { toast } from "sonner";
@@ -23,18 +24,20 @@ export function PhotoUpload({ userId, url, name, verified, customer }: { userId:
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const mb = customer ? 2 : 3;
-  const save = (path: string | null) => (customer ? setAvatar(path) : setProPhoto(path));
+    const save = (path: string | null) => (customer ? setAvatar(path) : setProPhoto(path));
   const sure = (q: string) => !verified || window.confirm(q);
 
-  async function onFile(f: File | undefined) {
+  async function onFile(picked: File | undefined) {
     if (input.current) input.current.value = "";
-    if (!f) return;
+    if (!picked) return;
+    let f = picked;
     if (!PHOTO_TYPES.includes(f.type)) return void toast.error("Use a JPG, PNG or WebP photo.");
-    if (f.size > mb * 1024 * 1024) return void toast.error(`That photo is larger than ${mb} MB.`);
+    if (f.size > MAX_PICKED_PHOTO) return void toast.error("That photo is larger than 30 MB.");
     if (!sure("A new photo has to be checked before customers see it, and you'll be off duty until then. Change it?")) return;
     setBusy(true);
     try {
+      f = await compressImage(f, { maxSide: 800, target: 200 * 1024 });
+      if (f.size > (customer ? 2 : 3) * 1024 * 1024) return void toast.error("That photo is too large. Choose another one.");
       const path = `${userId}/${crypto.randomUUID()}.${ext(f)}`;
       const { error } = await createClient().storage.from(customer ? "avatars" : "pro-photos").upload(path, f, { contentType: f.type, upsert: false });
       if (error) return void toast.error("The photo didn't upload. Check your connection and try again.");

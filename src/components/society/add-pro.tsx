@@ -1,5 +1,6 @@
 "use client";
 
+import { compressImage, DOCUMENT_PHOTO } from "@/lib/compress-image";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Check, FileText, Upload, X } from "lucide-react";
@@ -67,8 +68,9 @@ export function AddProForm({ societyId, society, trades, checks }: { societyId: 
     for (const [kind, f] of Object.entries(files)) {
       if (!f) continue;
       if (!f.path) {
-        const path = `${societyId}/${crypto.randomUUID()}.${EXT[f.file.type]}`;
-        const { error } = await createClient().storage.from("pro-documents").upload(path, f.file, { contentType: f.file.type, upsert: false });
+        const sent = await compressImage(f.file, DOCUMENT_PHOTO);
+        const path = `${societyId}/${crypto.randomUUID()}.${EXT[sent.type]}`;
+        const { error } = await createClient().storage.from("pro-documents").upload(path, sent, { contentType: sent.type, upsert: false });
         if (error) return { ok: false as const, error: "A file didn't upload. Check your connection and try again." };
         f.path = path; // a second try doesn't send it again
       }
