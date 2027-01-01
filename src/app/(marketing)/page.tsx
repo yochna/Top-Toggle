@@ -43,7 +43,7 @@ const faq = (visit: string, urgent: string | null, online: boolean) => [
   },
   {
     q: "What happens after I send a request?",
-    a: "Our team reads it, looks at your photos, and approves or rejects it. An approved request goes to a free Pro approved for your society. If nobody is free, we tell you and nothing is confirmed. You get an alert either way. You then pay the visit charge, and the Pro sets off for the time you picked. The job page shows every step.",
+    a: "Our team reads it, looks at your photos, and approves or rejects it. Some small jobs with a fixed price may be approved automatically. An approved request goes to a free Pro approved for your society. If nobody is free, we tell you and nothing is confirmed. You get an alert either way. You then pay the visit charge, and the Pro sets off for the time you picked. The job page shows every step.",
   },
   {
     q: "How is the price decided?",

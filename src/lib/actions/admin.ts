@@ -8,7 +8,7 @@ import { authorize } from "@/lib/auth/authorize";
 import { fail, fromDbError, fromZod, type ActionResult } from "@/lib/actions";
 import { uuidSchema } from "@/lib/validation/common";
 import { areaSchema, categorySchema, pricingSchema, slugify, subcategorySchema } from "@/lib/validation/services";
-import { holidaySchema, settingsSchema } from "@/lib/validation/settings";
+import { autoApproveSchema, holidaySchema, settingsSchema } from "@/lib/validation/settings";
 
 // ---------------------------------------------------------------------------
 // Pro status
@@ -193,6 +193,21 @@ export async function saveSettings(input: unknown): Promise<ActionResult> {
   if (!count) return fail("You don't have permission to change settings.");
   revalidatePath("/", "layout");
   return { ok: true, message: "Settings saved." };
+}
+
+export async function saveAutoApprove(input: unknown): Promise<ActionResult> {
+  const a = await authorize({ anyOf: ["settings.manage"] });
+  if (!a.ok) return fail(a.error);
+  const p = autoApproveSchema.safeParse(input);
+  if (!p.success) return fromZod(p.error);
+  const v = p.data;
+  const { error, count } = await (await createClient()).from("app_settings").update({
+    auto_approve: v.on, auto_approve_max: v.max, auto_approve_known_only: v.knownOnly, auto_approve_issues: v.issues,
+  }, { count: "exact" }).eq("id", true);
+  if (error) return fromDbError(error, "Could not save automatic approval.");
+  if (!count) return fail("You don't have permission to change settings.");
+  revalidatePath("/admin/settings");
+  return { ok: true, message: v.on ? "Automatic approval is on." : "Automatic approval is off." };
 }
 
 export async function addHoliday(input: unknown): Promise<ActionResult> {

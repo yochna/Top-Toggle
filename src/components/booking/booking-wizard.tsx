@@ -15,7 +15,7 @@ import { setHelpContext } from "@/lib/help/context";
 import { reach } from "@/lib/reach";
 import { cn } from "@/lib/utils";
 import { fmtSlot, inr, MIN_DESCRIPTION, PHOTO_DAYS, slotLength } from "@/lib/bookings";
-import { createBooking, getSlots } from "@/lib/actions/bookings";
+import { createBooking, getSlots, mayAutoApprove } from "@/lib/actions/bookings";
 import { BookingPhotos, type SavedPhoto } from "./photo-picker";
 import { SlotPicker, type SlotRow } from "./slot-picker";
 import { TrustNote } from "./trust-note";
@@ -83,6 +83,7 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
   const [hydrated, setHydrated] = useState(false);
   const [slots, setSlots] = useState<SlotRow[] | null>(null);
   const [slotError, setSlotError] = useState<string | null>(null);
+  const [auto, setAuto] = useState(false);
 
   // Restore what the customer typed if they left to add an address. A link that
   // names a service is a fresh choice, so an older draft must not override it.
@@ -170,6 +171,13 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
     else setSlotError(r.error);
   }, [catId, addressId, societyId, today]);
   useEffect(() => { setSlots(null); }, [catId, addressId]);
+  useEffect(() => {
+    setAuto(false);
+    if (step !== "review" || !subId || isUrgent) return;
+    let on = true;
+    void mayAutoApprove(subId, desc.trim()).then((ok) => { if (on) setAuto(ok); }, () => undefined);
+    return () => { on = false; };
+  }, [step, subId, desc, isUrgent]);
   const onTimes = hydrated && (step === "when" || step === "review");
   useEffect(() => { if (onTimes) void loadSlots(); }, [onTimes, loadSlots]);
 
@@ -427,8 +435,9 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
             <h2 className="font-display text-lg font-bold">Nothing to pay now</h2>
             <ol className="mt-4 space-y-4 text-sm">
               {([
-                ["Our team approves or rejects your request", "Once approved, it goes to a society-approved Pro who is free. If nobody is free, we tell you and nothing is confirmed."],
-                charge > 0 ? [`You pay the ${inr(charge)} ${isUrgent ? "urgent" : "visit"} charge by UPI`, "Only after we approve. Your Pro sets off once the payment is confirmed."] : null,
+                auto ? ["Approved straight away if a Pro is free", "A society-approved Pro gets this job at once. To cancel after that, you ask us. If nobody is free, our team looks at it and nothing is confirmed yet."]
+                : ["Our team approves or rejects your request", "Once approved, it goes to a society-approved Pro who is free. If nobody is free, we tell you and nothing is confirmed."],
+                charge > 0 ? [`You pay the ${inr(charge)} ${isUrgent ? "urgent" : "visit"} charge by UPI`, `Only after ${auto ? "it is approved" : "we approve"}. Your Pro sets off once the payment is confirmed.`] : null,
                 ["Your Pro looks at the problem", priceText ? `Listed price: ${priceText}. Extra work needs your approval first.` : "You get an estimate and decide before any work starts."],
               ].filter(Boolean) as [string, string][]).map(([t, d], i) => (
                 <li key={t} className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">{i + 1}</span><span><span className="block font-semibold">{t}</span><span className="block text-muted-foreground">{d}</span></span></li>
@@ -442,8 +451,8 @@ export function BookingWizard({ categories, addresses, today, initialCategory, i
             </div>
           )}
           <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-            <p className="font-semibold">You can cancel free until we approve</p>
-            <p className="mt-1">After that you can&apos;t cancel it yourself. You can send us a cancellation request, and our team decides on it and on any refund.</p>
+            <p className="font-semibold">{auto ? "This may be approved as soon as you send it" : "You can cancel free until we approve"}</p>
+            <p className="mt-1">{auto ? "Once it is approved" : "After that"} you can&apos;t cancel it yourself. You can send us a cancellation request, and our team decides on it and on any refund.</p>
           </div>
         </section>
       )}

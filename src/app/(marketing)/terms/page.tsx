@@ -10,7 +10,7 @@ export default function TermsPage() {
       <div className="mt-8 space-y-6 text-[15px] leading-7">
         <section>
           <h2 className="text-lg font-semibold">The service</h2>
-          <p className="mt-1">Tap &amp; Toggle connects customers who need home repairs with independent service professionals (&ldquo;Pros&rdquo;). Before a Pro can be given a job, the admin of a participating society checks and approves them. Our team approves or rejects each request. An approved request goes automatically to an available Pro approved by your society, or by another participating society if yours isn&apos;t listed or has stopped working with us. A booking is confirmed only when a Pro has been assigned. That Pro carries out the work.</p>
+          <p className="mt-1">Tap &amp; Toggle connects customers who need home repairs with independent service professionals (&ldquo;Pros&rdquo;). Before a Pro can be given a job, the admin of a participating society checks and approves them. Our team approves or rejects each request, except that some small jobs with a fixed price may be approved automatically. An approved request goes automatically to an available Pro approved by your society, or by another participating society if yours isn&apos;t listed or has stopped working with us. A booking is confirmed only when a Pro has been assigned. That Pro carries out the work.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Your account</h2>
@@ -19,8 +19,8 @@ export default function TermsPage() {
         <section>
           <h2 className="text-lg font-semibold">Estimates and payments</h2>
           <p className="mt-1">Chargeable extra work needs your approval in the app. You pay for the work once it is done: to the Pro in cash or by UPI, or online where the job page offers it. Payments are recorded in the app and a receipt is issued.</p>
-          <p className="mt-2">A visit charge, shown before you send a request, is paid to Tap &amp; Toggle by UPI after we approve the request. The Pro sets off once the payment is confirmed. An urgent booking has a higher visit charge, which replaces the normal one.</p>
-          <p className="mt-2">You can cancel a request yourself, free, until we approve it. After that you can ask to cancel from the job page, and our team decides whether to cancel and whether the visit charge is refunded.</p>
+          <p className="mt-2">A visit charge, shown before you send a request, is paid to Tap &amp; Toggle by UPI after the request is approved. The Pro sets off once the payment is confirmed. An urgent booking has a higher visit charge, which replaces the normal one.</p>
+          <p className="mt-2">You can cancel a request yourself, free, until it is approved. After that you can ask to cancel from the job page, and our team decides whether to cancel and whether the visit charge is refunded.</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold">Emergencies</h2>

@@ -110,9 +110,9 @@ export async function createBooking(input: unknown): Promise<ActionResult<{ id: 
     p_society_id: v.societyId,
   });
   if (error) return fromDbError(error, "Could not send your request.");
-  const r = data as { id: string; reference: string; repeat?: boolean };
+  const r = data as { id: string; reference: string; repeat?: boolean; approved?: boolean };
   refresh();
-  return { ok: true, data: { id: r.id, reference: r.reference }, message: r.repeat ? `Request ${r.reference} was already sent.` : `Request ${r.reference} sent.` };
+  return { ok: true, data: { id: r.id, reference: r.reference }, message: r.repeat ? `Request ${r.reference} was already sent.` : r.approved ? `Booking ${r.reference} is approved.` : `Request ${r.reference} sent.` };
 }
 
 const pathsSchema = z.array(z.string().max(300)).max(10);
@@ -173,6 +173,13 @@ export async function getSlots(from: string, days = 14, scope: z.input<typeof sl
   });
   if (error) return fromDbError(error);
   return { ok: true, data: (data ?? []) as SlotRow[] };
+}
+
+/** Whether this request would be approved without waiting for our team. Only wording depends on it: the database decides again when it is sent. */
+export async function mayAutoApprove(issueId: string, description: string): Promise<boolean> {
+  if (!(await authorize()).ok || !uuidSchema.safeParse(issueId).success || description.length > 2000) return false;
+  const { data } = await (await createClient()).rpc("may_auto_approve", { p_issue: issueId, p_text: description });
+  return data === true;
 }
 
 // ---------------------------------------------------------------------------

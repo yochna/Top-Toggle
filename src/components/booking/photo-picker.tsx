@@ -81,7 +81,7 @@ export function BookingPhotos({ folder, photos, onChange }: { folder: string; ph
     if (!picked.length || !folder) return;
     setBusy(true);
     for (const f of picked) {
-      const [thumb, up] = await Promise.all([thumbnail(f), uploadBookingPhotos(folder, [f])]);
+      const [thumb, up] = await Promise.all([thumbnail(f), uploadBookingPhotos(folder, [f]).catch(() => ({ paths: [] as string[] }))]);
       if (up.paths[0]) onChange((p) => [...p, { path: up.paths[0], thumb }]);
       else toast.error(`${f.name} didn't upload. Check your connection, or take the photo again as a JPG.`);
     }

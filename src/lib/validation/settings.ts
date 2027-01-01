@@ -30,6 +30,13 @@ export const settingsSchema = z
   .refine((v) => v.workEnd.slice(0, 5) > v.workStart.slice(0, 5), { message: "Closing time must be after opening time", path: ["workEnd"] })
   .refine((v) => v.defaultRadiusKm <= v.maxRadiusKm, { message: "Default can't be more than the maximum", path: ["defaultRadiusKm"] });
 
+export const autoApproveSchema = z.object({
+  on: z.boolean(),
+  max: z.coerce.number().min(1, "Enter a price of at least ₹1").max(100000, "Enter a lower price"),
+  knownOnly: z.boolean(),
+  issues: z.array(z.string().uuid()).max(300),
+}).refine((v) => !v.on || v.issues.length > 0, { message: "Choose at least one problem", path: ["issues"] });
+
 export const holidaySchema = z.object({
   holidayOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
   name: z.string().trim().min(2, "Enter a name").max(80),

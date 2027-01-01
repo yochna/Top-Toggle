@@ -80,7 +80,7 @@ export default async function AdminJob(props: { params: Promise<{ id: string }> 
             <StatusBadge job={b.progress} /><PriorityBadge priority={b.priority} />
             <span className="font-medium text-foreground">{b.reference}</span>
             <span>Asked {timeAgo(b.createdAt)}</span>
-            {b.claimedAt && <span>Approved {timeAgo(b.claimedAt)}</span>}
+            {b.claimedAt && <span>Approved {b.status !== "open" && history.findLast((h) => ["approved", "auto_approved"].includes(h.event))?.event === "auto_approved" ? "automatically " : ""}{timeAgo(b.claimedAt)}</span>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">{b.status === "open" && canAssign && societyClosed && <RejectRequest bookingId={b.id} />}{active && ctx.can("bookings.manage") && b.status !== "open" && <StaffCancel bookingId={b.id} />}</div>

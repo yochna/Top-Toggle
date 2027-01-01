@@ -308,3 +308,22 @@ Published (`0493302`) and applied on 1 January 2027, app first.
 ### Going back
 
 Before rolling the app back to an older version, set the size limit of the `booking-media` bucket back to 8 MB (Supabase → Storage → booking-media → Edit). To stop the clean-up only, run `DROP FUNCTION public.booking_photos_to_delete();`. The daily job then skips it and does the rest.
+
+## Next release: simple jobs approved automatically
+
+`20261231002100_mk_auto_approve` is **not applied to the live database yet**. Usual order: back up, preview (only this file), push it, then publish the app. The app that is live now keeps working with it.
+
+**It is off until somebody turns it on** in Admin → Settings → Automatic approval. There the admin picks the problems, a highest price and whether first-time customers count.
+
+A new request skips our team only when all of this is true:
+
+- it is switched on, the problem is picked, and its rate-card price is fixed and within the limit
+- it is not urgent, mentions no danger (gas, sparks, shock, smoke, flooding and so on) and isn't written in an Indian script, which the danger check can't read
+- the customer has had a job finished before (can be switched off), has no unpaid visit, no open complaint, and isn't on our team
+- a society-approved Pro who passes every usual check is free at that time
+
+Otherwise it waits for our team, as before. So does every new time and every job a Pro gives back. The customer still pays the visit charge, and our team still checks that payment.
+
+**For approval:** once approved, a customer can't cancel alone any more; they ask our team. With automatic approval that starts the moment they send. The last page of the form says so before they send.
+
+**To stop it:** switch it off in Settings. Nothing else changes, and jobs already approved stay as they are.

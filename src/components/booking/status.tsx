@@ -48,6 +48,7 @@ const EVENT_LABEL: Record<string, string> = {
   claimed: "A Pro took the job",
   assigned: "Pro assigned",
   approved: "Approved by our team",
+  auto_approved: "Approved automatically",
   rejected: "Not accepted by our team",
   reassigned: "Pro changed",
   released: "The Pro can't come. We're finding another",

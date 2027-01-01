@@ -13,7 +13,7 @@ type Summary = {
   range: { from: string; to: string };
   totals: {
     created: number; completed: number; cancelled: number; emergency: number; open_now: number; unclaimed_now: number;
-    claimed_by_pros: number; assigned_by_staff: number; median_minutes_to_claim: number | null; median_minutes_to_approve: number | null; avg_hours_to_complete: number | null;
+    claimed_by_pros: number; assigned_by_staff: number; auto_approved?: number; median_minutes_to_claim: number | null; median_minutes_to_approve: number | null; avg_hours_to_complete: number | null;
     avg_rating: number | null; ratings: number; complaints_opened: number; complaints_resolved: number; pros_approved: number; pros_pending: number;
   };
   per_day: { day: string; created: number; completed: number; collected: number | null }[];
@@ -75,7 +75,7 @@ export default async function ReportsPage(props: { searchParams: Promise<{ range
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Jobs posted" value={t.created} hint={`${t.emergency} urgent, ${t.open_now} open now`} />
-        <Tile label="Approved" value={t.assigned_by_staff + t.claimed_by_pros} hint={`${t.unclaimed_now} waiting too long now`} />
+        <Tile label="Approved" value={t.assigned_by_staff + t.claimed_by_pros + (t.auto_approved ?? 0)} hint={`${t.auto_approved ? `${t.auto_approved} automatically. ` : ""}${t.unclaimed_now} waiting too long now`} />
         <Tile label="Usual wait for approval" value={t.median_minutes_to_approve === null ? "—" : `${num(t.median_minutes_to_approve)} min`} />
         <Tile label="Completed" value={t.completed} hint={`${t.cancelled} cancelled, avg ${num(t.avg_hours_to_complete)} h from posting`} />
         <Tile label="Avg. rating" value={t.avg_rating === null ? "—" : `${num(t.avg_rating)} / 5`} hint={`${t.ratings} reviews`} />
