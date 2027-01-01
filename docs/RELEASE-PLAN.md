@@ -291,6 +291,8 @@ Don't undo the migration by hand. Removing its table would lose the photo IDs th
 
 ## Next release: small photos, photo clean-up and new movement
 
+Published (`0493302`) and applied on 1 January 2027, app first.
+
 **This one goes the other way round: publish the app first, then update the database.** `20261231002000_mk_photo_cleanup` stops booking photos over 1 MB. The app that was live before sends photos at full size, so customers using it couldn't book. The new app makes them small, and works before and after the update.
 
 - **Every photo is made smaller on the phone before it is sent.** Job photos, payment screenshots and feedback pictures: at most 1,600 pixels and about 500 KB. Photo IDs: 2,200 pixels and about 1 MB, so they stay readable. Profile photos: 800 pixels. Hidden details, such as where a photo was taken, are dropped.
